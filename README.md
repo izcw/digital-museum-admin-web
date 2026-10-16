@@ -1,133 +1,79 @@
-# 数字博物馆管理端
+# 数字博物馆管理后台
 
-数字博物馆一体机的 Web 管理后台，基于 Art Design Pro 扩展，使用 Vue 3、TypeScript、Vite、Element Plus、Pinia 和 Tailwind CSS。
+基于 Art Design Pro 扩展的 Vue 3 / TypeScript Web 管理端，使用 Vite 7、Element Plus、Pinia、Vue Router、Axios、Tailwind CSS 与 ECharts。服务 API 由相邻 api-server 提供；依赖版本以 package.json 和锁文件为准。
 
-本仓库对应 `CloudService/admin-web`。登录、权限、学校、设备及 OTA 更新由相邻的 `api-server` 提供接口；数字人和 AI 应用配置目前主要保存在浏览器本地。
+## 核心功能与实现边界
 
-## 功能概览
-
-| 模块 | 功能与当前状态 |
+| 领域 | 当前状态 |
 | --- | --- |
-| 系统管理 | 用户、角色、菜单权限、登录日志和操作日志，对接 API 服务。 |
-| 学校与设备 | 学校及学校管理员管理、设备学校关联、设备身份、标签和运行遥测。 |
-| 版本与更新 | 上传安装包、版本下载、立即或定时发布、升级进度和设备结果查看，以及暂停、恢复、取消等任务操作。 |
-| 数字人管理 | 数字人列表、形象与音色草稿、独立应用配置、按学校发布及历史版本管理。 |
-| AI 配置 | 模型、知识资源、提示词和话术管理，以及讲解内容与场景预览；详见下方实现边界。 |
+| 系统 | 登录、用户、角色、菜单、登录/操作日志对接 API |
+| 学校与设备 | 学校及管理员、学校关联、设备标签、身份黑名单、遥测与实时刷新对接 API |
+| 藏品 | 资料和资源编辑、DMC ZIP 导入、藏宝、排序、发布/下架、模型与 G-code 管理对接 API |
+| OTA | 单 EXE 上传、下载、按学校/灰度发布、定时任务、暂停/恢复/取消和结果查看对接 API |
+| AI 与数字人 | 本地草稿、模型/知识/提示词/话术配置、按学校发布快照和固定情境预演；尚无真实推理、服务端发布存储或客户端下发 |
+| 通知、部分设备/模板页 | 存在本地演示状态与模板页面，不应当作已接通后端或实际硬件能力 |
 
-### 版本与更新
-
-安装包版本使用 SemVer，例如 `1.2.3`，填写时不包含展示前缀 `v`，并与安装包内部版本保持一致。
-
-定时发布的版本在“发布状态”列显示“定时发布”标签，下方展示 `发布时间：YYYY-MM-DD HH:mm:ss`；详情中的“计划执行”使用相同格式。时间按浏览器所在时区展示，时间缺失或无效时列表显示“待确认”。
-
-管理员下载版本文件使用登录会话和版本管理权限；设备查询、下载安装包及上报结果使用独立的客户端接口。
-
-### 数字人配置与发布
-
-- 每个数字人独立保存首页综合问答、小小博物馆、央博知识库三个场景的配置，以及讲解内容和授权来源。
-- 编辑保存为草稿，发布时固定形象、音色、独立配置及相关引用快照。修改草稿不会改变已发布版本。
-- 发布范围支持全部学校或指定学校，学校列表来自真实学校接口。学校专属版本优先于通用版本。
-- 撤回当前匹配版本后不会自动回退到旧版或通用版，需要重新发布。
-- 页面支持搜索、发布状态筛选、草稿更新提示、预览和历史版本管理。
-
-**实现边界：** 数字人及场景发布目前为浏览器本地配置快照，尚未接入服务端发布存储、真实客户端鉴权与设备下发。模拟器使用固定情境，不发起真实模型请求；形象资产服务、TTS、知识索引和正式会话服务仍需后续接入。浏览器数据不能作为多人协作或设备分发的正式数据源。
-
-详细设计、兼容规则和验收说明见 [AI 管理设计](docs/ai-admin-design.md)。
+AI 配置保存在当前浏览器，不支持多人数据同步；学校候选使用真实接口，也不等于 AI 发布已形成设备分发链路。
 
 ## 本地开发
 
-### 环境要求
-
-- Node.js `>=20.19.0`。
-- pnpm `>=8.8.0`。
-- 可访问的 `api-server`，默认地址为 `http://127.0.0.1:3000`。后端所需 PostgreSQL、Redis 和管理员账号请按 API 服务 README 配置。
-
-在本仓库目录执行：
+package.json 要求 Node.js >=20.19.0、pnpm >=8.8.0；安装时还须满足锁定依赖的版本要求，可使用 Node 24。此工程未声明 packageManager，不应套用 Client 的固定版本来改写锁文件。
 
 ```powershell
-pnpm install
-# 仅首次缺少 .env 时复制，已有配置请保留。
+pnpm install --frozen-lockfile
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 pnpm dev
 ```
 
-默认开发地址为 `http://localhost:3006`，实际地址以 Vite 启动输出为准。使用 API 服务创建的管理员账号登录，菜单和按钮根据后端权限加载。
+命令在 `CloudService/admin-web/` 执行。默认地址 `http://localhost:3006`，实际以 Vite 输出为准。先按[服务端说明](../api-server/README.md)准备 API、数据库、Redis、管理员和菜单数据。
 
-### 环境配置
+## 配置与构建
 
-通用配置在 `.env`，开发和生产配置分别在 `.env.development`、`.env.production`。本机覆盖可放入 `.env.development.local` 或 `.env.production.local`；修改后重启开发服务，生产环境需重新构建。
+Vite 读取 `.env` 及 `.env.development` / `.env.production`；本机覆盖使用对应 `.local` 文件。修改开发配置后重启，生产配置变更后重新构建。
 
-| 变量 | 用途与默认配置 |
-| --- | --- |
-| `VITE_PORT` | 开发端口，默认 `3006`。 |
-| `VITE_BASE_URL` | 页面部署路径，默认 `/`，部署到子目录时相应调整。 |
-| `VITE_ACCESS_MODE` | 权限模式，当前使用 `backend`。 |
-| `VITE_API_URL` | 通用请求基础地址，开发环境为 `/`。 |
-| `VITE_AUTH_API_URL` | 登录、设备及 OTA 等请求基础地址，开发环境为 `/`。 |
-| `VITE_API_PROXY_URL` | Vite 通用 API 代理目标，默认 `http://127.0.0.1:3000`。 |
-| `VITE_AUTH_API_PROXY_URL` | Vite 登录、学校、设备和 OTA 等代理目标，默认 `http://127.0.0.1:3000`。 |
+| 变量                                             | 用途                                     |
+| ------------------------------------------------ | ---------------------------------------- |
+| `VITE_PORT`                                      | 开发端口，现有配置 3006                  |
+| `VITE_BASE_URL`                                  | 静态资源部署路径，默认 /                 |
+| `VITE_ACCESS_MODE`                               | 当前 backend 权限导航                    |
+| `VITE_API_URL` / `VITE_AUTH_API_URL`             | 浏览器请求基础地址，当前使用同源相对路径 |
+| `VITE_API_PROXY_URL` / `VITE_AUTH_API_PROXY_URL` | 开发代理上游，默认 http://127.0.0.1:3000 |
+| `VITE_VERSION`                                   | 构建显示版本                             |
 
-Vite 开发代理同时转发 `/device-events` WebSocket。后端端口变化时，应同步调整两个代理目标。
-
-`VITE_` 变量会进入浏览器构建产物，不应存放数据库密码、服务端令牌等秘密。`VITE_LOCK_ENCRYPT_KEY` 仅用于本地锁屏数据混淆。
-
-## 构建与部署
+VITE 变量会进入浏览器产物，不保存数据库密码或服务端密钥。锁屏加密字段不应作为秘密保护机制。
 
 ```powershell
-# 类型检查并构建，输出到 dist/
-pnpm build
-
-# 本地预览构建结果
-pnpm serve
+pnpm build   # vue-tsc + vite build，输出 dist/
+pnpm serve   # 本地预览，不是生产代理
 ```
 
-生产环境默认使用同域相对地址。静态站点服务器需要将业务 API 路径转发至 `api-server`，并为 `/device-events` 配置 WebSocket 转发，同时处理前端路由回退。Vite 开发代理不会随 `dist/` 一起部署，`pnpm serve` 也不能替代生产 API 反向代理。
+生产将 dist 发布到静态服务器，业务 API 与 `/device-events` 转发至 API 服务。当前使用 `createWebHashHistory()`，`#` 后路由不由服务器解析，无需按 history 模式为每个业务页面重写 URL；部署子目录仍需正确配置 base 和静态文件路径。代理路径、Cookie 与现存开发代理缺口见[架构与部署](ARCHITECTURE.md)。
 
-分域部署时，在生产配置中设置 `VITE_API_URL` 与 `VITE_AUTH_API_URL`，并确保后端允许对应来源及 Cookie 会话。部署子目录时同时检查 `VITE_BASE_URL` 与静态服务器配置。
-
-## 常用检查
-
-```powershell
-# TypeScript / Vue 类型检查
-pnpm exec vue-tsc --noEmit
-
-# 检查指定文件，替换为实际修改路径
-pnpm exec eslint src/views/device/version/index.vue
-
-# AI 管理与数字人场景回归检查
-node scripts/test-ai-admin.cjs
-node scripts/test-ai-scenes.cjs
-```
-
-AI 回归脚本覆盖发布校验、快照不变性、引用保护、凭据排除、学校版本选择及数字人独立配置等行为。提交时 Husky 和 lint-staged 会按文件类型执行配置中的 ESLint、Stylelint 和 Prettier 检查或修复。
-
-## 目录导航
+## 目录结构
 
 ```text
-src/
-  api/                    接口请求
-  router/                 路由与权限导航
-  store/                  全局状态
-  views/
-    system/               系统管理
-    device/               设备、遥测与版本更新
-    ai/                   数字人及 AI 管理
-      shared/             AI 资源、场景状态及发布组件
-docs/                     功能设计与实现说明
-scripts/                  回归检查与开发脚本
+src/api/                  请求封装（含 collections）
+src/router/               路由、别名、动态权限导航
+src/store/                Pinia 全局状态
+src/utils/http/           通用请求与错误处理
+src/views/system/         用户、权限、日志
+src/views/school/         学校与管理员
+src/views/device/         设备、身份、标签、监控与 OTA
+src/views/content/collect/ 藏品与资源编辑
+src/views/ai/shared/       AI 本地状态、场景与发布规则
+src/views/notification/   本地通知演示
+src/components/           复用基础及业务组件
+scripts/、tests/          回归与开发工具
+docs/                     领域说明与测试指南
 ```
 
-## 常见问题
+## 文档导航
 
-藏品排序：搜索筛选区的“更新排序”“上传排序”只改变后台查看顺序，不写入服务端排序；客户端始终读取服务端的自定义顺序，不提供本地排序切换。选择“自定义排序”后，使用卡片右下角拖拽柄调整同一藏宝分组内的顺序，动画与图集编辑一致，保存失败恢复原顺序。筛选后的拖拽只调整可见项，保留隐藏项的位置。专项测试：`pnpm exec tsx --test tests/collection-order.test.ts`。
+- [架构、开发规范与生产部署](ARCHITECTURE.md)
+- [AI 配置与当前边界](docs/ai-admin-design.md)
+- [测试与排障](docs/development.md)
+- [API 索引](../api-server/docs/api.md)、[藏品规则](../api-server/docs/collections.md)、[OTA 发布](../api-server/docs/ota-exe-upload.md)
 
-拖拽动画：浮层不继承 ElCard 的全属性过渡，保证位移实时跟手；Sortable 处理拖动让位，Vue TransitionGroup 处理松手重排及失败回退；占位使用内描边，不改变卡片尺寸。运行 `node scripts/test-collection-drag.mjs` 后打开终端显示的隔离测试地址，加载真实藏品页面和样式、替换藏品 API 为固定测试数据，可验证拖动、实际动画帧、保存及失败回退，不写入真实藏品。关闭测试服务后即结束隔离模式，正常开发与构建不加载该替身。
+## 许可
 
-- **登录或接口请求失败：** 检查 API 服务、Redis 会话存储及开发代理地址，确认浏览器保留登录 Cookie。
-- **登录后看不到菜单：** 检查当前账号的角色、菜单权限与 `VITE_ACCESS_MODE`，授权调整后重新登录。
-- **数字人保存后另一浏览器看不到：** 当前配置使用浏览器本地存储，尚未接入服务端同步。
-- **定时发布时间与其他电脑不同：** 页面按浏览器本地时区格式化时间，检查电脑时区设置。
-
-## 模板来源与许可
-
-管理端基于 Art Design Pro 开发，保留原项目 [MIT 许可证](LICENSE) 及版权声明。仓库中的 `README.md` 和历史更新日志仍为模板资料，本项目中文说明以本文件为准。
+保留 Art Design Pro 的 [MIT 许可证](LICENSE) 与原有版权声明。模板更新日志不作为本项目版本历史或功能依据。

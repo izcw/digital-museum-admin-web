@@ -1,0 +1,45 @@
+# 管理端架构与开发规范
+
+[项目入口](README.md) · [测试与排障](docs/development.md)
+
+## 数据流
+
+Vue 页面通过 src/api 或领域请求模块访问 API；Axios 请求封装负责基础地址、Cookie 与失败处理。Pinia 保存用户、菜单、界面设置及监控等共享状态。后端导航与权限映射进入路由，实际授权仍由服务端执行，按钮隐藏不能代替权限检查。
+
+`src/router/index.ts` 使用 hash history；`routesAlias.ts` 和路由管理模块将服务端菜单组件映射为实际页面。模板页面可以存在于源码但不代表当前账号菜单可访问，也不代表后端具备相同能力。
+
+设备实时状态由 `src/views/device/shared/device-realtime.ts` 及 device-monitor store 消费 `/device-events`。初始列表、详情和失败恢复仍通过 HTTP；不要只验证 WebSocket 已建立就认为数据完整。
+
+## 数据源与持久化
+
+| 数据                                    | 来源                                         |
+| --------------------------------------- | -------------------------------------------- |
+| 用户、学校、设备、标签、日志、OTA、藏品 | 服务端 API / PostgreSQL 与文件存储           |
+| 登录身份                                | HttpOnly 会话 Cookie；前端状态用于展示和路由 |
+| AI 配置与版本                           | ai-store / scene-store 的 localStorage       |
+| 通知等演示                              | 页面/领域模块内存中的样例状态                |
+| 系统外观、工作标签等                    | 对应 Pinia 持久化配置                        |
+
+AI 中读取真实学校候选不会把本地快照自动上传到服务端。二进制预览 object URL 仅当前会话有效，不能作为持久资源地址。
+
+## 生产部署
+
+构建 dist 后由静态服务器托管，推荐同源 HTTPS 代理。API 路径没有统一 `/api` 前缀；代理至少覆盖实际使用的 `/login`、`/currentUser`、`/users`、`/roles`、`/menus`、`/schools`、`/school-admins`、`/devices`、`/device-tags`、`/device-identities`、`/collections`、`/ota`、`/operation-logs`、`/login-logs`，以及文档 `/api`。客户端注册遥测另使用 `/device-client`。完整清单见[接口索引](../api-server/docs/api.md)。
+
+`/device-events` 配置 WebSocket Upgrade、连接超时及 Cookie/Origin 转发。上传限制至少容纳 500 MiB 文件及 multipart 开销，超时覆盖服务端解包校验；不要把 upload 目录直接公开映射。
+
+当前 vite.config.ts 已代理主要业务路径及 `/device-events`，但未声明 `/device-identities` 和 `/device-client`。前者影响同源开发中的身份页面请求，后者主要由客户端直连。遇到对应接口落到 Vite 时，需在后续配置修改中补代理，或使用已配置 CORS 的直连 API 基础地址；本次仅文档调整，不修改此配置。
+
+跨来源部署设置 VITE_API_URL/VITE_AUTH_API_URL 与服务端 CORS_ORIGIN，保留凭据。后端 Cookie 为 SameSite=Lax、production 下 Secure；跨站部署不能只改 CORS 就假定登录有效。应实际验证 Cookie 与 WebSocket 鉴权，同源部署可减少此类差异。
+
+## 开发约定
+
+- Vue 组件使用 Composition API、script setup、明确 Props/Emits；页面组合放 views，跨领域复用放 components。
+- 复用现有 ArtSearchBar、ArtTable、表格 hooks、表单校验与请求错误处理，不为新页面另建一套 UI 规范。
+- API 字段与后端 DTO/运行时校验一致；加载、空状态、失败、重复提交及权限拒绝都需明确处理。
+- 藏品筛选排序与持久化自定义排序分开：时间排序只影响后台查看；自定义拖拽向服务端提交完整顺序，失败回退。
+- AI 保存与发布分开；修改草稿不能改变历史快照，不保存模型密钥，不把模拟连接/预演提示成真实成功。
+- 不直接编辑生成的自动导入类型，不将 .env、本地密钥、dist、node_modules 或临时证据作为源码提交。
+- 保留锁文件和模板许可证。依赖或规则变更应说明用途，避免为文档修改触发全库自动格式化。
+
+`pnpm lint:prettier` 与 `lint:stylelint` 会写文件，不是只读检查；提交钩子也可能修复文件。检查入口见测试指南。
