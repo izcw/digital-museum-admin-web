@@ -108,7 +108,7 @@
                   {{
                     editingRecord
                       ? '选择新文件后，保存修改将替换当前安装包；不选择则保留原安装包'
-                      : '只需上传一个 EXE 安装包，系统自动校验并提取升级程序，最大 500 MB'
+                      : '只需上传一个 EXE 安装包，系统自动校验并提取升级程序，最大 2 GB'
                   }}
                 </div>
               </template>
@@ -381,7 +381,7 @@
 
 <script setup lang="ts">
   import axios from 'axios'
-  import { compareVersions } from './version-utils'
+  import { compareVersions, isValidInstallerSize } from './version-utils'
   import {
     ElButton,
     ElMessage,
@@ -967,8 +967,8 @@
       Object.assign(form, { fileName: '', fileSize: 0 })
       return
     }
-    if (file.size <= 0 || file.size > 500 * 1024 * 1024) {
-      ElMessage.warning('软件安装包不能为空且不能超过 500 MB')
+    if (!isValidInstallerSize(file.size)) {
+      ElMessage.warning('软件安装包不能为空且不能超过 2 GB')
       uploadFiles.value = []
       Object.assign(form, { fileName: '', fileSize: 0 })
       return

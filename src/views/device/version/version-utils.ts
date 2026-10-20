@@ -1,3 +1,10 @@
+/** 软件安装包上限：2 GiB，包含上限值。 */
+export const MAX_INSTALLER_SIZE = 2 * 1024 ** 3
+
+export function isValidInstallerSize(size: number): boolean {
+  return Number.isSafeInteger(size) && size > 0 && size <= MAX_INSTALLER_SIZE
+}
+
 /** 比较合法 SemVer，忽略构建元数据，正式版高于同号预发布版。 */
 export function compareVersions(a: string, b: string): number {
   const parse = (value: string) => {
