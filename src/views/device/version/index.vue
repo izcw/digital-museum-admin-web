@@ -330,7 +330,7 @@
                 <small>{{ getDevice(row.deviceId)?.deviceCode || '-' }}</small>
               </template>
             </ElTableColumn>
-            <ElTableColumn label="状态" width="100">
+            <ElTableColumn label="上次任务状态" width="112">
               <template #default="{ row }">
                 <ElTag
                   :type="deviceStatusConfig[row.status as DeviceUpdateStatus].type"
@@ -340,8 +340,14 @@
                 </ElTag>
               </template>
             </ElTableColumn>
+            <ElTableColumn label="状态更新时间" min-width="150">
+              <template #default="{ row }">{{ formatDateTime(row.updatedAt) }}</template>
+            </ElTableColumn>
             <ElTableColumn prop="errorMessage" label="结果说明" min-width="150">
-              <template #default="{ row }">{{ row.errorMessage || '-' }}</template>
+              <template #default="{ row }">{{
+                row.errorMessage ||
+                (row.status === 'downloading' ? '已上报开始下载，等待安装结果' : '-')
+              }}</template>
             </ElTableColumn>
             <ElTableColumn label="操作" width="70" fixed="right">
               <template #default="{ row }">

@@ -1,5 +1,5 @@
 <template>
-  <div class="collection-page art-full-height" v-loading="loading">
+  <div class="collection-page" v-loading="loading">
     <ElCard class="collection-toolbar" shadow="never">
       <div class="toolbar-main">
         <div>
@@ -83,7 +83,7 @@
       <span>共 {{ filteredCollections.length }} 件藏品</span>
       <small>{{
         sortMode === 'custom'
-          ? '拖动卡片右下角的拖拽柄保存顺序；藏宝优先'
+          ? '自定义排序：可拖动卡片右下角调整顺序，藏宝优先'
           : '仅调整后台查看顺序，不改变客户端排序；切回自定义排序后可拖拽'
       }}</small>
       <ElButton text :disabled="sorting || collectionDragging" @click="loadCollections"

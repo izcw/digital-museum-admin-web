@@ -210,6 +210,7 @@
             <ElRow :gutter="10" class="detail-card-grid">
               <ElCol :span="24"><LiveTelemetry mode="resources" /></ElCol>
               <ElCol :span="24"><LiveTelemetry mode="trend" /></ElCol>
+              <ElCol :span="24"><DeviceDiagnosticLogs :device-id="currentDevice.id" /></ElCol>
             </ElRow>
           </template>
         </MuseumMonitorDetails>
@@ -238,6 +239,7 @@
   import { devices, loadDevice, loadDevices, type Device } from '../shared/device-store'
   import { subscribeDeviceRealtime } from '../shared/device-realtime'
   import LiveTelemetry from './components/live-telemetry.vue'
+  import DeviceDiagnosticLogs from './components/device-diagnostic-logs.vue'
   import { metricValue, usedPercent } from './telemetry-data'
   import { ElProgress } from 'element-plus'
   import MuseumMonitorDetails from './components/museum-monitor-details.vue'
