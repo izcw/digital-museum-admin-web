@@ -52,6 +52,26 @@ export class RouteTransformer {
     if (children?.length) {
       converted.children = children.flatMap((child) => {
         const routes = [this.transform(child, depth + 1)]
+        if (child.name === 'AiDigitalList') {
+          routes.push(
+            this.transform(
+              {
+                ...child,
+                name: 'AiDigitalDetail',
+                path: `${child.path}/:id`,
+                children: undefined,
+                meta: {
+                  ...child.meta,
+                  title: '数字人详情',
+                  isHide: true,
+                  keepAlive: false,
+                  activePath: child.path
+                }
+              },
+              depth + 1
+            )
+          )
+        }
         // 详情页随设备监控菜单一起注册，沿用该菜单的访问权限。
         if (child.name === 'DeviceMonitor') {
           routes.push(

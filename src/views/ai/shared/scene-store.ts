@@ -65,24 +65,52 @@ export interface GuideConfiguration {
   sources: { id: string; name: string; url: string; enabled: boolean }[]
   narrations: Narration[]
 }
+const sampleGuides = [
+  {
+    id: 'guide-default',
+    portrait: 'cartoon-woman',
+    name: '小央',
+    role: '陪伴小学生探索中华历史文化的博物馆讲解员',
+    voice: '温暖自然'
+  },
+  {
+    id: 'digital-guide',
+    portrait: 'digital-guide',
+    name: '数字讲解员',
+    role: '从一幅画、一件器物讲起，带领观众读懂馆藏背后的故事。',
+    voice: '清朗沉稳'
+  },
+  {
+    id: 'du-fu',
+    portrait: 'du-fu',
+    name: '杜甫',
+    role: '以唐诗为线索，讲述诗句中的山河、百姓与时代变迁。',
+    voice: '沉厚舒缓'
+  },
+  {
+    id: 'li-qingzhao',
+    portrait: 'li-qingzhao',
+    name: '李清照',
+    role: '从宋词中的花木与节令出发，讲解宋人的生活与情感。',
+    voice: '清柔婉转'
+  }
+].map(({ portrait, ...guide }) => ({
+  ...guide,
+  avatar: `${import.meta.env.BASE_URL}digital-human/${portrait}.webp`,
+  enabled: true,
+  rate: 1,
+  full: '',
+  half: '',
+  sprite: ''
+}))
+
 const defaults = {
+  sampleGuidesAdded: true,
+  guideDeviceCodes: {} as Record<string, string>,
   guideConfigurations: {} as Record<string, GuideConfiguration>,
   guideReleases: [] as GuideRelease[],
   withdrawnGuideReleases: [] as string[],
-  identities: [
-    {
-      id: 'guide-default',
-      avatar: defaultGuideAvatar,
-      enabled: true,
-      name: '小央',
-      role: '陪伴小学生探索中华历史文化的博物馆讲解员',
-      voice: '温暖自然',
-      rate: 1,
-      full: '',
-      half: '',
-      sprite: ''
-    }
-  ],
+  identities: sampleGuides,
   scenes: [
     {
       id: 'home',
@@ -258,6 +286,25 @@ export function migrateSceneData(saved: any) {
     (saved.identity
       ? [{ ...saved.identity, id: 'guide-default', enabled: true }]
       : clone(defaults.identities))
+  // Add the new portraits once, preserving locally edited guides and later deletions.
+  if (!saved.sampleGuidesAdded) {
+    const original = identities.find((p: { id: string }) => p.id === 'guide-default')
+    if (
+      original &&
+      (!original.avatar || original.avatar === defaultGuideAvatar) &&
+      !saved.guideReleases?.some((r: GuideRelease) => r.guideId === original.id)
+    ) {
+      original.avatar = sampleGuides[0].avatar
+    }
+    for (const guide of sampleGuides.slice(1)) {
+      if (
+        !identities.some(
+          (p: { id: string; name: string }) => p.id === guide.id || p.name === guide.name
+        )
+      )
+        identities.push(clone(guide))
+    }
+  }
   const scenes = (saved.scenes || defaults.scenes).map((s: Scene) => ({
     ...s,
     digitalIds: s.digitalIds || [identities[0].id],
