@@ -21,7 +21,6 @@ const plannedPages = new Set([
   '/content/topic',
   '/content/question-bank',
   '/ai/model/asr',
-  '/ai/model/tts',
   '/ai/knowledge/base',
   '/ai/knowledge/prompt',
   '/ai/knowledge/script',

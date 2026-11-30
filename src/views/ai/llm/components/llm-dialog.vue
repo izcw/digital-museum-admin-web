@@ -10,32 +10,66 @@
       <ElFormItem label="配置名称" prop="name"
         ><ElInput v-model="formData.name" maxlength="60"
       /></ElFormItem>
-      <ElFormItem label="模型用途"
-        ><ElRadioGroup v-model="formData.purpose"
-          ><ElRadioButton value="chat">对话</ElRadioButton
-          ><ElRadioButton value="embedding">向量化</ElRadioButton></ElRadioGroup
-        ></ElFormItem
-      >
-      <ElFormItem label="连接方式"
-        ><ElSelect v-model="formData.provider"
-          ><ElOption label="OpenAI Compatible" value="OpenAI Compatible" /><ElOption
-            label="本地模型服务"
-            value="本地模型服务" /></ElSelect
-      ></ElFormItem>
+      <ElFormItem v-for="group in capabilityGroups" :key="group.key" :label="group.label">
+        <div class="capability-cards" role="group" :aria-label="group.label">
+          <label v-for="(icon, tag) in capabilityIcons" :key="tag" class="capability-card">
+            <input v-model="formData[group.key]" type="checkbox" :value="tag" />
+            <ElIcon class="capability-icon" aria-hidden="true"><component :is="icon" /></ElIcon>
+            <span>{{ tag }}</span>
+            <ElIcon class="selection-mark" aria-hidden="true"><Check /></ElIcon>
+          </label>
+        </div>
+      </ElFormItem>
+      <ElFormItem label="语言标签">
+        <ElSelect v-model="formData.languages" multiple clearable placeholder="选择支持的语言">
+          <ElOption v-for="tag in languageTags" :key="tag" :label="tag" :value="tag" />
+        </ElSelect>
+      </ElFormItem>
       <ElFormItem label="模型标识" prop="model"
         ><ElInput v-model="formData.model" placeholder="服务提供方的模型标识"
       /></ElFormItem>
-      <ElFormItem label="服务地址" prop="baseUrl"
-        ><ElInput v-model="formData.baseUrl" placeholder="https://example.com/v1"
-      /></ElFormItem>
-      <ElFormItem label="API Key" prop="apiKey"
-        ><ElInput
-          v-model="formData.apiKey"
-          type="password"
+      <ElFormItem label="接口地址" prop="baseUrl">
+        <ElInput
+          v-model="formData.baseUrl"
+          placeholder="请输入模型服务的完整接口地址"
+          autocomplete="off"
+          clearable
+        />
+      </ElFormItem>
+      <ElFormItem label="连接协议">
+        <span>{{ connectionProtocol(formData.baseUrl) || '输入接口地址后自动识别' }}</span>
+      </ElFormItem>
+      <ElFormItem label="API Key" prop="apiKey">
+        <ElInput
+          :model-value="editingKey ? formData.apiKey : keyPreview"
+          :type="editingKey ? 'password' : 'text'"
           autocomplete="new-password"
-          :placeholder="modelData?.apiKeyConfigured ? '留空保留已配置状态' : '请输入凭据'"
-        /><small>前端预览不保存密钥到浏览器存储，也不向模型服务发送请求。</small></ElFormItem
-      >
+          :placeholder="
+            props.modelData?.apiKeyConfigured && !keyPreview
+              ? '请重新输入旧版密钥'
+              : '输入新的 API Key'
+          "
+          @focus="editingKey = true"
+          @blur="editingKey = false"
+          @update:model-value="formData.apiKey = $event"
+        />
+      </ElFormItem>
+      <ElFormItem label="连接测试">
+        <ElButton
+          :loading="testing"
+          :disabled="
+            !formData.model || !formData.baseUrl || (!formData.apiKey && !formData.credentialToken)
+          "
+          @click="testDraft"
+          >测试连接</ElButton
+        >
+        <span v-if="testResult" role="status" class="probe-result"
+          >{{ connectionLabel(testResult) }} · {{ testResult.message }}</span
+        >
+        <small v-if="formData.baseUrl === modelEndpoints.tts[0].value" class="probe-note"
+          >测试会合成一个字，按平台规则计费。</small
+        >
+      </ElFormItem>
       <ElCollapse
         ><ElCollapseItem title="高级调用设置" name="advanced"
           ><ElFormItem v-if="formData.purpose === 'chat'" label="最大输出 Token"
@@ -53,7 +87,7 @@
           ><ElFormItem v-if="formData.purpose === 'chat'" label="流式响应"
             ><ElSwitch v-model="formData.stream" /></ElFormItem></ElCollapseItem
       ></ElCollapse>
-      <ElFormItem label="设为此用途默认"><ElSwitch v-model="formData.isDefault" /></ElFormItem
+      <ElFormItem label="设为默认模型"><ElSwitch v-model="formData.isDefault" /></ElFormItem
       ><ElFormItem label="可用状态"
         ><ElSwitch
           v-model="formData.status"
@@ -63,16 +97,31 @@
         ><ElInput v-model="formData.remark" type="textarea" :rows="2"
       /></ElFormItem> </ElForm
     ><template #footer
-      ><ElButton @click="dialogVisible = false">取消</ElButton
+      ><ElButton :disabled="loading" @click="dialogVisible = false">取消</ElButton
       ><ElButton type="primary" :loading="loading" @click="handleSubmit">保存</ElButton></template
     >
   </ElDialog>
 </template>
 <script setup lang="ts">
   import { type FormInstance, type FormRules } from 'element-plus'
+  import {
+    connectionLabel,
+    maskModelKey,
+    testModelConnection,
+    type ConnectionResult
+  } from '@/api/ai-models'
+  import { Check } from '@element-plus/icons-vue'
+  import {
+    capabilityGroups,
+    capabilityIcons,
+    orderedCapabilities,
+    connectionProtocol
+  } from '../types'
+  import { languageTags, modelEndpoints, orderedModelLanguages } from '../../shared/ai-store'
   import type { LlmModel, LlmModelMutation } from '../types'
 
   interface Props {
+    tts?: boolean
     visible: boolean
     type: 'add' | 'edit'
     modelData?: Partial<LlmModel>
@@ -87,16 +136,22 @@
 
   const dialogVisible = computed({
     get: () => props.visible,
-    set: (value) => emit('update:visible', value)
+    set: (value) => {
+      if (!props.loading) emit('update:visible', value)
+    }
   })
 
   const createEmptyForm = (): LlmModelMutation => ({
-    purpose: 'chat',
-    provider: 'OpenAI Compatible',
+    purpose: props.tts ? 'tts' : 'chat',
+    inputCapabilities: [],
+    outputCapabilities: [],
+    languages: [],
     apiKeyConfigured: false,
+    maskedKey: '',
+    credentialToken: '',
     name: '',
     model: '',
-    baseUrl: 'https://api.openai.com/v1',
+    baseUrl: '',
     apiKey: '',
     maxTokens: 8192,
     temperature: 0.7,
@@ -110,12 +165,53 @@
 
   const formRef = ref<FormInstance>()
   const formData = reactive<LlmModelMutation>(createEmptyForm())
+  const editingKey = ref(false)
+  const keyPreview = computed(() =>
+    formData.apiKey ? maskModelKey(formData.apiKey.trim()) : formData.maskedKey || ''
+  )
+  const testing = ref(false)
+  const testResult = ref<ConnectionResult>()
+  let revision = 0
+  watch(
+    () => [
+      props.visible,
+      formData.apiKey,
+      formData.baseUrl,
+      formData.model,
+      formData.credentialToken
+    ],
+    () => {
+      revision++
+      testing.value = false
+      testResult.value = undefined
+    },
+    { flush: 'sync' }
+  )
+  async function testDraft() {
+    if (testing.value) return
+    const run = ++revision
+    testing.value = true
+    const result = await testModelConnection(formData)
+    if (run === revision) {
+      testing.value = false
+      testResult.value = result
+    }
+  }
   const rules: FormRules<LlmModelMutation> = {
     name: [{ required: true, message: '请输入配置名称', trigger: 'blur' }],
     model: [{ required: true, message: '请输入 Model', trigger: 'blur' }],
     baseUrl: [
-      { required: true, message: '请输入 Base URL', trigger: 'blur' },
-      { type: 'url', message: '请输入正确的 URL', trigger: 'blur' }
+      { required: true, message: '请输入接口地址', trigger: 'blur' },
+      {
+        validator: (_rule, value, callback) => {
+          callback(
+            connectionProtocol(value)
+              ? undefined
+              : new Error('请输入完整的 HTTP(S) 或 WebSocket 接口地址')
+          )
+        },
+        trigger: 'blur'
+      }
     ],
 
     maxTokens: [{ required: true, message: '请输入 Max Tokens', trigger: 'change' }],
@@ -130,7 +226,13 @@
       if (!visible) return
       const nextData =
         props.type === 'edit' && props.modelData ? props.modelData : createEmptyForm()
-      Object.assign(formData, createEmptyForm(), nextData, { apiKey: '' })
+      editingKey.value = false
+      Object.assign(formData, createEmptyForm(), nextData, {
+        apiKey: nextData.apiKey || '',
+        inputCapabilities: [...(nextData.inputCapabilities ?? [])],
+        outputCapabilities: [...(nextData.outputCapabilities ?? [])],
+        languages: [...(nextData.languages ?? [])]
+      })
       nextTick(() => formRef.value?.clearValidate())
     }
   )
@@ -139,8 +241,12 @@
     if (!formRef.value || !(await formRef.value.validate())) return
     emit('submit', {
       ...formData,
+      languages: orderedModelLanguages(formData.languages),
+      inputCapabilities: orderedCapabilities(formData.inputCapabilities),
+      outputCapabilities: orderedCapabilities(formData.outputCapabilities),
       name: formData.name.trim(),
       model: formData.model.trim(),
+      provider: connectionProtocol(formData.baseUrl),
       baseUrl: formData.baseUrl.trim().replace(/\/$/, ''),
       apiKey: (formData.apiKey || '').trim(),
       apiKeyConfigured: Boolean(formData.apiKey?.trim() || props.modelData?.apiKeyConfigured),
@@ -150,8 +256,72 @@
 </script>
 
 <style scoped lang="scss">
-  .model-alert {
-    margin-bottom: 20px;
+  .probe-result {
+    margin-left: 10px;
+  }
+
+  .probe-note {
+    width: 100%;
+    color: var(--el-text-color-secondary);
+  }
+
+  .capability-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(128px, 100%), 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .capability-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: flex-start;
+    padding: 10px 12px;
+    line-height: 1.4;
+    color: var(--el-text-color-regular);
+    cursor: pointer;
+    background: var(--el-bg-color);
+    border: 1px solid var(--el-border-color);
+    border-radius: 8px;
+
+    &:hover {
+      border-color: var(--el-color-primary-light-5);
+    }
+
+    &:has(input:checked) {
+      color: var(--el-color-primary);
+      background: var(--el-color-primary-light-9);
+      border-color: var(--el-color-primary);
+    }
+
+    &:has(input:focus-visible) {
+      outline: 2px solid var(--el-color-primary);
+      outline-offset: 2px;
+    }
+
+    input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+    }
+
+    .capability-icon {
+      font-size: 20px;
+    }
+
+    .selection-mark {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      visibility: hidden;
+    }
+
+    input:checked ~ .selection-mark {
+      visibility: visible;
+    }
   }
 
   :deep(input[type='password']::-ms-reveal),

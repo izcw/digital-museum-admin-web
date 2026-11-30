@@ -30,16 +30,10 @@
 
   const formItems = computed(() => [
     {
-      label: '模型信息',
-      key: 'keyword',
+      label: '模型标识',
+      key: 'model',
       type: 'input',
-      props: { placeholder: '请输入配置名称或 model', clearable: true }
-    },
-    {
-      label: 'Base URL',
-      key: 'baseUrl',
-      type: 'input',
-      props: { placeholder: '请输入 OpenAI Compatible 接口地址', clearable: true }
+      props: { placeholder: '请输入模型标识', clearable: true }
     },
     {
       label: '状态',

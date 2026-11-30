@@ -1,5 +1,12 @@
 import { reactive, watch } from 'vue'
-import { aiState, clone, promptRelease, referenceProviders, scriptEvents } from './ai-store'
+import {
+  aiState,
+  clone,
+  publicModel,
+  promptRelease,
+  referenceProviders,
+  scriptEvents
+} from './ai-store'
 import defaultGuideAvatar from '@/assets/images/avatar/avatar1.webp'
 
 export interface Scene {
@@ -104,7 +111,9 @@ const sampleGuides = [
   sprite: ''
 }))
 
+const defaultChatId = aiState.models.find((m) => m.purpose === 'chat' && m.isDefault)?.id ?? 0
 const defaults = {
+  modelCatalogVersion: 1,
   sampleGuidesAdded: true,
   guideDeviceCodes: {} as Record<string, string>,
   guideConfigurations: {} as Record<string, GuideConfiguration>,
@@ -136,7 +145,7 @@ const defaults = {
         ...s,
         digitalIds: ['guide-default'],
         defaultDigitalId: 'guide-default',
-        modelId: 1,
+        modelId: defaultChatId,
         knowledgeIds: [1, 2],
         promptId: s.id === 'home' ? 1 : 2,
         promptVersion: 1,
@@ -252,7 +261,7 @@ export function publishGuide(
     dependencies: clone({
       models: aiState.models
         .filter((m) => config.scenes.some((s) => s.modelId === m.id))
-        .map((m) => Object.fromEntries(Object.entries(m).filter(([key]) => key !== 'apiKey'))),
+        .map(publicModel),
       prompts: config.scenes.map((s) => promptRelease(s.promptId, s.promptVersion)),
       rules: aiState.script.filter((r) =>
         config.scenes.some((s) =>
@@ -319,6 +328,13 @@ export function migrateSceneData(saved: any) {
     })),
     scenes
   }
+  if (!saved.modelCatalogVersion) {
+    for (const scene of result.scenes) scene.modelId = defaultChatId
+    for (const config of Object.values<GuideConfiguration>(result.guideConfigurations)) {
+      for (const scene of config.scenes) scene.modelId = defaultChatId
+    }
+    result.modelCatalogVersion = defaults.modelCatalogVersion
+  }
   delete result.identity
   return result
 }
@@ -384,7 +400,7 @@ export function sceneIssues(
   if (scene.id !== 'home' && scene.form === 'full') issues.push('讲解场景请选择半身或精灵形态')
   if (
     !aiState.models.some(
-      (m) => m.id === scene.modelId && m.status === 'enabled' && m.purpose !== 'embedding'
+      (m) => m.id === scene.modelId && m.status === 'enabled' && m.purpose === 'chat'
     )
   )
     issues.push('请选择可用的对话模型')
@@ -443,11 +459,7 @@ export function releaseScenes(note: string) {
   if (!note.trim()) issues.push('请填写发布说明')
   if (issues.length) throw new Error(issues.join('；'))
   const modelIds = sceneState.scenes.map((s) => s.modelId)
-  const models = aiState.models
-    .filter((m) => modelIds.includes(m.id))
-    .map((m) => {
-      return Object.fromEntries(Object.entries(m).filter(([key]) => key !== 'apiKey'))
-    })
+  const models = aiState.models.filter((m) => modelIds.includes(m.id)).map(publicModel)
   const snapshot = clone({
     identities: sceneState.identities
       .filter((p) => sceneState.scenes.some((s) => s.digitalIds.includes(p.id)))

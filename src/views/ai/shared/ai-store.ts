@@ -34,7 +34,7 @@ const seeds: Record<Kind, ConfigRow[]> = {
       id: 1,
       name: '古代中国知识库',
       theme: '古代中国',
-      embedding: 'text-embedding-3-small',
+      embedding: '',
       documents: 126,
       chunks: 2380,
       chunkSize: 800,
@@ -47,7 +47,7 @@ const seeds: Record<Kind, ConfigRow[]> = {
       id: 2,
       name: '青铜文明知识库',
       theme: '青铜文明',
-      embedding: 'bge-m3',
+      embedding: '',
       documents: 48,
       chunks: 912,
       chunkSize: 600,
@@ -60,7 +60,7 @@ const seeds: Record<Kind, ConfigRow[]> = {
       id: 3,
       name: '瓷器艺术草稿库',
       theme: '瓷器艺术',
-      embedding: 'bge-m3',
+      embedding: '',
       documents: 15,
       chunks: 206,
       chunkSize: 600,
@@ -186,57 +186,67 @@ const seeds: Record<Kind, ConfigRow[]> = {
     }
   ]
 }
+export const languageTags = ['中文（普通话）', '中文 (粤语)', '英语']
+export function orderedModelLanguages(tags: string[]) {
+  const selected = new Set(
+    tags.map((tag) => {
+      if (tag === '普通话') return languageTags[0]
+      if (tag === '粤语') return languageTags[1]
+      return tag
+    })
+  )
+  return [
+    ...languageTags.filter((tag) => selected.has(tag)),
+    ...[...selected].filter((tag) => !languageTags.includes(tag))
+  ]
+}
+
+const modelDefaults = {
+  apiKey: '',
+  apiKeyConfigured: false,
+  languages: languageTags,
+  maxTokens: 8192,
+  temperature: 0.7,
+  topP: 1,
+  timeout: 60,
+  stream: true,
+  isDefault: true,
+  status: 'enabled' as const,
+  remark: '',
+  createdAt: '2026-11-30T00:00:00',
+  updatedAt: '2026-11-30T00:00:00'
+}
+
+export const modelEndpoints = {
+  chat: [{ name: '千问实时问答', value: 'wss://maas.qianwenaiapi.com/api-ws/v1/realtime' }],
+  tts: [
+    { name: 'MiniMax 语音合成', value: 'https://api.minimax.cn/v1/t2a_v2' },
+    { name: 'MiniMax 双向流式合成', value: 'wss://api.minimax.cn/ws/v1/t2a_v2_bidi' }
+  ]
+}
+
 const initialModels: LlmModel[] = [
   {
-    id: 1,
-    name: 'OpenAI GPT-4.1',
-    model: 'gpt-4.1',
-    baseUrl: 'https://api.openai.com/v1',
-    apiKey: 'sk-demo-openai',
-    maxTokens: 32768,
-    temperature: 0.7,
-    topP: 1,
-    timeout: 60,
-    stream: true,
-    isDefault: true,
-    status: 'enabled',
-    remark: '默认文本对话模型',
-    createdAt: '2026-08-21 10:00:00',
-    updatedAt: '2026-09-01 16:20:00'
+    ...clone(modelDefaults),
+    id: 5,
+    purpose: 'chat',
+    name: '千问 Omni Flash 实时问答',
+    model: 'qwen3.8-omni-flash-realtime',
+    provider: 'WebSocket 实时连接',
+    baseUrl: modelEndpoints.chat[0].value,
+    inputCapabilities: ['文本', '音频'],
+    outputCapabilities: ['文本']
   },
   {
-    id: 2,
-    name: 'DeepSeek Chat',
-    model: 'deepseek-chat',
-    baseUrl: 'https://api.deepseek.com/v1',
-    apiKey: 'sk-demo-deepseek',
-    maxTokens: 8192,
-    temperature: 0.7,
-    topP: 1,
-    timeout: 60,
-    stream: true,
-    isDefault: false,
-    status: 'enabled',
-    remark: 'OpenAI Compatible 对话模型',
-    createdAt: '2026-08-22 14:30:00',
-    updatedAt: '2026-08-29 09:45:00'
-  },
-  {
-    id: 3,
-    name: '本地 Qwen',
-    model: 'qwen2.5:14b',
-    baseUrl: 'http://127.0.0.1:11434/v1',
-    apiKey: 'ollama',
-    maxTokens: 8192,
-    temperature: 0.6,
-    topP: 0.9,
-    timeout: 120,
-    stream: true,
-    isDefault: false,
-    status: 'disabled',
-    remark: '通过 OpenAI Compatible 接口调用本地模型',
-    createdAt: '2026-08-25 11:15:00',
-    updatedAt: '2026-08-28 18:10:00'
+    ...clone(modelDefaults),
+    id: 6,
+    purpose: 'tts',
+    name: 'MiniMax 语音合成',
+    model: 'speech-2.8-turbo',
+    provider: 'HTTPS 请求',
+    baseUrl: modelEndpoints.tts[0].value,
+    inputCapabilities: ['文本'],
+    outputCapabilities: ['音频']
   }
 ]
 
@@ -296,7 +306,7 @@ for (const event of scriptEvents) {
 }
 for (const row of seeds.digital)
   Object.assign(row, {
-    modelId: 1,
+    modelId: initialModels[0].id,
     knowledgeIds: row.id === 1 ? [1] : [2],
     promptId: row.id === 2 ? 2 : 1,
     promptVersion: 1,
@@ -465,12 +475,8 @@ for (const resource of initialResources)
   })
 const initial = {
   ...seeds,
-  models: initialModels.map((m) => ({
-    ...m,
-    purpose: 'chat',
-    provider: 'OpenAI Compatible',
-    apiKeyConfigured: true
-  })),
+  modelCatalogVersion: 5,
+  models: initialModels,
   tags: [
     { id: 1, name: '青铜器', color: '#2563eb', remark: '青铜专题' },
     { id: 2, name: '学生适读', color: '#9333ea', remark: '适读内容分类' },
@@ -483,15 +489,6 @@ const initial = {
   } as Record<string, KnowledgeResource[]>,
   directoriesByBase: {} as Record<string, any[]>
 }
-initial.models.push({
-  ...initial.models[0],
-  id: 4,
-  name: '知识向量模型',
-  model: 'text-embedding-3-small',
-  purpose: 'embedding',
-  isDefault: true
-})
-for (const row of initial.knowledge) row.embeddingId = 4
 const storageKey = 'museum-ai-admin-design-v1'
 let saved: Partial<typeof initial> = {}
 try {
@@ -499,6 +496,63 @@ try {
   if (raw) saved = JSON.parse(raw)
 } catch {
   /* local preview can run without storage */
+}
+// Replace the previous catalog once. Published versions keep their own dependency snapshots.
+const replaceCatalog = Array.isArray(saved.models) && !saved.modelCatalogVersion
+if (replaceCatalog) {
+  const lastId = Math.max(4, ...saved.models!.map((m) => m.id))
+  saved.models = initialModels.map((m, index) => ({ ...clone(m), id: lastId + index + 1 }))
+  for (const row of saved.digital ?? initial.digital) row.modelId = saved.models[0].id
+  for (const base of saved.knowledge ?? []) {
+    delete base.embeddingId
+    base.embedding = ''
+  }
+  saved.modelCatalogVersion = initial.modelCatalogVersion
+}
+// Migrate the editable catalog independently of the immutable release snapshots.
+const splitCapabilities = saved.modelCatalogVersion === 1 && Array.isArray(saved.models)
+if (splitCapabilities) {
+  for (const model of saved.models! as (LlmModel & { capabilities?: string[] })[]) {
+    const tags = new Set(model.capabilities)
+    const asr = tags.has('语音识别 ASR')
+    const llm = tags.has('文本模型 LLM')
+    const vision = tags.has('图像识别')
+    const tts = tags.has('语音合成 TTS')
+    model.inputCapabilities ??= [
+      ...(llm || tts ? ['文本'] : []),
+      ...(vision ? ['图像'] : []),
+      ...(asr ? ['音频'] : [])
+    ]
+    model.outputCapabilities ??= [...(asr || llm ? ['文本'] : []), ...(tts ? ['音频'] : [])]
+    delete model.capabilities
+  }
+  saved.modelCatalogVersion = 3
+}
+const renameAudio = saved.modelCatalogVersion === 2 && Array.isArray(saved.models)
+if (renameAudio) {
+  for (const model of saved.models!) {
+    for (const key of ['inputCapabilities', 'outputCapabilities'] as const) {
+      model[key] = [...new Set(model[key].map((tag) => (tag === '语音' ? '音频' : tag)))]
+    }
+  }
+  saved.modelCatalogVersion = 3
+}
+const renameLanguages = saved.modelCatalogVersion === 3 && Array.isArray(saved.models)
+if (renameLanguages) {
+  for (const model of saved.models!) model.languages = orderedModelLanguages(model.languages ?? [])
+  saved.modelCatalogVersion = 4
+}
+const backfillModelTimes = saved.modelCatalogVersion === 4 && Array.isArray(saved.models)
+if (backfillModelTimes) {
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/
+  for (const model of saved.models!) {
+    if (dateOnly.test(model.updatedAt)) model.updatedAt += 'T00:00:00'
+    if (!model.createdAt || dateOnly.test(model.createdAt)) {
+      if (model.updatedAt) model.createdAt = model.updatedAt
+      else if (model.createdAt) model.createdAt += 'T00:00:00'
+    }
+  }
+  saved.modelCatalogVersion = initial.modelCatalogVersion
 }
 export const aiState = reactive({ ...initial, ...saved })
 for (const resource of Object.values(aiState.resourcesByBase).flat())
@@ -528,7 +582,7 @@ watch(
       /* quota/private mode: keep current session */
     }
   },
-  { deep: true }
+  { deep: true, immediate: replaceCatalog || backfillModelTimes }
 )
 export function promptRelease(id: number, version?: number) {
   const prompt = aiState.prompt.find((p) => p.id === id)
@@ -565,7 +619,7 @@ export function digitalIssues(digital: Record<string, any>): string[] {
   const selectedModel = aiState.models.find((m) => m.id === digital.modelId)
   if (
     selectedModel &&
-    (!selectedModel.model?.trim() || !/^https?:\/\//.test(selectedModel.baseUrl))
+    (!selectedModel.model?.trim() || !/^(https?|wss?):\/\//.test(selectedModel.baseUrl))
   )
     issues.push('模型标识或服务地址无效')
   if (
@@ -605,9 +659,15 @@ export function digitalConfig(row: Record<string, any>) {
   ]
   return Object.fromEntries(keys.map((key) => [key, clone(row[key] ?? null)]))
 }
+export function publicModel(model: Partial<LlmModel>) {
+  const metadata = { ...model }
+  delete metadata.apiKey
+  delete metadata.credentialToken
+  delete metadata.maskedKey
+  return metadata
+}
 export function digitalDependencies(row: Record<string, any>): Record<string, any> {
-  const model = clone(aiState.models.find((m) => m.id === row.modelId) || {}) as Record<string, any>
-  delete model.apiKey
+  const model = clone(publicModel(aiState.models.find((m) => m.id === row.modelId) || {}))
   return {
     model,
     prompt: clone(promptRelease(row.promptId, row.promptVersion) || null),

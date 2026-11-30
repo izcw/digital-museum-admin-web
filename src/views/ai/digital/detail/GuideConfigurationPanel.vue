@@ -32,7 +32,7 @@
             ><ElSelect v-model="current.modelId"
               ><ElOption
                 v-for="model in aiState.models.filter(
-                  (m) => m.status === 'enabled' && m.purpose !== 'embedding'
+                  (m) => m.status === 'enabled' && m.purpose === 'chat'
                 )"
                 :key="model.id"
                 :value="model.id"
@@ -138,7 +138,7 @@
               ><ElSelect v-model="draft.modelId"
                 ><ElOption
                   v-for="m in aiState.models.filter(
-                    (m) => m.status === 'enabled' && m.purpose !== 'embedding'
+                    (m) => m.status === 'enabled' && m.purpose === 'chat'
                   )"
                   :key="m.id"
                   :value="m.id"

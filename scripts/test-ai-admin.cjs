@@ -4,8 +4,7 @@ const assert = require('node:assert/strict')
 const ts = require('typescript')
 const { nextTick } = require('vue')
 const root = path.resolve(__dirname, '..')
-function loadStore() {
-  const values = new Map()
+function loadStore(values = new Map()) {
   const storage = {
     getItem: (key) => values.get(key) || null,
     setItem: (key, value) => values.set(key, value)
@@ -35,6 +34,115 @@ async function main() {
     references,
     values
   } = loadStore()
+  const key = 'museum-ai-admin-design-v1'
+  const oldUpdate = '2026-11-30T09:17:12.000Z'
+  const fullCreation = '2026-11-01T01:02:03.000Z'
+  const dates = loadStore(
+    new Map([
+      [
+        key,
+        JSON.stringify({
+          modelCatalogVersion: 4,
+          models: [
+            { createdAt: '2026-11-30', updatedAt: oldUpdate },
+            { updatedAt: oldUpdate },
+            { createdAt: fullCreation, updatedAt: oldUpdate },
+            { createdAt: '2026-11-30', updatedAt: '2026-11-30' }
+          ]
+        })
+      ]
+    ])
+  )
+  const backfilled = JSON.parse(dates.values.get(key)).models
+  assert.deepEqual(
+    backfilled.map((m) => m.createdAt),
+    [oldUpdate, oldUpdate, fullCreation, '2026-11-30T00:00:00']
+  )
+  dates.aiState.models[0].updatedAt = '2026-12-01T01:00:00.000Z'
+  await nextTick()
+  assert.equal(loadStore(dates.values).aiState.models[0].createdAt, oldUpdate)
+  const previous = {
+    models: [{ id: 9, model: 'old-model' }],
+    digital: [{ id: 1, modelId: 9, releases: [{ config: { modelId: 9 } }] }],
+    knowledge: [{ id: 1, embedding: 'old-model', embeddingId: 9 }]
+  }
+  const migrated = loadStore(new Map([[key, JSON.stringify(previous)]]))
+  const [chat, tts] = migrated.aiState.models
+  assert.deepEqual(
+    migrated.aiState.models.map((m) => m.model),
+    ['qwen3.8-omni-flash-realtime', 'speech-2.8-turbo']
+  )
+  assert.equal(migrated.aiState.digital[0].modelId, chat.id)
+  assert.notEqual(chat.id, 9)
+  assert.equal(migrated.aiState.digital[0].releases[0].config.modelId, 9)
+  assert.equal(migrated.aiState.knowledge[0].embeddingId, undefined)
+  assert.deepEqual(tts.inputCapabilities, ['文本'])
+  assert.deepEqual(tts.outputCapabilities, ['音频'])
+  chat.inputCapabilities.push('图像')
+  tts.languages = ['中文 (粤语)']
+  await nextTick()
+  const reopened = loadStore(migrated.values)
+  assert.deepEqual(reopened.aiState.models[0].inputCapabilities, ['文本', '音频', '图像'])
+  assert.deepEqual(reopened.aiState.models[0].outputCapabilities, ['文本'])
+  assert.deepEqual(reopened.aiState.models[1].languages, ['中文 (粤语)'])
+  const oldModel = {
+    id: 17,
+    name: '展厅模型',
+    capabilities: ['图像识别', '语音识别 ASR', '语音合成 TTS']
+  }
+  const oldRelease = { resolved: { model: oldModel } }
+  const savedCatalog = new Map([
+    [
+      key,
+      JSON.stringify({
+        modelCatalogVersion: 1,
+        models: [oldModel],
+        digital: [{ id: 2, modelId: 17, releases: [oldRelease] }]
+      })
+    ]
+  ])
+  const upgraded = loadStore(savedCatalog).aiState
+  assert.deepEqual(upgraded.models[0].inputCapabilities, ['文本', '图像', '音频'])
+  assert.deepEqual(upgraded.models[0].outputCapabilities, ['文本', '音频'])
+  assert.equal(upgraded.models[0].id, 17)
+  assert.deepEqual(upgraded.digital[0].releases[0], oldRelease)
+  upgraded.models[0].outputCapabilities = []
+  await nextTick()
+  assert.deepEqual(loadStore(savedCatalog).aiState.models[0].outputCapabilities, [])
+  const audioMigration = loadStore(
+    new Map([
+      [
+        key,
+        JSON.stringify({
+          modelCatalogVersion: 2,
+          models: [{ id: 10, inputCapabilities: ['语音'], outputCapabilities: ['语音', '文本'] }]
+        })
+      ]
+    ])
+  )
+  assert.deepEqual(audioMigration.aiState.models[0].inputCapabilities, ['音频'])
+  assert.deepEqual(loadStore(audioMigration.values).aiState.models[0].outputCapabilities, [
+    '音频',
+    '文本'
+  ])
+  const languageMigration = loadStore(
+    new Map([
+      [
+        key,
+        JSON.stringify({
+          modelCatalogVersion: 3,
+          models: [
+            { id: 11, languages: ['英语', '粤语', '普通话', '中文 (粤语)'] },
+            { id: 12, languages: [] }
+          ]
+        })
+      ]
+    ])
+  )
+  const languages = ['中文（普通话）', '中文 (粤语)', '英语']
+  assert.deepEqual(aiState.models[0].languages, languages)
+  assert.deepEqual(loadStore(languageMigration.values).aiState.models[0].languages, languages)
+  assert.deepEqual(languageMigration.aiState.models[1].languages, [])
   const row = aiState.digital[0]
   assert.deepEqual(digitalIssues(row), [], 'seed digital should be publishable')
   const first = publishDigital(row, '首次发布')
@@ -78,18 +186,18 @@ async function main() {
   )
   delete row.scripts.timeout
   assert.equal(resolveScript(row, 'timeout').id, 100)
-  row.modelId = 4
+  row.modelId = aiState.models.find((m) => m.purpose === 'tts').id
   assert.ok(
     digitalIssues(row).some((v) => v.includes('对话模型')),
-    'embedding model cannot be used for conversation'
+    'speech synthesis model cannot be used for conversation'
   )
-  row.modelId = 1
+  row.modelId = aiState.models[0].id
   const originalStatus = aiState.models[0].status
   aiState.models[0].status = 'disabled'
   assert.throws(() => publishDigital(row, '失败'), /对话模型/)
   aiState.models[0].status = originalStatus
   assert.ok(references('knowledge', 1).length)
-  assert.ok(references('model', 1).length)
+  assert.ok(references('model', aiState.models[0].id).length)
   assert.ok(references('prompt', 1).length)
   assert.ok(references('script', global.id).length, 'active release protects inherited scripts')
   const original = aiState.resourcesByBase['1'].find((r) => r.directory === 'bronze')

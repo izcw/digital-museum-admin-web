@@ -1270,7 +1270,7 @@
     status: 'enabled',
     remark: '',
     theme: '',
-    embedding: 'text-embedding-3-small',
+    embedding: aiState.models.find((m) => m.purpose === 'embedding' && m.isDefault)?.model ?? '',
     chunkSize: 800,
     overlap: 120,
     scene: '',

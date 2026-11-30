@@ -11,9 +11,12 @@ function load(name) {
     path.join(__dirname, '../src/views/ai/shared', name + '.ts'),
     'utf8'
   )
-  const code = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
-  }).outputText
+  const code = ts.transpileModule(
+    source.replaceAll('import.meta.env.BASE_URL', JSON.stringify('/')),
+    {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+    }
+  ).outputText
   const mod = { exports: {} }
   cache[name] = mod.exports
   new Function('require', 'module', 'exports', 'localStorage', code)(
@@ -58,7 +61,7 @@ sceneState.identities[0].name = '草稿变更'
 aiState.models[0].name = '模型草稿变更'
 sceneState.templates[0].content = '新模板'
 assert.equal(JSON.stringify(first), frozen)
-assert.ok(references('model', 1).some((x) => x.includes('应用场景')))
+assert.ok(references('model', aiState.models[0].id).some((x) => x.includes('应用场景')))
 const scene = sceneState.scenes[0]
 scene.external = true
 assert.ok(sceneIssues(scene).some((x) => x.includes('可信来源')))
@@ -91,11 +94,15 @@ publishGuide('second', 'all', [], '第二位数字人')
 assert.deepEqual(sceneIssues(scene), [])
 const multi = releaseScenes('多数字人发布')
 assert.equal(multi.snapshot.identities.length, 2)
-sceneState.identities[1].voice = '新音色'
-assert.notEqual(multi.snapshot.identities[1].voice, sceneState.identities[1].voice)
-sceneState.identities[1].enabled = false
+const secondGuide = sceneState.identities.find((guide) => guide.id === 'second')
+secondGuide.voice = '新音色'
+assert.notEqual(
+  multi.snapshot.identities.find((guide) => guide.id === 'second').voice,
+  secondGuide.voice
+)
+secondGuide.enabled = false
 assert.ok(sceneIssues(scene).some((x) => x.includes('停用')))
-sceneState.identities[1].enabled = true
+secondGuide.enabled = true
 scene.digitalIds = ['guide-default']
 assert.ok(sceneIssues(scene).some((x) => x.includes('默认数字人')))
 scene.digitalIds = []
