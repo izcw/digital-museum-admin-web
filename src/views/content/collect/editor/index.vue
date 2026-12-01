@@ -2,7 +2,7 @@
   <div class="collection-editor-page art-full-height" v-loading="loading">
     <ElCard class="editor-page-header" shadow="never">
       <div class="editor-heading">
-        <ElButton class="back-button" circle aria-label="返回藏品管理" @click="goBack">
+        <ElButton class="back-button" circle aria-label="返回小小博物馆" @click="goBack">
           <ArtSvgIcon icon="ri:arrow-left-line" />
         </ElButton>
         <div>

@@ -225,6 +225,22 @@ export const modelEndpoints = {
   ]
 }
 
+const qwenSpeech: LlmModel = {
+  ...clone(modelDefaults),
+  id: 7,
+  purpose: 'tts',
+  name: '千问 3.1 Flash 语音合成',
+  model: 'qwen-audio-3.1-tts-flash',
+  provider: 'HTTPS 请求',
+  baseUrl: 'https://dashscope.aliyuncs.com/api/v1/services/audio/tts/SpeechSynthesizer',
+  inputCapabilities: ['文本'],
+  outputCapabilities: ['音频'],
+  isDefault: false,
+  stream: false,
+  createdAt: '2026-12-01T00:00:00',
+  updatedAt: '2026-12-01T00:00:00'
+}
+
 const initialModels: LlmModel[] = [
   {
     ...clone(modelDefaults),
@@ -247,7 +263,8 @@ const initialModels: LlmModel[] = [
     baseUrl: modelEndpoints.tts[0].value,
     inputCapabilities: ['文本'],
     outputCapabilities: ['音频']
-  }
+  },
+  qwenSpeech
 ]
 
 for (const row of seeds.prompt) {
@@ -475,7 +492,7 @@ for (const resource of initialResources)
   })
 const initial = {
   ...seeds,
-  modelCatalogVersion: 5,
+  modelCatalogVersion: 8,
   models: initialModels,
   tags: [
     { id: 1, name: '青铜器', color: '#2563eb', remark: '青铜专题' },
@@ -552,6 +569,50 @@ if (backfillModelTimes) {
       else if (model.createdAt) model.createdAt += 'T00:00:00'
     }
   }
+  saved.modelCatalogVersion = 5
+}
+const addQwenSpeech =
+  (saved.modelCatalogVersion === 5 || saved.modelCatalogVersion === 6) &&
+  Array.isArray(saved.models)
+if (addQwenSpeech) {
+  const models = saved.models!
+  if (
+    !models.some(
+      (m) => m.purpose === 'tts' && m.model === qwenSpeech.model && m.baseUrl === qwenSpeech.baseUrl
+    )
+  ) {
+    const previous =
+      saved.modelCatalogVersion === 6 &&
+      models.find(
+        (m) =>
+          m.purpose === 'tts' &&
+          m.name === '千问语音合成' &&
+          m.model === 'qwen3-tts-flash' &&
+          m.baseUrl ===
+            'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation'
+      )
+    if (previous) {
+      Object.assign(previous, {
+        name: qwenSpeech.name,
+        model: qwenSpeech.model,
+        baseUrl: qwenSpeech.baseUrl,
+        updatedAt: new Date().toISOString()
+      })
+    } else {
+      const id = Math.max(qwenSpeech.id - 1, ...models.map((m) => m.id || 0)) + 1
+      models.push({ ...clone(qwenSpeech), id })
+    }
+  }
+  saved.modelCatalogVersion = initial.modelCatalogVersion
+}
+const upgradeQwenPlus = saved.modelCatalogVersion === 7 && Array.isArray(saved.models)
+if (upgradeQwenPlus) {
+  for (const model of saved.models!) {
+    if (model.purpose !== 'tts' || model.model !== 'qwen-audio-3.1-tts-plus') continue
+    model.model = qwenSpeech.model
+    if (model.name === '千问 3.1 Plus 语音合成') model.name = qwenSpeech.name
+    model.updatedAt = new Date().toISOString()
+  }
   saved.modelCatalogVersion = initial.modelCatalogVersion
 }
 export const aiState = reactive({ ...initial, ...saved })
@@ -582,7 +643,10 @@ watch(
       /* quota/private mode: keep current session */
     }
   },
-  { deep: true, immediate: replaceCatalog || backfillModelTimes }
+  {
+    deep: true,
+    immediate: replaceCatalog || backfillModelTimes || addQwenSpeech || upgradeQwenPlus
+  }
 )
 export function promptRelease(id: number, version?: number) {
   const prompt = aiState.prompt.find((p) => p.id === id)

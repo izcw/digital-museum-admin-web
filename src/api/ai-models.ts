@@ -18,8 +18,10 @@ export interface ModelVoice {
   gender: string
   age: string
   tags: string[]
+  previewLanguages?: { label: string; value: string }[]
 }
 export interface VoiceCatalog {
+  defaultVoiceId?: string
   voices: ModelVoice[]
   syncedAt: string
 }
@@ -60,12 +62,11 @@ export async function generateVoicePreview(
 }
 
 export async function fetchModelVoices(row: LlmModelMutation): Promise<VoiceCatalog> {
-  if (!row.credentialToken) throw new Error('请在模型编辑窗口填写并保存 API Key。')
   let catalog: VoiceCatalog
   try {
     const { data } = await apiServerRequest.post<VoiceCatalog>(
       '/ai-models/tts/voices',
-      { baseUrl: row.baseUrl, credentialToken: row.credentialToken },
+      { baseUrl: row.baseUrl, model: row.model, credentialToken: row.credentialToken },
       { timeout: 15000 }
     )
     catalog = data

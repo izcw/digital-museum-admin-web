@@ -53,6 +53,14 @@ export class RouteTransformer {
       converted.children = children.flatMap((child) => {
         const routes = [this.transform(child, depth + 1)]
         if (child.name === 'AiDigitalList') {
+          for (const path of [
+            '/ai/digital',
+            '/ai/digital/avatar',
+            '/ai/digital/voice',
+            '/ai/digital/dialogue'
+          ]) {
+            routes.push({ path, redirect: { name: 'AiDigitalList' } })
+          }
           routes.push(
             this.transform(
               {

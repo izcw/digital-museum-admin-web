@@ -44,9 +44,11 @@ const {
   resolveGuideRelease
 } = load('scene-store')
 assert.equal(sceneState.scenes.length, 3)
-assert.equal(resolveGuideRelease('guide-default', 'school-a'), undefined)
+assert.equal(sceneState.identities[0].name, '阿央')
+assert.ok(sceneState.scenes.every((scene) => scene.defaultDigitalId === 'zhi-jin'))
+assert.equal(resolveGuideRelease('zhi-jin', 'school-a'), undefined)
 assert.ok(sceneIssues(sceneState.scenes[0]).some((x) => x.includes('尚未发布')))
-publishGuide('guide-default', 'all', [], '首个数字人版本')
+publishGuide('zhi-jin', 'all', [], '首个数字人版本')
 assert.deepEqual(
   sceneState.scenes.flatMap((s) => sceneIssues(s)),
   []
@@ -84,9 +86,9 @@ const migrated = migrateSceneData({
   identity: { name: '旧角色', role: '讲解员', voice: '原音色' },
   scenes: [{ id: 'home' }]
 })
-assert.equal(migrated.identities[0].name, '旧角色')
-assert.deepEqual(migrated.scenes[0].digitalIds, ['guide-default'])
-assert.equal(migrated.scenes[0].defaultDigitalId, 'guide-default')
+assert.equal(migrated.identities.find((guide) => guide.id === 'guide-default').name, '旧角色')
+assert.deepEqual(migrated.scenes[0].digitalIds, ['zhi-jin'])
+assert.equal(migrated.scenes[0].defaultDigitalId, 'zhi-jin')
 sceneState.identities.push({ ...sceneState.identities[0], id: 'second', name: '第二位讲解员' })
 scene.digitalIds.push('second')
 scene.defaultDigitalId = 'second'
@@ -103,28 +105,28 @@ assert.notEqual(
 secondGuide.enabled = false
 assert.ok(sceneIssues(scene).some((x) => x.includes('停用')))
 secondGuide.enabled = true
-scene.digitalIds = ['guide-default']
+scene.digitalIds = ['zhi-jin']
 assert.ok(sceneIssues(scene).some((x) => x.includes('默认数字人')))
 scene.digitalIds = []
 assert.ok(sceneIssues(scene).some((x) => x.includes('至少选择')))
 console.log('Multi-guide selection, default validation, migration and snapshots passed')
-const publicVersion = resolveGuideRelease('guide-default', 'school-b')
+const publicVersion = resolveGuideRelease('zhi-jin', 'school-b')
 sceneState.identities[0].name = '学校 A 定制'
-assert.notEqual(resolveGuideRelease('guide-default', 'school-b').snapshot.name, '学校 A 定制')
-assert.throws(() => publishGuide('guide-default', 'schools', [], '缺少范围'), /学校/)
+assert.notEqual(resolveGuideRelease('zhi-jin', 'school-b').snapshot.name, '学校 A 定制')
+assert.throws(() => publishGuide('zhi-jin', 'schools', [], '缺少范围'), /学校/)
 const schoolVersion = publishGuide(
-  'guide-default',
+  'zhi-jin',
   'schools',
   [{ id: 'school-a', name: 'A 学校' }],
   '学校定制'
 )
-assert.equal(resolveGuideRelease('guide-default', 'school-a').version, schoolVersion.version)
-assert.equal(resolveGuideRelease('guide-default', 'school-b').version, publicVersion.version)
-publishGuide('guide-default', 'all', [], '更新通用版本')
-assert.equal(resolveGuideRelease('guide-default', 'school-a').version, schoolVersion.version)
+assert.equal(resolveGuideRelease('zhi-jin', 'school-a').version, schoolVersion.version)
+assert.equal(resolveGuideRelease('zhi-jin', 'school-b').version, publicVersion.version)
+publishGuide('zhi-jin', 'all', [], '更新通用版本')
+assert.equal(resolveGuideRelease('zhi-jin', 'school-a').version, schoolVersion.version)
 sceneState.withdrawnGuideReleases.push(schoolVersion.id)
-assert.equal(resolveGuideRelease('guide-default', 'school-a'), undefined)
-assert.ok(resolveGuideRelease('guide-default', 'school-b'))
+assert.equal(resolveGuideRelease('zhi-jin', 'school-a'), undefined)
+assert.ok(resolveGuideRelease('zhi-jin', 'school-b'))
 const savedDraft = migrateSceneData({
   identities: sceneState.identities,
   scenes: sceneState.scenes
@@ -133,20 +135,33 @@ assert.equal(savedDraft.guideReleases.length, 0, 'old drafts must not be auto-pu
 console.log(
   'School publication: draft isolation, school precedence, withdrawal and migration passed'
 )
-const configA = guideConfiguration('guide-default')
+const configA = guideConfiguration('zhi-jin')
 const configB = guideConfiguration('second')
 const originalB = JSON.stringify(configB)
+const speechModel = aiState.models.find((m) => m.purpose === 'tts')
+configA.speech = { modelId: speechModel.id, voiceId: '', voiceName: '', language: '' }
+assert.ok(guideConfigurationIssues('zhi-jin').some((issue) => issue.includes('音色')))
+Object.assign(configA.speech, {
+  voiceId: 'voice-a',
+  voiceName: '讲解女声',
+  language: 'Chinese,Yue'
+})
+assert.ok(references('model', speechModel.id).some((s) => s.startsWith('数字人：')))
 configA.scenes[0].historyTurns = 12
 configA.templates[0].content = 'A 的独立模板'
 assert.equal(JSON.stringify(configB), originalB, 'guide configs cannot share mutable objects')
-const isolated = publishGuide('guide-default', 'all', [], '独立配置')
+const isolated = publishGuide('zhi-jin', 'all', [], '独立配置')
 const immutable = JSON.stringify(isolated)
+assert.equal(isolated.configuration.speech.voiceId, 'voice-a')
+const publishedTts = isolated.dependencies.models.find((model) => model.id === speechModel.id)
+assert.ok(publishedTts && !('credentialToken' in publishedTts) && !('apiKey' in publishedTts))
+configA.speech.voiceId = 'voice-b'
 configA.scenes[0].historyTurns = 15
 configA.templates[0].content = '未发布修改'
 assert.equal(JSON.stringify(isolated), immutable)
 configA.scenes[0].modelId = 999999
-assert.ok(guideConfigurationIssues('guide-default').length)
-assert.throws(() => publishGuide('guide-default', 'all', [], '错误模型'), /模型/)
+assert.ok(guideConfigurationIssues('zhi-jin').length)
+assert.throws(() => publishGuide('zhi-jin', 'all', [], '错误模型'), /模型/)
 assert.equal(JSON.stringify(configB), originalB)
 assert.ok(references('model', configB.scenes[0].modelId).some((x) => x.startsWith('数字人：')))
 console.log(
@@ -164,3 +179,105 @@ assert.ok(
   'old guides receive a fallback avatar'
 )
 console.log('Guide avatar migration and publication isolation passed')
+
+const contemporaryGuides = [
+  ['xing-fan', '星帆'],
+  ['zhi-jin', '阿央'],
+  ['zhi-wei', '知微']
+]
+const newGuides = [['mo-zhu', '墨竹'], ['qing-he', '青禾'], ...contemporaryGuides]
+const existingLibrary = migrateSceneData({
+  sampleGuidesAdded: true,
+  identities: [{ id: 'custom-guide', name: '我的讲解员' }],
+  scenes: []
+})
+const freshLibrary = migrateSceneData({})
+for (const [id, name] of newGuides) {
+  for (const library of [freshLibrary, existingLibrary]) {
+    const matches = library.identities.filter((guide) => guide.id === id)
+    assert.equal(matches.length, 1)
+    assert.equal(matches[0].name, name)
+    const portrait = id === 'zhi-jin' ? 'a-yang' : id
+    assert.equal(matches[0].avatar, '/digital-human/' + portrait + '.png')
+    assert.ok(fs.existsSync(path.join(__dirname, '../public', matches[0].avatar)))
+  }
+}
+existingLibrary.identities = existingLibrary.identities.filter((guide) => guide.id !== 'mo-zhu')
+assert.deepEqual(
+  migrateSceneData(existingLibrary).identities.map((guide) => guide.id),
+  ['zhi-jin', 'custom-guide', 'qing-he', 'xing-fan', 'zhi-wei', 'li-bai']
+)
+const upgradedLibrary = migrateSceneData({
+  guideCatalogVersion: 2,
+  sampleGuidesAdded: true,
+  identities: [{ id: 'qing-he', name: '青禾老师' }],
+  scenes: []
+})
+assert.deepEqual(
+  upgradedLibrary.identities.map((guide) => guide.name),
+  ['阿央', '青禾老师', '星帆', '知微', '李白']
+)
+const replacedDefault = migrateSceneData({
+  guideCatalogVersion: 3,
+  sampleGuidesAdded: true,
+  identities: [
+    { id: 'guide-default', name: '小央' },
+    { id: 'zhi-jin', name: '织锦', rate: 1.2 },
+    { id: 'qing-he', name: '青禾' }
+  ],
+  scenes: [
+    { defaultDigitalId: 'guide-default', digitalIds: ['guide-default', 'zhi-jin'] },
+    { defaultDigitalId: 'qing-he', digitalIds: ['qing-he', 'guide-default'] }
+  ]
+})
+assert.deepEqual(
+  replacedDefault.identities.map((guide) => guide.name),
+  ['阿央', '青禾', '李白']
+)
+assert.equal(replacedDefault.identities[0].rate, 1.2)
+assert.deepEqual(
+  replacedDefault.scenes.map((scene) => scene.defaultDigitalId),
+  ['zhi-jin', 'qing-he']
+)
+assert.deepEqual(
+  replacedDefault.scenes.map((scene) => scene.digitalIds),
+  [['zhi-jin'], ['qing-he', 'zhi-jin']]
+)
+assert.deepEqual(migrateSceneData(replacedDefault), replacedDefault)
+const renamedLibrary = migrateSceneData({
+  ...replacedDefault,
+  guideCatalogVersion: 4,
+  identities: [{ ...replacedDefault.identities[0], name: '锦央' }]
+})
+assert.equal(renamedLibrary.identities[0].name, '阿央')
+assert.equal(renamedLibrary.identities[0].rate, 1.2)
+const oldPoet = { id: 'du-fu', name: '杜甫', avatar: '/digital-human/du-fu.webp', rate: 1.25 }
+const poetLibrary = migrateSceneData({
+  guideCatalogVersion: 5,
+  sampleGuidesAdded: true,
+  identities: [oldPoet],
+  scenes: [],
+  guideReleases: [{ guideId: 'du-fu', snapshot: { ...oldPoet } }]
+})
+assert.deepEqual(
+  poetLibrary.identities.map((g) => [g.name, g.avatar]),
+  [
+    ['杜甫', '/digital-human/du-fu.png'],
+    ['李白', '/digital-human/li-bai.png']
+  ]
+)
+assert.equal(poetLibrary.identities[0].rate, oldPoet.rate)
+assert.deepEqual(poetLibrary.guideReleases[0].snapshot, oldPoet)
+assert.deepEqual(migrateSceneData(poetLibrary), poetLibrary)
+const oldAyang = { id: 'zhi-jin', name: '阿央', avatar: '/digital-human/zhi-jin.png' }
+const ayangLibrary = migrateSceneData({
+  guideCatalogVersion: 6,
+  sampleGuidesAdded: true,
+  identities: [oldAyang],
+  scenes: [],
+  guideReleases: [{ guideId: oldAyang.id, snapshot: { ...oldAyang } }]
+})
+assert.deepEqual(ayangLibrary.identities, [{ ...oldAyang, avatar: '/digital-human/a-yang.png' }])
+assert.deepEqual(ayangLibrary.guideReleases[0].snapshot, oldAyang)
+ayangLibrary.identities[0].avatar = 'custom-portrait.png'
+assert.deepEqual(migrateSceneData(ayangLibrary), ayangLibrary)

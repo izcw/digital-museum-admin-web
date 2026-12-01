@@ -35,6 +35,32 @@ async function main() {
     values
   } = loadStore()
   const key = 'museum-ai-admin-design-v1'
+  const configured = { ...aiState.models[1], id: 7, maskedKey: 'test******mask' }
+  const existing = loadStore(
+    new Map([[key, JSON.stringify({ modelCatalogVersion: 5, models: [configured] })]])
+  )
+  assert.deepEqual(existing.aiState.models[0], configured)
+  assert.equal(existing.aiState.models[1].model, 'qwen-audio-3.1-tts-flash')
+  assert.equal(existing.aiState.models[1].id, 8)
+  assert.equal(existing.aiState.models[1].isDefault, false)
+  assert.equal(loadStore(existing.values).aiState.models.length, 2)
+  existing.aiState.models.pop()
+  await nextTick()
+  assert.equal(loadStore(existing.values).aiState.models.length, 1)
+  const plus = {
+    ...configured,
+    model: 'qwen-audio-3.1-tts-plus',
+    name: '千问 3.1 Plus 语音合成',
+    credentialToken: 'test-token'
+  }
+  const switched = loadStore(
+    new Map([[key, JSON.stringify({ modelCatalogVersion: 7, models: [plus] })]])
+  )
+  const [flash] = loadStore(switched.values).aiState.models
+  assert.equal(flash.model, 'qwen-audio-3.1-tts-flash')
+  assert.equal(flash.name, '千问 3.1 Flash 语音合成')
+  assert.equal(flash.id, plus.id)
+  assert.equal(flash.credentialToken, plus.credentialToken)
   const oldUpdate = '2026-11-30T09:17:12.000Z'
   const fullCreation = '2026-11-01T01:02:03.000Z'
   const dates = loadStore(
@@ -56,7 +82,7 @@ async function main() {
   const backfilled = JSON.parse(dates.values.get(key)).models
   assert.deepEqual(
     backfilled.map((m) => m.createdAt),
-    [oldUpdate, oldUpdate, fullCreation, '2026-11-30T00:00:00']
+    [oldUpdate, oldUpdate, fullCreation, '2026-11-30T00:00:00', '2026-12-01T00:00:00']
   )
   dates.aiState.models[0].updatedAt = '2026-12-01T01:00:00.000Z'
   await nextTick()
@@ -70,7 +96,7 @@ async function main() {
   const [chat, tts] = migrated.aiState.models
   assert.deepEqual(
     migrated.aiState.models.map((m) => m.model),
-    ['qwen3.8-omni-flash-realtime', 'speech-2.8-turbo']
+    ['qwen3.8-omni-flash-realtime', 'speech-2.8-turbo', 'qwen-audio-3.1-tts-flash']
   )
   assert.equal(migrated.aiState.digital[0].modelId, chat.id)
   assert.notEqual(chat.id, 9)

@@ -1,16 +1,6 @@
 <template>
-  <section class="guide-gallery" aria-labelledby="gallery-title">
+  <section class="guide-gallery" aria-label="数字人列表">
     <ElCard class="gallery-toolbar" shadow="never">
-      <header class="heading">
-        <div>
-          <h1 id="gallery-title">数字人形象库</h1>
-          <p class="scope-summary"
-            >公共形象 {{ rows.length - assignedCount }} 位<span>·</span>机器专属
-            {{ assignedCount }} 位</p
-          >
-        </div>
-        <ElButton type="primary" :icon="Plus" @click="emit('add')">新增数字人</ElButton>
-      </header>
       <div class="toolbar">
         <ElTabs v-model="status" class="status-tabs" aria-label="按发布状态筛选">
           <ElTabPane v-for="(label, key) in filters" :key="key" :name="key">
@@ -21,6 +11,15 @@
           </ElTabPane>
         </ElTabs>
         <div class="search-tools">
+          <ElSelect v-model="gender" aria-label="筛选性别">
+            <ElOption label="全部性别" value="all" />
+            <ElOption
+              v-for="option in guideGenderOptions"
+              :key="option"
+              :label="option"
+              :value="option"
+            />
+          </ElSelect>
           <ElSelect v-model="scope" aria-label="筛选使用范围">
             <ElOption label="全部使用范围" value="all" />
             <ElOption label="公共可选" value="public" />
@@ -33,14 +32,37 @@
             aria-label="搜索数字人"
             placeholder="搜索名称、音色或机器编号"
           />
+          <ElButton type="primary" :icon="Plus" @click="emit('add')">新增数字人</ElButton>
         </div>
       </div>
     </ElCard>
 
-    <div v-if="filtered.length" class="gallery-grid">
+    <VueDraggable
+      v-if="filtered.length"
+      class="gallery-grid"
+      :model-value="pagedRows"
+      :disabled="pagedRows.length < 2"
+      draggable=".guide-card"
+      filter=".card-menu"
+      :prevent-on-filter="false"
+      :force-fallback="true"
+      :fallback-on-body="true"
+      :fallback-tolerance="6"
+      :delay-on-touch-only="true"
+      :delay="180"
+      :animation="reduceMotion ? 0 : 200"
+      easing="cubic-bezier(0.22, 1, 0.36, 1)"
+      ghost-class="guide-placeholder"
+      fallback-class="guide-drag-preview"
+      @update:model-value="saveOrder"
+      @start="suppressDropClick = true"
+      @pointerdown.capture="suppressDropClick = false"
+      @click.capture="guardDropClick"
+    >
       <article v-for="row in pagedRows" :key="row.id" class="guide-card">
         <RouterLink
           class="card-link"
+          draggable="false"
           :to="{ name: 'AiDigitalDetail', params: { id: row.id } }"
           :aria-label="'查看' + row.name + '详情，音色：' + row.voice"
         >
@@ -52,54 +74,42 @@
             </ElImage>
           </div>
           <div class="details">
-            <div class="identity">
-              <h2 :title="row.name">{{ row.name }}</h2>
-              <ElTag size="small" effect="light" :type="statusColors[row.status]">{{
-                filters[row.status]
-              }}</ElTag>
-            </div>
-            <p v-if="row.role" class="role" :title="row.role">{{ row.role }}</p>
+            <h2 :title="row.name">{{ row.name }}</h2>
             <div class="metadata">
-              <span v-if="row.voice" :title="'音色：' + row.voice"
-                ><ElIcon><Microphone /></ElIcon><span>{{ row.voice }}</span></span
-              >
-              <span :title="row.device || '公共形象'"
-                ><ElIcon><Monitor v-if="row.device" /><User v-else /></ElIcon
-                ><span>{{ row.device || '公共形象' }}</span></span
-              >
+              <span class="status" :class="row.status">{{ filters[row.status] }}</span>
+              <span class="scope" :title="row.device || '公共形象'">{{
+                row.device || '公共形象'
+              }}</span>
             </div>
           </div>
         </RouterLink>
-        <div class="card-actions">
-          <RouterLink
-            :to="{
-              name: 'AiDigitalDetail',
-              params: { id: row.id },
-              query: { section: 'appearance' }
-            }"
+        <span
+          v-if="pagedRows.length > 1"
+          class="guide-drag-handle"
+          role="img"
+          :aria-label="'拖拽排序：' + row.name"
+          title="按住拖拽排序"
+        ></span>
+        <div class="card-menu">
+          <ElDropdown
+            trigger="click"
+            placement="bottom-end"
+            @command="handleAction($event, row.id)"
           >
-            <ElIcon><EditPen /></ElIcon>修改
-          </RouterLink>
-          <RouterLink
-            :to="{
-              name: 'AiDigitalDetail',
-              params: { id: row.id },
-              query: { section: 'publication' }
-            }"
-          >
-            <ElIcon><Promotion /></ElIcon>发布
-          </RouterLink>
-          <button
-            class="delete-action"
-            type="button"
-            :aria-label="'删除' + row.name"
-            title="删除数字人"
-            @click="emit('remove', row.id)"
-            ><ElIcon><Delete /></ElIcon
-          ></button>
+            <button class="menu-trigger" type="button" :aria-label="row.name + '的更多操作'">
+              <ElIcon><MoreFilled /></ElIcon>
+            </button>
+            <template #dropdown>
+              <ElDropdownMenu>
+                <ElDropdownItem command="appearance" :icon="EditPen">修改</ElDropdownItem>
+                <ElDropdownItem command="settings" :icon="Promotion">发布</ElDropdownItem>
+                <ElDropdownItem command="remove" :icon="Delete" divided>删除</ElDropdownItem>
+              </ElDropdownMenu>
+            </template>
+          </ElDropdown>
         </div>
       </article>
-    </div>
+    </VueDraggable>
     <ElCard v-else shadow="never">
       <ElEmpty :description="rows.length ? '没有找到匹配的数字人' : '尚未添加数字人'">
         <ElButton v-if="rows.length" @click="clearFilters">清除筛选</ElButton>
@@ -119,25 +129,29 @@
 
 <script setup lang="ts">
   import { computed, ref, watch } from 'vue'
+  import { useRouter } from 'vue-router'
+  import { VueDraggable } from 'vue-draggable-plus'
+  import { useMediaQuery } from '@vueuse/core'
+  import { guideGenderOptions, type GuideGender } from '../../../shared/scene-store'
   import {
     Delete,
     EditPen,
-    Microphone,
+    MoreFilled,
     Plus,
-    Monitor,
     Promotion,
     User,
     Search
   } from '@element-plus/icons-vue'
 
+  const router = useRouter()
   const filters = {
     all: '全部形象',
     draft: '未发布',
     published: '已发布',
     withdrawn: '已撤回'
   } as const
-  const statusColors = { draft: 'info', published: 'success', withdrawn: 'warning' } as const
   interface GuideCard {
+    gender: GuideGender
     id: string
     name: string
     avatar: string
@@ -150,11 +164,14 @@
   const emit = defineEmits<{
     add: []
     remove: [id: string]
+    reorder: [ids: string[]]
   }>()
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  let suppressDropClick = false
   const status = ref<keyof typeof filters>('all')
   const scope = ref<'all' | 'public' | 'device'>('all')
-  const assignedCount = computed(() => props.rows.filter((row) => row.device).length)
   const keyword = ref('')
+  const gender = ref<'all' | GuideGender>('all')
   const pageSize = 20
   const page = ref(1)
   const filtered = computed(() => {
@@ -162,6 +179,7 @@
     return props.rows.filter(
       (row) =>
         (status.value === 'all' || status.value === row.status) &&
+        (gender.value === 'all' || gender.value === row.gender) &&
         (scope.value === 'all' || (scope.value === 'device') === Boolean(row.device)) &&
         [row.name, row.role, row.voice, row.device].some((value) =>
           value.toLowerCase().includes(query)
@@ -171,7 +189,20 @@
   const pagedRows = computed(() =>
     filtered.value.slice((page.value - 1) * pageSize, page.value * pageSize)
   )
-  watch([keyword, status, scope], () => {
+  function saveOrder(rows: GuideCard[]) {
+    emit(
+      'reorder',
+      rows.map((row) => row.id)
+    )
+  }
+  function guardDropClick(event: MouseEvent) {
+    if (suppressDropClick && event.detail > 0) {
+      event.preventDefault()
+      event.stopPropagation()
+      suppressDropClick = false
+    }
+  }
+  watch([keyword, status, scope, gender], () => {
     page.value = 1
   })
   watch(
@@ -180,8 +211,16 @@
       page.value = Math.min(page.value, Math.max(1, Math.ceil(count / pageSize)))
     }
   )
+  function handleAction(command: string, id: string) {
+    if (command === 'remove') {
+      emit('remove', id)
+    } else if (command === 'appearance' || command === 'settings') {
+      void router.push({ name: 'AiDigitalDetail', params: { id }, query: { section: command } })
+    }
+  }
   function clearFilters() {
     keyword.value = ''
+    gender.value = 'all'
     status.value = 'all'
     scope.value = 'all'
   }
@@ -198,47 +237,15 @@
     margin-bottom: 16px;
 
     :deep(.el-card__body) {
-      padding: 20px 24px 0;
+      padding: 0 20px;
     }
   }
 
-  .heading,
-  .toolbar,
-  .identity,
-  .card-actions,
-  .metadata,
-  .metadata > span {
-    display: flex;
-    align-items: center;
-  }
-
-  .heading,
-  .toolbar,
-  .identity {
-    gap: 12px;
-    justify-content: space-between;
-  }
-
-  .heading h1 {
-    margin: 0;
-    font-size: 22px;
-    font-weight: 600;
-    line-height: 1.4;
-  }
-
-  .scope-summary {
-    margin: 5px 0 0;
-    font-size: 13px;
-    color: var(--el-text-color-secondary);
-  }
-
-  .scope-summary span {
-    margin: 0 8px;
-  }
-
   .toolbar {
-    margin-top: 18px;
-    border-top: 1px solid var(--el-border-color-lighter);
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
   }
 
   .status-tabs {
@@ -272,180 +279,187 @@
 
   .search-tools {
     display: grid;
-    grid-template-columns: 134px minmax(180px, 248px);
+    grid-template-columns: 110px 134px minmax(160px, 248px) auto;
     gap: 8px;
   }
 
   .gallery-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
     gap: 16px;
   }
 
   .guide-card {
-    display: flex;
-    flex-direction: column;
+    position: relative;
     min-width: 0;
-    overflow: hidden;
+    padding: 9px;
     background: var(--el-bg-color);
     border: 1px solid var(--el-border-color-light);
-    border-radius: var(--el-border-radius-base);
+    border-radius: 22px;
+    box-shadow: 0 2px 5px rgb(26 38 56 / 5%);
     transition:
       border-color 0.18s,
       box-shadow 0.18s;
 
     &:hover,
     &:focus-within {
-      border-color: var(--el-border-color);
-      box-shadow: var(--el-box-shadow-lighter);
+      border-color: var(--el-border-color-darker);
+      box-shadow: 0 5px 16px rgb(26 38 56 / 9%);
     }
   }
 
   .card-link {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
+    display: block;
     color: inherit;
     text-decoration: none;
+    cursor: grab;
+    user-select: none;
+    border-radius: 14px;
+  }
+
+  .guide-placeholder {
+    border-color: var(--el-color-primary);
+    opacity: 0.35;
+  }
+
+  .guide-drag-preview {
+    cursor: grabbing;
+    box-shadow: 0 12px 32px rgb(26 38 56 / 18%);
+    opacity: 0.96 !important;
   }
 
   .portrait {
     position: relative;
-    display: grid;
-    place-items: center;
-    height: clamp(196px, 16cqw, 284px);
+    aspect-ratio: 2 / 3;
     overflow: hidden;
-    background: var(--el-fill-color-lighter);
-    isolation: isolate;
-    // 素色拱窗衬托透明立绘，所有人物沿同一底线对齐。
-    &::before {
-      position: absolute;
-      bottom: 0;
-      width: min(68%, 240px);
-      height: 87%;
-      content: '';
-      background: var(--el-fill-color);
-      border-radius: 140px 140px 0 0;
-    }
+    background: #f0f2f5;
+    border-radius: 14px;
 
     .el-image {
-      box-sizing: border-box;
-      display: grid;
-      place-items: center;
+      position: absolute;
+      inset: 0;
       width: 100%;
       height: 100%;
-      padding: 10px 12px 0;
     }
 
-    :deep(img) {
+    :deep(.el-image__inner) {
       display: block;
-      min-height: 0;
-      object-position: center bottom;
+      width: 100%;
+      height: 100%;
+      object-position: center;
     }
   }
 
   .portrait-placeholder {
+    position: absolute;
+    inset: 0;
+    margin: auto;
     font-size: 32px;
     color: var(--el-text-color-placeholder);
   }
 
   .details {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    padding: 16px 18px;
+    padding: 18px 48px 8px 6px;
   }
 
-  .identity h2 {
-    min-width: 0;
-    margin: 0;
+  .guide-drag-handle {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    color: var(--el-text-color-secondary);
+    touch-action: none;
+    cursor: grab;
+    border-radius: 10px;
+
+    &::before {
+      width: 12px;
+      height: 18px;
+      content: '';
+      background: radial-gradient(circle, currentcolor 1.6px, transparent 1.9px) 0 0 / 6px 6px;
+    }
+
+    &:hover,
+    &:active {
+      color: var(--el-text-color-primary);
+      background: var(--el-fill-color-light);
+    }
+
+    &:active {
+      cursor: grabbing;
+    }
+  }
+
+  .details h2,
+  .scope {
     overflow: hidden;
-    font-size: 17px;
-    font-weight: 600;
-    line-height: 26px;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .identity .el-tag {
-    flex-shrink: 0;
-  }
-
-  .role {
-    display: -webkit-box;
-    margin: 6px 0 0;
-    overflow: hidden;
-    font-size: 13px;
-    line-height: 1.6;
-    color: var(--el-text-color-regular);
-    overflow-wrap: anywhere;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
+  .details h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.5;
   }
 
   .metadata {
-    gap: 14px;
-    padding-top: 14px;
-    margin-top: auto;
-    font-size: 12px;
-    color: var(--el-text-color-secondary);
-  }
-
-  .metadata > span {
-    gap: 5px;
-    min-width: 0;
-  }
-
-  .metadata > span > span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .card-actions {
+    display: flex;
     gap: 8px;
-    padding: 7px 12px;
-    margin: 0 6px;
-    border-top: 1px solid var(--el-border-color-lighter);
-  }
-
-  .card-actions a,
-  .delete-action {
-    display: inline-flex;
-    gap: 5px;
     align-items: center;
-    justify-content: center;
-    min-height: 32px;
-    padding: 0 8px;
-    font: inherit;
-    font-size: 13px;
-    color: var(--el-text-color-regular);
-    text-decoration: none;
-    cursor: pointer;
-    background: transparent;
-    border: 0;
-    border-radius: var(--el-border-radius-small);
-  }
-
-  .card-actions a:hover {
-    color: var(--el-color-primary);
-    background: var(--el-color-primary-light-9);
-  }
-
-  .delete-action {
-    min-width: 32px;
-    margin-left: auto;
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 18px;
     color: var(--el-text-color-secondary);
   }
 
-  .delete-action:hover {
-    color: var(--el-color-danger);
-    background: var(--el-color-danger-light-9);
+  .status {
+    flex: none;
+  }
+
+  .status.published {
+    color: var(--el-color-success-dark-2);
+  }
+
+  .scope {
+    padding-left: 8px;
+    line-height: 1;
+    border-left: 1px solid var(--el-border-color);
+  }
+
+  .card-menu {
+    position: absolute;
+    top: 17px;
+    right: 17px;
+  }
+
+  .menu-trigger {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    font-size: 17px;
+    color: #414955;
+    cursor: pointer;
+    background: rgb(255 255 255 / 92%);
+    border: 0;
+    border-radius: 10px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .guide-card:not(:hover, :focus-within) .menu-trigger:not([aria-expanded='true']) {
+      opacity: 0;
+    }
   }
 
   .guide-card :is(a, button):focus-visible {
     outline: 2px solid var(--el-color-primary);
-    outline-offset: -2px;
+    outline-offset: 2px;
   }
 
   .pages {
@@ -453,17 +467,7 @@
     margin-top: 18px;
   }
 
-  @container (max-width: 1120px) {
-    .gallery-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-
-  @container (max-width: 820px) {
-    .gallery-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
+  @container (max-width: 1040px) {
     .toolbar {
       flex-direction: column;
       gap: 0;
@@ -471,7 +475,7 @@
     }
 
     .search-tools {
-      grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr);
+      grid-template-columns: 100px 130px minmax(0, 1fr) auto;
       padding: 12px 0;
     }
 
@@ -482,23 +486,15 @@
 
   @container (max-width: 520px) {
     .gallery-toolbar :deep(.el-card__body) {
-      padding: 16px 14px 0;
+      padding: 0 14px;
     }
 
-    .heading {
-      flex-wrap: wrap;
+    .search-tools {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .heading h1 {
-      font-size: 20px;
-    }
-
-    .gallery-grid {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    .portrait {
-      height: 218px;
+    .search-tools .el-button {
+      justify-self: end;
     }
 
     .status-tabs :deep(.el-tabs__item) {

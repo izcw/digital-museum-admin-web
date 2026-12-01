@@ -1,5 +1,9 @@
 <template>
   <div class="guide-detail">
+    <header class="guide-heading">
+      <RouterLink :to="{ name: 'AiDigitalList' }">返回数字人列表</RouterLink>
+      <strong v-if="guide">{{ guide.name }}</strong>
+    </header>
     <template v-if="guide">
       <div class="workspace">
         <nav aria-label="数字人详情菜单">
@@ -11,49 +15,28 @@
             :class="{ selected: section.key === item.key }"
             :aria-current="section.key === item.key ? 'page' : undefined"
           >
-            <ElIcon><component :is="item.icon" /></ElIcon>{{ item.label }}
+            <ElIcon><GuideSectionIcon :kind="item.key" /></ElIcon>{{ item.label }}
           </RouterLink>
         </nav>
         <section
-          v-if="section.key === 'configuration' || section.key === 'publication'"
+          v-if="section.key === 'brain' || section.key === 'debug' || section.key === 'settings'"
           class="management-panel"
         >
           <h2
-            ><ElIcon><component :is="section.icon" /></ElIcon>{{ section.label }}</h2
+            ><ElIcon><GuideSectionIcon :kind="section.key" /></ElIcon>{{ section.label }}</h2
           >
           <GuideConfigurationPanel
-            v-if="section.key === 'configuration'"
+            v-if="section.key === 'brain'"
             :key="guide.id"
             :guide-id="guide.id"
           />
-          <GuidePublishing v-else :key="guide.id" :guide-id="guide.id" />
-        </section>
-        <div v-else class="panel">
-          <section class="info">
-            <h2
-              ><ElIcon><component :is="section.icon" /></ElIcon>{{ section.label }}</h2
-            >
-            <div
-              v-if="section.key === 'appearance'"
-              class="appearance-switch"
-              role="group"
-              aria-label="形象编辑内容"
-            >
-              <button
-                type="button"
-                :aria-pressed="appearanceTab === 'profile'"
-                @click="appearanceTab = 'profile'"
-                >形象资料</button
-              >
-              <button
-                type="button"
-                :aria-pressed="appearanceTab === 'actions'"
-                @click="appearanceTab = 'actions'"
-                >动作编排</button
-              >
-            </div>
-            <GuideIdentityFields v-if="showProfile" :key="guide.id" :guide-id="guide.id" />
-            <dl v-if="showProfile">
+          <GuideDebugPanel
+            v-else-if="section.key === 'debug'"
+            :key="guide.id"
+            :guide-id="guide.id"
+          />
+          <template v-else>
+            <dl class="settings-summary">
               <dt>使用范围</dt
               ><dd
                 ><ElButton class="scope-control" :icon="Monitor" @click="openScope"
@@ -73,26 +56,29 @@
                 >
               </template>
             </dl>
+            <GuidePublishing :key="guide.id" :guide-id="guide.id" />
+          </template>
+        </section>
+        <div v-else class="panel">
+          <section class="info">
+            <h2
+              ><ElIcon><GuideSectionIcon :kind="section.key" /></ElIcon>{{ section.label }}</h2
+            >
+            <GuideIdentityFields
+              v-if="section.key === 'appearance'"
+              :key="guide.id"
+              :guide-id="guide.id"
+            />
             <GuideVoicePreview
               v-else-if="section.key === 'voice'"
               :key="guide.id"
+              :guide-id="guide.id"
               :rate="guide.rate"
               :voice="guide.voice"
               @change-rate="changeRate"
             />
-            <dl v-else-if="section.key === 'knowledge'">
-              <template v-for="scene in scenes" :key="scene.id">
-                <dt>{{ scene.name }}</dt>
-                <dd class="tags">
-                  <span v-for="id in scene.knowledgeIds" :key="id">{{
-                    knowledgeNames.get(id) || '知识库已移除'
-                  }}</span>
-                  <template v-if="!scene.knowledgeIds.length">暂未关联知识库</template>
-                </dd>
-              </template>
-            </dl>
             <GuideActionGroups
-              v-if="section.key === 'appearance' && appearanceTab === 'actions'"
+              v-else-if="section.key === 'actions'"
               :key="guide.id"
               :guide-id="guide.id"
               :avatar="guide.avatar || defaultAvatar"
@@ -104,13 +90,6 @@
             />
           </section>
           <section class="stage-shell" aria-label="数字人预览">
-            <header class="preview-heading">
-              <div
-                ><ElIcon><Monitor /></ElIcon
-                ><strong>{{ activeAction ? '动作预览' : '形象预览' }}</strong></div
-              >
-              <span>{{ guide.name }}</span>
-            </header>
             <div v-if="activeAction" class="stage video-stage">
               <video
                 :key="activeAction.url"
@@ -203,25 +182,17 @@
 <script setup lang="ts">
   import { computed, nextTick, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue'
   import { useRoute } from 'vue-router'
-  import {
-    ArrowRight,
-    Collection,
-    Microphone,
-    Monitor,
-    Picture,
-    Setting,
-    Promotion,
-    ZoomIn
-  } from '@element-plus/icons-vue'
+  import { ArrowRight, Monitor, ZoomIn } from '@element-plus/icons-vue'
   import defaultAvatar from '@/assets/images/avatar/avatar1.webp'
   import { sceneState, guideConfiguration } from '../../shared/scene-store'
-  import { aiState } from '../../shared/ai-store'
   import GuideActionGroups from './GuideActionGroups.vue'
   import { actionVideoUrl, type ActionGroup, type ActionVideo } from './action-groups'
   import GuideVoicePreview from './GuideVoicePreview.vue'
 
   import GuideIdentityFields from './GuideIdentityFields.vue'
   import GuideConfigurationPanel from './GuideConfigurationPanel.vue'
+  import GuideSectionIcon from './GuideSectionIcon.vue'
+  import GuideDebugPanel from './GuideDebugPanel.vue'
   import GuidePublishing from '../../shared/GuidePublishing.vue'
 
   const route = useRoute()
@@ -234,28 +205,29 @@
     }
   }>()
   const sections = [
-    { key: 'appearance', label: '形象', icon: Picture },
-    { key: 'voice', label: '声音', icon: Microphone },
-    { key: 'knowledge', label: '知识库', icon: Collection },
-    { key: 'configuration', label: '独立配置', icon: Setting },
-    { key: 'publication', label: '发布与版本', icon: Promotion }
+    { key: 'appearance', label: '形象' },
+    { key: 'voice', label: '音色' },
+    { key: 'brain', label: '大脑' },
+    { key: 'actions', label: '动作' },
+    { key: 'debug', label: '调试' },
+    { key: 'settings', label: '配置' }
   ]
-  const section = computed(
-    () => sections.find((item) => item.key === route.query.section) || sections[0]
-  )
+  const section = computed(() => {
+    const requested = route.query.section
+    const key =
+      requested === 'configuration' || requested === 'knowledge'
+        ? 'brain'
+        : requested === 'publication'
+          ? 'settings'
+          : requested
+    return sections.find((item) => item.key === key) || sections[0]
+  })
   const guide = computed(() => sceneState.identities.find((item) => item.id === route.params.id))
-  const appearanceTab = ref<'profile' | 'actions'>('profile')
-  const showProfile = computed(
-    () => section.value.key === 'appearance' && appearanceTab.value === 'profile'
-  )
   function changeRate(value: number | undefined) {
     if (guide.value && typeof value === 'number' && Number.isFinite(value)) guide.value.rate = value
   }
   const deviceCode = computed(() => guide.value && sceneState.guideDeviceCodes[guide.value.id])
   const scenes = computed(() => (guide.value ? guideConfiguration(guide.value.id).scenes : []))
-  const knowledgeNames = computed(
-    () => new Map(aiState.knowledge.map((base) => [base.id, base.name]))
-  )
   const previewOpen = ref(false)
   const activeAction = ref<{ id: string; name: string; url: string } | null>(null)
   const player = ref<HTMLVideoElement>()
@@ -310,13 +282,7 @@
       if (player.value === element && element.error) playbackFailed.value = true
     }
   }
-  watch(
-    () => guide.value?.id,
-    () => {
-      appearanceTab.value = 'profile'
-    }
-  )
-  watch([() => guide.value?.id, () => section.value.key, appearanceTab], stopAction, {
+  watch([() => guide.value?.id, () => section.value.key], stopAction, {
     flush: 'sync'
   })
   onDeactivated(stopAction)
@@ -343,6 +309,17 @@
 </script>
 
 <style scoped lang="scss">
+  .guide-heading {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+
+  .guide-heading a {
+    color: var(--el-color-primary);
+  }
+
   .guide-detail {
     box-sizing: border-box;
     display: flex;
@@ -443,34 +420,6 @@
     margin-bottom: 18px;
   }
 
-  .appearance-switch {
-    display: flex;
-    gap: 4px;
-    padding: 4px;
-    margin: 18px 0;
-    background: var(--el-fill-color-light);
-    border-radius: 10px;
-  }
-
-  .appearance-switch button {
-    flex: 1;
-    padding: 7px 4px;
-    font: inherit;
-    font-size: 13px;
-    color: var(--el-text-color-regular);
-    cursor: pointer;
-    background: transparent;
-    border: 0;
-    border-radius: 7px;
-  }
-
-  .appearance-switch button[aria-pressed='true'] {
-    font-weight: 600;
-    color: var(--el-color-primary);
-    background: var(--el-bg-color);
-    box-shadow: 0 1px 4px rgb(36 65 93 / 12%);
-  }
-
   .new-guide {
     box-sizing: border-box;
     width: min(100%, 560px);
@@ -487,8 +436,8 @@
     contain: size;
   }
 
-  dl {
-    margin: 24px 0 0;
+  .settings-summary {
+    margin: 0 0 24px;
   }
 
   dt {
@@ -519,41 +468,12 @@
 
   .stage-shell {
     display: grid;
-    grid-template-rows: auto minmax(240px, 1fr);
+    grid-template-rows: minmax(240px, 1fr);
     min-width: 0;
     overflow: hidden;
     background: var(--el-bg-color);
     border: 1px solid var(--el-border-color-light);
     border-radius: 12px;
-  }
-
-  .preview-heading,
-  .preview-heading div {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-
-  .preview-heading {
-    justify-content: space-between;
-    padding: 12px 16px;
-    font-size: 13px;
-    border-bottom: 1px solid var(--el-border-color-lighter);
-  }
-
-  .preview-heading div {
-    flex-shrink: 0;
-  }
-
-  .preview-heading .el-icon {
-    color: var(--el-color-primary);
-  }
-
-  .preview-heading span {
-    overflow: hidden;
-    color: var(--el-text-color-regular);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .stage {

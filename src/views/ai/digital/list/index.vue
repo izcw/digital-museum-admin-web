@@ -1,14 +1,25 @@
 <template>
   <main>
     <GuideDetail v-if="route.name === 'AiDigitalDetail'" :publication="publication" />
-    <GuideGallery v-else :rows="guideRows" @add="addGuide" @remove="removeGuide" />
+    <GuideGallery
+      v-else
+      :rows="guideRows"
+      @add="addGuide"
+      @remove="removeGuide"
+      @reorder="reorderGuides"
+    />
   </main>
 </template>
 <script setup lang="ts">
   import { computed } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { ElMessage, ElMessageBox } from 'element-plus'
-  import { sceneState, guideConfiguration, resolveGuideRelease } from '../../shared/scene-store'
+  import {
+    sceneState,
+    guideConfiguration,
+    guideGender,
+    resolveGuideRelease
+  } from '../../shared/scene-store'
   import GuideGallery from './components/GuideGallery.vue'
   import GuideDetail from '../detail/index.vue'
   import { accessActionGroups } from '../detail/action-groups'
@@ -65,15 +76,25 @@
     sceneState.identities.map((p) => ({
       id: p.id,
       name: p.name,
+      gender: guideGender(p),
       role: p.role,
       avatar: p.avatar || defaultGuideAvatar,
-      voice: p.voice,
+      voice: sceneState.guideConfigurations[p.id]?.speech?.voiceName || p.voice,
       device: sceneState.guideDeviceCodes[p.id] || '',
       status: guideStatus(p.id)
     }))
   )
   function addGuide() {
     void router.push({ name: 'AiDigitalDetail', params: { id: 'new' } })
+  }
+  function reorderGuides(ids: string[]) {
+    const byId = new Map(sceneState.identities.map((guide) => [guide.id, guide]))
+    const visibleIds = new Set(ids)
+    if (visibleIds.size !== ids.length || ids.some((id) => !byId.has(id))) return
+    let index = 0
+    sceneState.identities = sceneState.identities.map((guide) =>
+      visibleIds.has(guide.id) ? byId.get(ids[index++])! : guide
+    )
   }
   async function removeGuide(id: string) {
     if (

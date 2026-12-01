@@ -45,8 +45,19 @@
         </label>
         <label
           >口音
-          <ElSelect v-model="accent" clearable placeholder="全部口音" aria-label="口音">
-            <ElOption v-for="item in accents" :key="item" :label="item" :value="item" />
+          <ElSelect
+            v-model="accent"
+            clearable
+            placeholder="口音"
+            no-data-text="无对应选项"
+            aria-label="口音"
+          >
+            <ElOption
+              v-for="item in accents"
+              :key="item.label"
+              :label="item.label"
+              :value="item.label"
+            />
           </ElSelect>
         </label>
         <div
@@ -124,9 +135,12 @@
           <div class="preview-language">
             <label for="preview-language">生成语种</label>
             <ElSelect id="preview-language" v-model="previewLanguage" aria-label="生成语种">
-              <ElOption label="中文（普通话）" value="Chinese" />
-              <ElOption label="中文 (粤语)" value="Chinese,Yue" />
-              <ElOption label="英语" value="English" />
+              <ElOption
+                v-for="item in previewLanguages"
+                :key="item.value"
+                :label="item.label"
+                :value="item.value"
+              />
             </ElSelect>
           </div>
         </div>
@@ -148,7 +162,7 @@
             :loading="generating"
             :disabled="!selected || !script.trim()"
             @click="generate"
-            >生成语音</ElButton
+            >{{ picker ? '试听音色' : '生成语音' }}</ElButton
           >
         </div>
         <span v-if="previewError" role="alert" class="preview-error">{{ previewError }}</span>
@@ -170,13 +184,15 @@
   import { ElMessage } from 'element-plus'
   import { generateVoicePreview, type VoiceCatalog } from '@/api/ai-models'
   import { formatDateTime } from '@/utils/date'
+  import { languageTags } from '../../shared/ai-store'
   import type { LlmModel } from '../types'
 
   const props = defineProps<{
     model: LlmModel
     state: { catalog?: VoiceCatalog; loading: boolean; error: string }
+    picker?: { voiceId: string; language: string; text: string; rate: number }
   }>()
-  const emit = defineEmits<{ close: []; refresh: [] }>()
+  const emit = defineEmits<{ close: []; refresh: []; select: [id: string] }>()
   const query = ref('')
   const filtersOpen = ref(true)
   const language = ref('')
@@ -184,9 +200,9 @@
   const gender = ref('')
   const ageOptions = ['儿童', '青年', '中年', '老年']
   const ages = ref<string[]>([])
-  const selectedId = ref('')
-  const script = ref('')
-  const previewLanguage = ref('Chinese')
+  const selectedId = ref(props.picker?.voiceId || '')
+  const script = ref(props.picker?.text.slice(0, 200) || '')
+  const previewLanguage = ref(props.picker?.language || 'Chinese')
   const audioUrl = ref('')
   const player = ref<HTMLAudioElement>()
   const previewError = ref('')
@@ -194,22 +210,90 @@
   let request: AbortController | undefined
 
   const allVoices = computed(() => props.state.catalog?.voices || [])
-  const languages = computed(() => [...new Set(allVoices.value.flatMap((v) => v.languages || []))])
-  const accents = computed(() => [...new Set(allVoices.value.flatMap((v) => v.accents || []))])
+  const languages = computed(() => {
+    const available = new Set(allVoices.value.flatMap((v) => v.languages || []))
+    const preferred = languageTags.filter((tag) => available.has(tag))
+    return [...preferred, ...[...available].filter((tag) => !languageTags.includes(tag))]
+  })
+  const accentsByLanguage: Record<string, { label: string; pattern: RegExp }[]> = {
+    '中文（普通话）': [
+      {
+        label: '中国-南方',
+        pattern: /中国-南方|南方(?:口音|普通话|小哥)|^南方$|southern mandarin/i
+      },
+      { label: '中国-北方', pattern: /中国-北方|北方(?:口音|普通话)|^北方$|northern mandarin/i }
+    ],
+    英语: [
+      {
+        label: '英语-美音',
+        pattern: /^(?:英语-)?美音$|美式(?:口音|英语|发音)|\bamerican(?: accent| english|$)/i
+      },
+      {
+        label: '英语-英音',
+        pattern: /^(?:英语-)?英音$|英式(?:口音|英语|发音)|\bbritish(?: accent| english|$)/i
+      },
+      {
+        label: '英语-澳洲口音',
+        pattern: /(?:澳洲|澳大利亚)(?:口音|英语)|\baustralian(?: accent| english|$)/i
+      },
+      { label: '英语-印度口音', pattern: /印度(?:口音|英语)|\bindian(?: accent| english|$)/i }
+    ]
+  }
+  const accents = computed(() => accentsByLanguage[language.value] ?? [])
+  watch(language, () => {
+    accent.value = ''
+  })
   const selected = computed(() => allVoices.value.find((v) => v.id === selectedId.value))
+  watch(
+    () => props.state.catalog,
+    (catalog) => {
+      if (catalog?.defaultVoiceId && !selected.value) {
+        selectedId.value = catalog.defaultVoiceId
+        previewLanguage.value =
+          catalog.voices.find((v) => v.id === catalog.defaultVoiceId)?.previewLanguages?.[0]
+            ?.value ?? 'Chinese'
+      }
+    },
+    { immediate: true }
+  )
+  const previewLanguages = computed(
+    () =>
+      selected.value?.previewLanguages ?? [
+        { label: '中文（普通话）', value: 'Chinese' },
+        { label: '中文 (粤语)', value: 'Chinese,Yue' },
+        { label: '英语', value: 'English' }
+      ]
+  )
+  watch(
+    previewLanguages,
+    (options) => {
+      if (options.length && !options.some((item) => item.value === previewLanguage.value)) {
+        previewLanguage.value = options[0].value
+      }
+    },
+    { immediate: true }
+  )
   const rows = computed(() => {
     const term = query.value.trim().toLowerCase()
+    const accentPattern = accents.value.find((item) => item.label === accent.value)?.pattern
     return allVoices.value.filter(
       (v) =>
         (v.name.toLowerCase().includes(term) || v.id.toLowerCase().includes(term)) &&
         (!language.value || v.languages?.includes(language.value)) &&
-        (!accent.value || v.accents?.includes(accent.value)) &&
+        (!accentPattern ||
+          [...(v.accents || []), ...(v.tags || []), v.name, v.description].some((text) =>
+            accentPattern.test(text)
+          )) &&
         (!gender.value || gender.value === v.gender) &&
         (!ages.value.length || ages.value.includes(v.age))
     )
   })
   async function selectVoice(id: string) {
     selectedId.value = id
+    if (props.picker) {
+      emit('select', id)
+      return
+    }
     try {
       if (!navigator.clipboard) {
         // LAN HTTP pages can still copy during the card's click or keyboard activation.
@@ -274,6 +358,7 @@
       audioUrl.value = url
       await nextTick()
       if (audioUrl.value === url) {
+        if (player.value) player.value.playbackRate = props.picker?.rate ?? 1
         void player.value?.play().catch(() => {
           if (audioUrl.value === url) ElMessage.info('语音已生成，点击播放器即可试听。')
         })

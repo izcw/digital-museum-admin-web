@@ -3,7 +3,7 @@
     <ElCard class="collection-toolbar" shadow="never">
       <div class="toolbar-main">
         <div>
-          <h2>藏品管理</h2>
+          <h2>小小博物馆</h2>
           <p>统一维护藏品资料、展示图片与三维模型</p>
         </div>
         <div class="toolbar-actions">

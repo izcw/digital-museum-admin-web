@@ -70,11 +70,20 @@ export async function fetchUpdateRoleMenus(roleId: number, menuIds: number[]) {
 export async function fetchGetMenuList() {
   const { data } = await apiServerRequest.get<AppRouteRecord[]>('/menus/navigation')
   const ai = data.find((item) => item.path === '/ai')
-  const digital = ai?.children?.find((item) =>
-    item.children?.some((child) => child.component === '/ai/digital/list')
-  )
-  const workbench = digital?.children?.find((item) => item.component === '/ai/digital/list')
-  if (workbench?.meta) workbench.meta.title = '数字人列表'
+  if (ai?.children) {
+    ai.children = ai.children.flatMap((item) => {
+      if (item.name !== 'AiDigital') return [item]
+      const list = item.children?.find((child) => child.component === '/ai/digital/list')
+      if (!list) return []
+      return [
+        {
+          ...list,
+          path: '/ai/digital/list',
+          meta: { ...list.meta, title: '数字人管理', icon: item.meta.icon }
+        }
+      ]
+    })
+  }
   const knowledge = ai?.children?.find((item) => item.name === 'AiKnowledge')
   if (knowledge?.children && !knowledge.children.some((item) => item.name === 'AiKnowledgeTag')) {
     knowledge.children.push({
