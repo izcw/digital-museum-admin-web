@@ -24,13 +24,14 @@
             <ElOption label="全部使用范围" value="all" />
             <ElOption label="公共可选" value="public" />
             <ElOption label="指定机器" value="device" />
+            <ElOption label="指定学校" value="school" />
           </ElSelect>
           <ElInput
             v-model="keyword"
             :prefix-icon="Search"
             clearable
             aria-label="搜索数字人"
-            placeholder="搜索名称、音色或机器编号"
+            placeholder="搜索名称、音色、机器或学校"
           />
           <ElButton type="primary" :icon="Plus" @click="emit('add')">新增数字人</ElButton>
         </div>
@@ -43,6 +44,7 @@
       :model-value="pagedRows"
       :disabled="pagedRows.length < 2"
       draggable=".guide-card"
+      handle=".guide-drag-handle"
       filter=".card-menu"
       :prevent-on-filter="false"
       :force-fallback="true"
@@ -64,7 +66,9 @@
           class="card-link"
           draggable="false"
           :to="{ name: 'AiDigitalDetail', params: { id: row.id } }"
-          :aria-label="'查看' + row.name + '详情，音色：' + row.voice"
+          :aria-label="
+            '查看' + row.name + (row.isDefault ? '（默认数字人）' : '') + '详情，音色：' + row.voice
+          "
         >
           <div class="portrait">
             <ElImage :src="row.avatar" fit="contain" loading="lazy" alt="">
@@ -74,12 +78,13 @@
             </ElImage>
           </div>
           <div class="details">
-            <h2 :title="row.name">{{ row.name }}</h2>
+            <div class="guide-title">
+              <h2 :title="row.name">{{ row.name }}</h2>
+              <ElTag v-if="row.isDefault" size="small" effect="light">默认</ElTag>
+            </div>
             <div class="metadata">
               <span class="status" :class="row.status">{{ filters[row.status] }}</span>
-              <span class="scope" :title="row.device || '公共形象'">{{
-                row.device || '公共形象'
-              }}</span>
+              <span class="scope" :title="row.scopeLabel">{{ row.scopeLabel }}</span>
             </div>
           </div>
         </RouterLink>
@@ -102,7 +107,7 @@
             <template #dropdown>
               <ElDropdownMenu>
                 <ElDropdownItem command="appearance" :icon="EditPen">修改</ElDropdownItem>
-                <ElDropdownItem command="settings" :icon="Promotion">发布</ElDropdownItem>
+                <ElDropdownItem command="publish" :icon="Promotion">发布</ElDropdownItem>
                 <ElDropdownItem command="remove" :icon="Delete" divided>删除</ElDropdownItem>
               </ElDropdownMenu>
             </template>
@@ -151,25 +156,28 @@
     withdrawn: '已撤回'
   } as const
   interface GuideCard {
+    isDefault: boolean
     gender: GuideGender
     id: string
     name: string
     avatar: string
     role: string
     voice: string
-    device: string
+    scope: 'public' | 'device' | 'school'
+    scopeLabel: string
     status: Exclude<keyof typeof filters, 'all'>
   }
   const props = defineProps<{ rows: GuideCard[] }>()
   const emit = defineEmits<{
     add: []
+    publish: [id: string]
     remove: [id: string]
     reorder: [ids: string[]]
   }>()
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   let suppressDropClick = false
   const status = ref<keyof typeof filters>('all')
-  const scope = ref<'all' | 'public' | 'device'>('all')
+  const scope = ref<'all' | GuideCard['scope']>('all')
   const keyword = ref('')
   const gender = ref<'all' | GuideGender>('all')
   const pageSize = 20
@@ -180,8 +188,8 @@
       (row) =>
         (status.value === 'all' || status.value === row.status) &&
         (gender.value === 'all' || gender.value === row.gender) &&
-        (scope.value === 'all' || (scope.value === 'device') === Boolean(row.device)) &&
-        [row.name, row.role, row.voice, row.device].some((value) =>
+        (scope.value === 'all' || scope.value === row.scope) &&
+        [row.name, row.role, row.voice, row.scopeLabel].some((value) =>
           value.toLowerCase().includes(query)
         )
     )
@@ -214,7 +222,9 @@
   function handleAction(command: string, id: string) {
     if (command === 'remove') {
       emit('remove', id)
-    } else if (command === 'appearance' || command === 'settings') {
+    } else if (command === 'publish') {
+      emit('publish', id)
+    } else if (command === 'appearance') {
       void router.push({ name: 'AiDigitalDetail', params: { id }, query: { section: command } })
     }
   }
@@ -312,7 +322,7 @@
     display: block;
     color: inherit;
     text-decoration: none;
-    cursor: grab;
+    cursor: pointer;
     user-select: none;
     border-radius: 14px;
   }
@@ -340,6 +350,7 @@
       inset: 0;
       width: 100%;
       height: 100%;
+      pointer-events: none;
     }
 
     :deep(.el-image__inner) {
@@ -360,6 +371,16 @@
 
   .details {
     padding: 18px 48px 8px 6px;
+  }
+
+  .guide-title {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+
+    .el-tag {
+      flex: none;
+    }
   }
 
   .guide-drag-handle {

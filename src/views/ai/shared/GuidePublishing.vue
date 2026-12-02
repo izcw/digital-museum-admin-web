@@ -8,10 +8,6 @@
         }}</ElTag></header
       ></template
     >
-    <ElAlert
-      title="独立发布当前数字人的形象、音色、应用配置及引用快照。指定学校版本优先；其他数字人不受影响。仅本地模拟。"
-      :closable="false"
-    />
     <p v-for="issue in configurationIssues" :key="issue" class="error">{{ issue }}</p>
     <ElForm label-width="110px">
       <ElFormItem label="发布范围"
@@ -78,6 +74,7 @@
     sceneState,
     publishGuide,
     guideConfigurationIssues,
+    guideUsageScope,
     type GuideRelease
   } from './scene-store'
   import { schools, loadSchoolOptions } from '../../school/shared/school-data'
@@ -98,9 +95,11 @@
     () => props.guideId,
     () => {
       note.value = ''
-      schoolIds.value = []
-      scope.value = 'schools'
-    }
+      const usage = guideUsageScope(props.guideId)
+      schoolIds.value = usage.kind === 'school' ? usage.schools.map((s) => s.id) : []
+      scope.value = usage.kind === 'device' ? 'all' : 'schools'
+    },
+    { immediate: true }
   )
   async function loadSchools() {
     loading.value = true

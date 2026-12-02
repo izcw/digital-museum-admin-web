@@ -73,6 +73,7 @@ export default [
       'node_modules',
       'dist',
       'public',
+      'client-preview/assets/**',
       '.vscode/**',
       'src/assets/**',
       'src/utils/console.ts'

@@ -31,7 +31,8 @@ export async function generateVoicePreview(
   voiceId: string,
   text: string,
   language: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  tuning?: { rate: number; pitch: number; volume: number }
 ) {
   if (!row.credentialToken) throw new Error('请先保存模型的 API Key。')
   try {
@@ -43,7 +44,8 @@ export async function generateVoicePreview(
         credentialToken: row.credentialToken,
         voiceId,
         text,
-        language
+        language,
+        tuning
       },
       { responseType: 'blob', timeout: 125000, signal }
     )

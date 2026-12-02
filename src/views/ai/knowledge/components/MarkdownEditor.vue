@@ -1,48 +1,92 @@
-<template><div ref="root" class="markdown-editor" /></template>
+<template><div ref="root" class="markdown-editor" @focusout="flush" /></template>
 <script setup lang="ts">
   import { Crepe } from '@milkdown/crepe'
   import '@milkdown/crepe/theme/common/style.css'
   import '@milkdown/crepe/theme/frame.css'
-  const props = defineProps<{ modelValue: string; readonly?: boolean }>()
+  const props = defineProps<{
+    modelValue: string
+    readonly?: boolean
+    label?: string
+    placeholder?: string
+  }>()
   const emit = defineEmits<{ (e: 'update:modelValue', value: string): void }>()
   const root = ref<HTMLElement>()
   let editor: Crepe | undefined
+  let lastMarkdown = ''
+  let disposed = false
 
-  async function createEditor(defaultValue: string) {
-    if (!root.value) return
-    const instance = new Crepe({ root: root.value, defaultValue })
-    editor = instance
-    editor.setReadonly(Boolean(props.readonly))
-    editor.on((listener) =>
-      listener.markdownUpdated((_ctx, value) => {
-        if (!props.readonly) emit('update:modelValue', value)
-      })
-    )
-    await editor.create()
+  function publish(value: string) {
+    if (props.readonly || value === lastMarkdown) return
+    lastMarkdown = value
+    emit('update:modelValue', value)
   }
 
-  onMounted(async () => {
-    await createEditor(props.modelValue)
+  // Milkdown debounces changes. Commit the last keystroke before submitting or leaving the form.
+  function flush() {
+    if (editor && !props.readonly) publish(editor.getMarkdown())
+  }
+  defineExpose({ flush })
+
+  async function createEditor() {
+    if (!root.value || disposed) return
+    const defaultValue = props.modelValue
+    const instance = new Crepe({
+      root: root.value,
+      defaultValue,
+      featureConfigs: props.placeholder
+        ? { [Crepe.Feature.Placeholder]: { text: props.placeholder, mode: 'doc' } }
+        : undefined
+    })
+    instance.setReadonly(Boolean(props.readonly))
+    instance.on((listener) =>
+      listener.markdownUpdated((_ctx, value) => {
+        if (editor === instance) publish(value)
+      })
+    )
+    await instance.create()
+    if (disposed || defaultValue !== props.modelValue) {
+      await instance.destroy()
+      if (!disposed) await createEditor()
+      return
+    }
+    instance.setReadonly(Boolean(props.readonly))
+    lastMarkdown = instance.getMarkdown()
+    editor = instance
+    if (props.label) {
+      const field = root.value.querySelector('.ProseMirror')
+      field?.setAttribute('role', 'textbox')
+      field?.setAttribute('aria-label', props.label)
+      field?.setAttribute('aria-multiline', 'true')
+    }
+  }
+
+  onMounted(() => {
+    window.addEventListener('pagehide', flush)
+    void createEditor()
   })
 
   watch(
     () => props.modelValue,
     async (value) => {
-      if (!editor || editor.getMarkdown() === value) return
+      if (!editor || lastMarkdown === value) return
       const previous = editor
       editor = undefined
       await previous.destroy()
-      await createEditor(value)
+      await createEditor()
     }
   )
-
   watch(
     () => props.readonly,
     (value) => editor?.setReadonly(Boolean(value))
   )
 
   onBeforeUnmount(() => {
-    void editor?.destroy()
+    flush()
+    disposed = true
+    window.removeEventListener('pagehide', flush)
+    const previous = editor
+    editor = undefined
+    void previous?.destroy()
   })
 </script>
 <style scoped>

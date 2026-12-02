@@ -1,6 +1,7 @@
 dist
 node_modules
 public
+client-preview/assets
 .husky
 .vscode
 

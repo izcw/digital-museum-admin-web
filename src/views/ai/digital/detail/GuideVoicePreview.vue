@@ -1,181 +1,299 @@
 <template>
-  <div class="voice-settings">
-    <div class="voice-profile">
-      <ElIcon><Microphone /></ElIcon>
-      <div
-        ><span>当前音色</span
-        ><strong>{{ speech ? speech.voiceName || '请选择音色' : voice }}</strong></div
+  <ElForm
+    label-position="top"
+    class="voice-settings"
+    :class="{ embedded: auditionOnly }"
+    @submit.prevent
+  >
+    <ElFormItem v-if="!auditionOnly" label="语音合成模型（TTS）">
+      <ElSelect
+        :model-value="speech?.modelId"
+        placeholder="选择模型"
+        clearable
+        @update:model-value="changeModel"
       >
-    </div>
-    <ElForm label-position="top" @submit.prevent>
-      <ElFormItem v-if="!auditionOnly" label="语音合成模型（TTS）">
-        <ElSelect
-          :model-value="speech?.modelId"
-          placeholder="选择模型"
-          clearable
-          @update:model-value="changeModel"
-        >
-          <ElOption v-for="item in models" :key="item.id" :label="item.name" :value="item.id" />
-        </ElSelect>
-      </ElFormItem>
-      <template v-if="speech && !auditionOnly">
-        <ElFormItem label="音色">
-          <ElButton :disabled="!model" @click="openPicker">选择音色</ElButton>
-          <div v-if="catalogError" role="alert"
-            >{{ catalogError }}
-            <ElButton link type="primary" @click="loadCatalog">重试</ElButton></div
-          >
+        <ElOption v-for="item in models" :key="item.id" :label="item.name" :value="item.id" />
+      </ElSelect>
+    </ElFormItem>
+    <p v-if="catalogError" role="alert"
+      >{{ catalogError }}
+      <ElButton v-if="model" link type="primary" @click="loadCatalog">重试</ElButton></p
+    >
+    <template v-if="speech && model">
+      <template v-if="!auditionOnly">
+        <ElFormItem label="分语种音色">
+          <div class="bindings">
+            <button
+              v-for="lang in languages"
+              :key="lang.value"
+              type="button"
+              class="binding"
+              :disabled="!catalog"
+              :aria-label="lang.label + '，' + (bindings[lang.value]?.voiceName || '选择音色')"
+              @click="openPicker(lang)"
+            >
+              <span class="binding-avatar" aria-hidden="true">
+                <VoiceAvatar
+                  v-if="bindings[lang.value]?.voiceId"
+                  :age="bindings[lang.value].age"
+                  :gender="bindings[lang.value].gender"
+                />
+                <ElIcon v-else><Microphone /></ElIcon>
+              </span>
+              <span class="binding-copy">
+                <span class="binding-language">{{ lang.shortLabel }}</span>
+                <strong>{{
+                  bindings[lang.value]?.voiceName || (loading ? '加载中…' : '选择音色')
+                }}</strong>
+              </span>
+              <ElIcon class="binding-arrow" aria-hidden="true"><ArrowRight /></ElIcon>
+            </button>
+          </div>
         </ElFormItem>
-        <ElFormItem label="默认语种">
-          <ElSelect v-model="speech.language" :disabled="!selectedVoice">
+        <ElFormItem label="默认回复语种">
+          <ElRadioGroup
+            :model-value="speech.language || 'Chinese'"
+            aria-label="默认回复语种"
+            @update:model-value="setDefault(String($event))"
+          >
+            <ElRadio v-for="lang in languages" :key="lang.value" :value="lang.value">{{
+              lang.shortLabel
+            }}</ElRadio>
+          </ElRadioGroup>
+          <small v-if="!speech.voiceId">请为默认回复语种选择音色。</small>
+        </ElFormItem>
+        <div class="tuning">
+          <div v-for="control in controls" :key="control.key" class="control">
+            <div class="control-heading"
+              ><span>{{ control.label }}</span
+              ><output>{{ tuning[control.key] }}{{ control.unit }}</output></div
+            >
+            <ElSlider
+              :model-value="tuning[control.key]"
+              :min="control.min"
+              :max="control.max"
+              :step="control.step"
+              :aria-label="control.label"
+              @update:model-value="setControl(control.key, $event)"
+            />
+          </div>
+        </div>
+      </template>
+      <section
+        class="audition"
+        :class="{ compact: auditionOnly }"
+        :aria-label="auditionOnly ? '合成讲解' : '音色试听'"
+      >
+        <div class="audition-heading">
+          <h3>{{ auditionOnly ? '讲解稿' : '音色试听' }}</h3>
+          <p
+            v-if="auditionOnly && feedback"
+            class="audition-feedback"
+            role="status"
+            :title="feedback"
+            >{{ feedback }}</p
+          >
+          <ElSelect
+            v-if="!auditionOnly && configured.length && (configured.length > 1 || !currentVoice)"
+            v-model="previewLanguage"
+            size="small"
+            aria-label="试听语种"
+          >
             <ElOption
-              v-for="item in languages"
-              :key="item.value"
-              :label="item.label"
-              :value="item.value"
+              v-for="lang in configured"
+              :key="lang.value"
+              :label="lang.label"
+              :value="lang.value"
             />
           </ElSelect>
-        </ElFormItem>
-      </template>
-      <ElFormItem v-if="!auditionOnly" label="讲解语速">
-        <div class="rate-control">
-          <ElSlider
-            :model-value="rate"
-            :min="0.5"
-            :max="1.5"
-            :step="0.1"
-            aria-label="讲解语速滑块"
-            @update:model-value="setRate"
-          />
-          <ElInputNumber
-            :model-value="rate"
-            :min="0.5"
-            :max="1.5"
-            :step="0.1"
-            :precision="1"
-            :value-on-clear="rate"
-            controls-position="right"
-            aria-label="讲解语速"
-            @change="setRate"
+        </div>
+        <ElInput
+          v-model="previewText"
+          class="audition-text"
+          type="textarea"
+          :rows="auditionOnly ? 6 : 3"
+          :maxlength="maxTextLength"
+          show-word-limit
+          resize="none"
+          :placeholder="auditionOnly ? '输入讲解稿' : '输入想试听的文字'"
+          :aria-label="auditionOnly ? '讲解稿' : '试听文本'"
+        />
+        <div class="audition-controls">
+          <div class="listen">
+            <ElButton
+              type="primary"
+              :icon="Headset"
+              :loading="generating"
+              :disabled="!canGenerate"
+              @click="generate"
+              >{{ auditionOnly ? '生成讲解' : '生成试听' }}</ElButton
+            >
+            <span v-if="currentVoice && !auditionOnly" class="listening-voice">
+              <VoiceAvatar :age="currentVoice.age" :gender="currentVoice.gender" />
+              {{ currentVoice.voiceName }}
+            </span>
+            <span v-else-if="!currentVoice">{{
+              auditionOnly ? '请先在「音色」中配置该语种的音色' : '请先选择音色'
+            }}</span>
+            <span class="meter" :class="{ playing }" aria-hidden="true"
+              ><i v-for="n in 5" :key="n"
+            /></span>
+          </div>
+          <audio
+            v-if="audioUrl"
+            ref="player"
+            :src="audioUrl"
+            controls
+            aria-label="试听语音播放器"
+            @playing="playing = true"
+            @pause="playing = false"
+            @waiting="playing = false"
+            @seeking="playing = false"
+            @ended="playing = false"
+            @error="playbackError"
           />
         </div>
-      </ElFormItem>
-      <div class="sample-heading"><h3>讲解试听</h3></div>
-      <div class="samples" role="group" aria-label="选择讲解示例">
-        <button
-          v-for="sample in samples"
-          :key="sample.file"
-          type="button"
-          :aria-pressed="sample === currentSample"
-          @click="script = sample.text"
-          >{{ sample.label }}</button
-        >
-      </div>
-      <ElInput
-        v-model="script"
-        type="textarea"
-        :rows="4"
-        :maxlength="speech ? 200 : 300"
-        show-word-limit
-        aria-label="试听文案"
-        placeholder="输入想试听的讲解词"
-      />
-      <div class="listen">
-        <ElButton
-          type="primary"
-          :icon="playing ? VideoPause : Headset"
-          :disabled="!canPlay"
-          @click="playing ? stop() : listen()"
-          >{{ playing ? '停止试听' : speech ? '试听音色' : '试听语速' }}</ElButton
-        >
-        <small role="status">{{ feedback || sourceLabel }}</small>
-      </div>
-    </ElForm>
+        <p v-if="!auditionOnly && feedback" role="status">{{ feedback }}</p>
+      </section>
+    </template>
     <VoiceList
-      v-if="pickerOpen && model && speech"
-      :key="model.id"
+      v-if="pickerLanguage && model"
+      :key="model.id + pickerLanguage.value"
       :model="model"
       :state="{ catalog, loading, error: catalogError }"
-      :picker="{ voiceId: speech.voiceId, language: speech.language, text: script, rate }"
-      @select="changeVoice"
+      :picker="{
+        voiceId: bindings[pickerLanguage.value]?.voiceId,
+        language: pickerLanguage.value,
+        label: pickerLanguage.label,
+        text: textFor(pickerLanguage.value),
+        tuning
+      }"
+      @select="chooseVoice"
       @refresh="loadCatalog"
-      @close="pickerOpen = false"
+      @close="pickerLanguage = undefined"
     />
-  </div>
+  </ElForm>
 </template>
 
 <script setup lang="ts">
-  import { computed, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, watch } from 'vue'
-  import { Headset, Microphone, VideoPause } from '@element-plus/icons-vue'
+  import { ArrowRight, Headset, Microphone } from '@element-plus/icons-vue'
   import { aiState } from '../../shared/ai-store'
-  import { guideConfiguration } from '../../shared/scene-store'
-  import { fetchModelVoices, generateVoicePreview, type VoiceCatalog } from '@/api/ai-models'
+  import {
+    guideConfiguration,
+    guideReplyLanguages as languages,
+    guideVoiceBindings,
+    type GuideVoiceBinding
+  } from '../../shared/scene-store'
+  import {
+    fetchModelVoices,
+    generateVoicePreview,
+    type ModelVoice,
+    type VoiceCatalog
+  } from '@/api/ai-models'
+  import VoiceAvatar from '../../shared/VoiceAvatar.vue'
   import VoiceList from '../../llm/components/voice-list.vue'
 
-  const props = defineProps<{
-    guideId: string
-    voice: string
-    rate: number
-    auditionOnly?: boolean
-  }>()
+  const props = withDefaults(
+    defineProps<{
+      guideId: string
+      name: string
+      rate: number
+      auditionOnly?: boolean
+      maxTextLength?: number
+      replyLanguage?: string
+    }>(),
+    { maxTextLength: 200 }
+  )
+  const emit = defineEmits<{ changeRate: [rate: number] }>()
   const config = computed(() => guideConfiguration(props.guideId))
   const speech = computed(() => config.value.speech)
   const models = computed(() =>
     aiState.models.filter((m) => m.purpose === 'tts' && m.status === 'enabled')
   )
   const model = computed(() => models.value.find((m) => m.id === speech.value?.modelId))
-  const catalog = shallowRef<VoiceCatalog>()
-  const pickerOpen = ref(false)
-  function openPicker() {
-    stop()
-    pickerOpen.value = true
+  function voiceBinding(voice: ModelVoice): GuideVoiceBinding {
+    return { voiceId: voice.id, voiceName: voice.name, age: voice.age, gender: voice.gender }
   }
+  const bindings = computed(() => guideVoiceBindings(speech.value))
+  const configured = computed(() => languages.filter((lang) => bindings.value[lang.value]?.voiceId))
+  const pickerLanguage = ref<(typeof languages)[number]>()
+  function openPicker(lang: (typeof languages)[number]) {
+    stop()
+    pickerLanguage.value = lang
+  }
+  const previewLanguage = ref('Chinese')
+  const currentVoice = computed(() => bindings.value[previewLanguage.value])
+  const catalog = shallowRef<VoiceCatalog>()
   const loading = ref(false)
   const catalogError = ref('')
   let catalogRequest = 0
-  const selectedVoice = computed(() =>
-    catalog.value?.voices.find((v) => v.id === speech.value?.voiceId)
-  )
-  const languages = computed(
-    () =>
-      selectedVoice.value?.previewLanguages ?? [
-        { label: '中文（普通话）', value: 'Chinese' },
-        { label: '中文 (粤语)', value: 'Chinese,Yue' },
-        { label: '英语', value: 'English' }
-      ]
-  )
+
   function changeModel(id?: number) {
-    if (id) config.value.speech = { modelId: id, voiceId: '', voiceName: '', language: '' }
+    if (id === speech.value?.modelId) return
+    if (id)
+      config.value.speech = {
+        modelId: id,
+        voiceId: '',
+        voiceName: '',
+        language: 'Chinese',
+        pitch: speech.value?.pitch ?? 0,
+        volume: speech.value?.volume ?? 1,
+        voicesByLanguage: {}
+      }
     else delete config.value.speech
   }
-  function changeVoice(id: string) {
+  function setDefault(language: string) {
+    if (!speech.value) return
+    const voicesByLanguage = bindings.value
+    const voice = voicesByLanguage[language]
+    Object.assign(speech.value, {
+      language,
+      voicesByLanguage,
+      voiceId: voice?.voiceId || '',
+      voiceName: voice?.voiceName || ''
+    })
+  }
+  function chooseVoice(id: string) {
+    const lang = pickerLanguage.value
+    const voice = catalog.value?.voices.find((v) => v.id === id)
     const draft = speech.value
-    const item = catalog.value?.voices.find((v) => v.id === id)
-    if (!draft || !item) return
-    draft.voiceId = item.id
-    draft.voiceName = item.name
-    if (!languages.value.some((l) => l.value === draft.language))
-      draft.language = languages.value[0].value
+    if (!lang || !draft || !voice) return
+    draft.voicesByLanguage = {
+      ...bindings.value,
+      [lang.value]: voiceBinding(voice)
+    }
+    if ((draft.language || 'Chinese') === lang.value) setDefault(lang.value)
+    previewLanguage.value = lang.value
   }
   async function loadCatalog() {
     const sequence = ++catalogRequest
-    catalog.value = undefined
+    const row = model.value
     catalogError.value = ''
-    loading.value = false
-    if (!model.value) {
+    if (!row) {
       if (speech.value) catalogError.value = '模型已停用或移除，请重新选择。'
+      loading.value = false
       return
     }
     loading.value = true
     try {
-      const data = await fetchModelVoices(model.value)
-      if (sequence !== catalogRequest || !speech.value) return
-      catalog.value = data
-      if (selectedVoice.value) changeVoice(selectedVoice.value.id)
-      else {
-        Object.assign(speech.value, { voiceId: '', voiceName: '', language: '' })
-        if (data.defaultVoiceId) changeVoice(data.defaultVoiceId)
+      const result = await fetchModelVoices(row)
+      if (sequence !== catalogRequest || !speech.value || row.id !== speech.value.modelId) return
+      catalog.value = result
+      const byId = new Map(result.voices.map((voice) => [voice.id, voice]))
+      const available: NonNullable<typeof speech.value.voicesByLanguage> = {}
+      for (const [language, binding] of Object.entries(bindings.value)) {
+        const voice = byId.get(binding.voiceId)
+        if (
+          voice &&
+          (!voice.previewLanguages || voice.previewLanguages.some((l) => l.value === language))
+        ) {
+          available[language] = voiceBinding(voice)
+        }
       }
+      const language = speech.value.language
+      speech.value.voicesByLanguage = available
+      if (available[language]) setDefault(language)
+      else Object.assign(speech.value, { voiceId: '', voiceName: '' })
     } catch (error) {
       if (sequence === catalogRequest)
         catalogError.value = error instanceof Error ? error.message : '音色加载失败'
@@ -183,272 +301,420 @@
       if (sequence === catalogRequest) loading.value = false
     }
   }
-  const emit = defineEmits<{ changeRate: [rate: number] }>()
-  const samples = [
-    {
-      label: '展厅迎宾',
-      file: 'welcome.wav',
-      text: '欢迎来到数字博物馆。请随我走进展厅，一起发现文物背后的故事。'
-    },
-    {
-      label: '展品导览',
-      file: 'exhibit.wav',
-      text: '请看这件展品。沿着器身的纹饰，我们可以观察古人如何将日常生活融入工艺。'
-    }
-  ]
-  const script = ref(samples[0].text)
-  const currentSample = computed(() =>
-    samples.find((sample) => sample.text === script.value.trim())
-  )
-  const nativeVoice = shallowRef<SpeechSynthesisVoice>()
-  const synth = window.speechSynthesis
-  const playing = ref(false)
-  const feedback = ref('')
-  const sourceLabel = computed(() =>
-    speech.value
-      ? ''
-      : currentSample.value
-        ? '标准普通话示例录音'
-        : nativeVoice.value
-          ? '使用本机中文语音朗读'
-          : '此设备缺少本地中文语音，可试听上方两个示例'
-  )
-  const canPlay = computed(
-    () =>
-      !!script.value.trim() &&
-      (speech.value
-        ? !!(
-            model.value &&
-            (props.auditionOnly
-              ? speech.value.voiceId && speech.value.language
-              : selectedVoice.value) &&
-            script.value.length <= 200
-          )
-        : !!(currentSample.value || nativeVoice.value))
-  )
-  let audio: HTMLAudioElement | undefined
-  let request: AbortController | undefined
-  let audioUrl = ''
-  let utterance: SpeechSynthesisUtterance | undefined
 
-  function updateVoices() {
-    const voices = synth?.getVoices().filter((voice) => voice.localService) ?? []
-    nativeVoice.value =
-      voices.find((voice) => /^zh[-_]CN/i.test(voice.lang)) ??
-      voices.find((voice) => /^zh\b/i.test(voice.lang))
+  const controls = [
+    { key: 'rate', label: '语速', min: 0.5, max: 2, step: 0.1, unit: '×' },
+    { key: 'pitch', label: '声调', min: -12, max: 12, step: 1, unit: ' 半音' },
+    { key: 'volume', label: '音量', min: 0.1, max: 2, step: 0.1, unit: '×' }
+  ] as const
+  const tuning = computed(() => ({
+    rate: props.rate,
+    pitch: speech.value?.pitch ?? 0,
+    volume: speech.value?.volume ?? 1
+  }))
+  function setControl(key: keyof typeof tuning.value, value: number | number[]) {
+    if (typeof value !== 'number') return
+    if (key === 'rate') emit('changeRate', value)
+    else if (speech.value) speech.value[key] = value
   }
-  function setRate(value: number | number[] | undefined) {
-    if (typeof value === 'number' && Number.isFinite(value)) emit('changeRate', value)
+  const editedText = reactive<Record<string, string>>({})
+  function textFor(language: string) {
+    if (editedText[language] !== undefined) return editedText[language]
+    const name = props.name.trim() || '讲解员'
+    if (language === 'English')
+      return `Welcome to the Digital Museum, I’m ${name}, and I’ll introduce you to the stories behind our exhibits.`
+    if (language === 'Chinese,Yue')
+      return `你好，欢迎嚟到数字博物馆，我系${name}，等我带你认识展品背后嘅故事啦！`
+    return `你好，欢迎来到数字博物馆，我是${name}，我可以带你了解展品背后的故事。`
   }
+  const previewText = computed({
+    get: () => textFor(previewLanguage.value),
+    set: (text: string) => {
+      editedText[previewLanguage.value] = text
+    }
+  })
+  const canGenerate = computed(
+    () =>
+      !!currentVoice.value &&
+      !!previewText.value.trim() &&
+      previewText.value.length <= props.maxTextLength &&
+      (props.auditionOnly ||
+        catalog.value?.voices.some((v) => v.id === currentVoice.value?.voiceId))
+  )
+  const player = ref<HTMLAudioElement>()
+  const audioUrl = ref('')
+  const feedback = ref('')
+  const generating = ref(false)
+  const playing = ref(false)
+  let request: AbortController | undefined
   function stop() {
     request?.abort()
     request = undefined
-    if (audio) {
-      audio.onended = audio.onerror = null
-      audio.pause()
-      audio.removeAttribute('src')
-      audio.load()
-      audio = undefined
-    }
-    if (utterance) {
-      utterance.onend = utterance.onerror = null
-      synth.cancel()
-      utterance = undefined
-    }
-    if (audioUrl) URL.revokeObjectURL(audioUrl)
-    audioUrl = ''
-    playing.value = false
+    player.value?.pause()
+    if (audioUrl.value) URL.revokeObjectURL(audioUrl.value)
+    audioUrl.value = ''
     feedback.value = ''
+    generating.value = playing.value = false
   }
   function playbackError() {
-    stop()
-    feedback.value = '播放失败，请重新试听'
+    if (audioUrl.value) feedback.value = '音频播放失败，请重新生成试听。'
+    playing.value = false
   }
-  async function listen() {
+  async function generate() {
+    if (!model.value || !currentVoice.value || !canGenerate.value || generating.value) return
     stop()
-    if (speech.value && model.value) {
-      const current = new AbortController()
-      request = current
-      playing.value = true
-      feedback.value = '正在生成语音…'
-      try {
-        const blob = await generateVoicePreview(
-          model.value,
-          speech.value.voiceId,
-          script.value.trim(),
-          speech.value.language,
-          current.signal
-        )
-        if (current.signal.aborted) return
-        audioUrl = URL.createObjectURL(blob)
-        audio = new Audio(audioUrl)
-        audio.playbackRate = props.rate
-        audio.onended = stop
-        audio.onerror = playbackError
-        feedback.value = ''
-        await audio.play()
-      } catch (error) {
-        if (!current.signal.aborted) {
-          stop()
-          feedback.value = error instanceof Error ? error.message : '试听失败'
-        }
-      }
-      return
-    }
-    const sample = currentSample.value
-    if (sample) {
-      const recording = new Audio(import.meta.env.BASE_URL + 'digital-human/voice/' + sample.file)
-      audio = recording
-      recording.playbackRate = props.rate
-      recording.onended = stop
-      recording.onerror = playbackError
-      playing.value = true
-      try {
-        await recording.play()
-      } catch {
-        if (audio === recording) playbackError()
-      }
-    } else if (nativeVoice.value && script.value.trim()) {
-      utterance = new SpeechSynthesisUtterance(script.value.trim())
-      utterance.voice = nativeVoice.value
-      utterance.lang = nativeVoice.value.lang
-      utterance.rate = props.rate
-      utterance.onend = stop
-      utterance.onerror = playbackError
-      playing.value = true
-      synth.speak(utterance)
+    const active = new AbortController()
+    request = active
+    generating.value = true
+    try {
+      const blob = await generateVoicePreview(
+        model.value,
+        currentVoice.value.voiceId,
+        previewText.value.trim(),
+        previewLanguage.value,
+        active.signal,
+        tuning.value
+      )
+      if (active.signal.aborted) return
+      audioUrl.value = URL.createObjectURL(blob)
+      await nextTick()
+      if (active.signal.aborted) return
+      await player.value?.play().catch(() => {
+        if (!active.signal.aborted) feedback.value = '语音已生成，点击播放器即可试听。'
+      })
+    } catch (error) {
+      if (!active.signal.aborted)
+        feedback.value = error instanceof Error ? error.message : '试听生成失败'
+    } finally {
+      if (request === active) generating.value = false
     }
   }
-  watch(script, stop, { flush: 'sync' })
+  watch(
+    () => props.replyLanguage ?? speech.value?.language,
+    (value) => {
+      previewLanguage.value = value || 'Chinese'
+    },
+    { immediate: true, flush: 'sync' }
+  )
   watch(
     [
+      () => props.guideId,
       model,
-      () => model.value?.model,
       () => model.value?.baseUrl,
+      () => model.value?.model,
       () => model.value?.credentialToken
     ],
     () => {
+      stop()
+      pickerLanguage.value = undefined
+      catalog.value = undefined
       if (!props.auditionOnly) void loadCatalog()
     },
     { immediate: true }
   )
-  watch(
-    [() => speech.value?.modelId, () => speech.value?.voiceId, () => speech.value?.language],
-    stop,
-    { flush: 'sync' }
-  )
-  watch(
-    () => props.rate,
-    (rate) => {
-      if (audio) audio.playbackRate = rate
-      if (utterance) stop()
-    }
-  )
-  onMounted(() => {
-    updateVoices()
-    synth?.addEventListener('voiceschanged', updateVoices)
-  })
+  watch([currentVoice, previewLanguage, previewText, tuning], stop, { flush: 'sync' })
   onDeactivated(() => {
-    pickerOpen.value = false
+    pickerLanguage.value = undefined
     stop()
   })
   onBeforeUnmount(() => {
     catalogRequest++
     stop()
-    synth?.removeEventListener('voiceschanged', updateVoices)
   })
 </script>
 
 <style scoped>
-  .voice-profile,
-  .rate-control,
-  .samples,
-  .listen {
-    display: flex;
+  .voice-settings {
+    display: grid;
+    gap: var(--guide-section-gap, 20px);
+    min-width: 0;
+    margin-top: var(--guide-section-gap, 20px);
+    container: guide-voice / inline-size;
+  }
+
+  .voice-settings.embedded {
+    gap: 0;
+    align-content: start;
+    margin-top: 0;
+  }
+
+  .voice-settings :deep(.el-form-item) {
+    min-width: 0;
+    margin: 0;
+  }
+
+  .voice-settings :deep(.el-form-item__label),
+  .control-heading,
+  .audition-heading h3 {
+    font-size: var(--guide-label-size, 14px);
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--el-text-color-primary);
+  }
+
+  .voice-settings :deep(.el-form-item__label) {
+    margin-bottom: 8px;
+  }
+
+  .voice-settings small,
+  .voice-settings p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--el-text-color-secondary);
+    overflow-wrap: anywhere;
+  }
+
+  .voice-settings small {
+    width: 100%;
+  }
+
+  .voice-settings [role='alert'] {
+    color: var(--el-color-danger);
+  }
+
+  .bindings {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    width: 100%;
+  }
+
+  .binding {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 10px;
     align-items: center;
-  }
-
-  .voice-profile {
-    gap: 12px;
-    padding: 16px;
-    margin: 18px 0 22px;
-    background: var(--el-color-primary-light-9);
-    border-radius: 12px;
-  }
-
-  .voice-profile .el-icon {
-    box-sizing: content-box;
-    padding: 11px;
-    font-size: 20px;
-    color: var(--el-color-primary);
+    min-width: 0;
+    padding: 12px;
+    font: inherit;
+    line-height: 1.45;
+    color: var(--el-text-color-primary);
+    text-align: left;
+    cursor: pointer;
     background: var(--el-bg-color);
+    border: 1px solid var(--el-border-color-light);
+    border-radius: var(--guide-card-radius, 12px);
+  }
+
+  .binding-avatar,
+  .binding-avatar :deep(.voice-symbol) {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
     border-radius: 50%;
   }
 
-  .voice-profile span,
-  .voice-profile strong {
-    display: block;
+  .binding-avatar {
+    color: var(--el-text-color-secondary);
+    background: var(--el-fill-color-light);
   }
 
-  .voice-profile span,
-  .listen small {
+  .binding-copy {
+    display: grid;
+    gap: 2px;
+    overflow-wrap: anywhere;
+  }
+
+  .binding-language,
+  .binding-arrow {
     font-size: 12px;
-    color: var(--el-text-color-regular);
+    color: var(--el-text-color-secondary);
   }
 
-  .voice-profile strong {
-    margin-top: 3px;
-    font-size: 17px;
+  .binding-copy strong {
+    font-size: var(--guide-label-size, 14px);
+    font-weight: 600;
   }
 
-  .rate-control {
-    gap: 18px;
-    width: 100%;
-    padding-left: 8px;
+  .binding:hover:enabled,
+  .binding:focus-visible {
+    background: var(--el-fill-color-extra-light);
+    border-color: var(--el-color-primary);
   }
 
-  .rate-control .el-input-number {
-    flex: none;
-    width: 88px;
+  .binding:disabled {
+    cursor: default;
+    opacity: 0.65;
   }
 
-  .sample-heading {
-    padding-top: 16px;
-    margin-top: 20px;
+  .tuning {
+    display: grid;
+    padding: 0 16px;
+    border: 1px solid var(--el-border-color-light);
+    border-radius: var(--guide-card-radius, 12px);
+  }
+
+  .control {
+    min-width: 0;
+    padding: 12px 0 4px;
+  }
+
+  .control + .control {
     border-top: 1px solid var(--el-border-color-lighter);
   }
 
-  h3 {
-    margin: 0;
-    font-size: 16px;
+  .control-heading,
+  .audition-heading,
+  .listen,
+  .listening-voice {
+    display: flex;
+    gap: 8px;
+    align-items: center;
   }
 
-  .samples {
-    flex-wrap: wrap;
-    gap: 7px;
-    margin: 12px 0;
+  .control-heading,
+  .audition-heading {
+    justify-content: space-between;
   }
 
-  .samples button {
-    padding: 5px 11px;
-    font: inherit;
-    font-size: 13px;
+  .control :deep(.el-slider) {
+    width: auto;
+    margin-inline: 8px;
+  }
+
+  output {
+    padding: 2px 8px;
+    font-size: 12px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
     color: var(--el-text-color-regular);
-    cursor: pointer;
-    background: var(--el-bg-color);
-    border: 1px solid var(--el-border-color);
-    border-radius: 20px;
+    background: var(--el-fill-color-light);
+    border-radius: 6px;
   }
 
-  .samples button[aria-pressed='true'] {
-    color: var(--el-color-primary);
-    background: var(--el-color-primary-light-9);
-    border-color: var(--el-color-primary-light-5);
+  .audition {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .audition.compact {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .compact .audition-heading {
+    flex-wrap: nowrap;
+  }
+
+  .compact .audition-feedback {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-align: end;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .audition-controls {
+    display: grid;
+    gap: 10px;
+  }
+
+  .compact .audition-controls {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .compact audio {
+    flex: 1;
+    min-width: 0;
+    height: var(--el-component-size, 32px);
+  }
+
+  .audition-heading {
+    flex-wrap: wrap;
+  }
+
+  .audition-heading h3 {
+    margin: 0;
+  }
+
+  .audition-heading .el-select {
+    width: min(140px, 100%);
+  }
+
+  .audition:not(.compact) .audition-text :deep(.el-textarea__inner) {
+    padding-bottom: 20px;
   }
 
   .listen {
     flex-wrap: wrap;
-    margin-top: 14px;
+    font-size: 13px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .listening-voice {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .listening-voice :deep(.voice-symbol) {
+    width: 18px;
+    height: 18px;
+  }
+
+  audio {
+    display: block;
+    width: 100%;
+  }
+
+  @container guide-voice (max-width: 580px) {
+    .bindings {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+    }
+  }
+
+  .meter {
+    display: inline-flex;
+    gap: 3px;
+    align-items: center;
+    height: 22px;
+    color: var(--el-text-color-placeholder);
+  }
+
+  .meter i {
+    width: 3px;
+    height: 14px;
+    background: currentcolor;
+    border-radius: 2px;
+    transform: scaleY(0.28);
+  }
+
+  .meter.playing {
+    color: var(--el-color-primary);
+  }
+
+  .playing i {
+    animation: pulse 0.58s ease-in-out infinite alternate;
+  }
+
+  .playing i:nth-child(2n) {
+    animation-delay: -0.4s;
+  }
+
+  .playing i:nth-child(3n) {
+    animation-delay: -0.18s;
+  }
+
+  @keyframes pulse {
+    from {
+      transform: scaleY(0.28);
+    }
+
+    to {
+      transform: scaleY(1.25);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .playing i {
+      transform: scaleY(0.8);
+      animation: none;
+    }
   }
 </style>

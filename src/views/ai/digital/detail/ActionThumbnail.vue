@@ -91,7 +91,7 @@
     width: 100%;
     aspect-ratio: 1.22;
     overflow: hidden;
-    background: linear-gradient(#fafcfe, #dfecf8);
+    background: #f0f2f5;
   }
 
   canvas,

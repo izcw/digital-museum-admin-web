@@ -99,6 +99,12 @@ export default ({ mode }: { mode: string }) => {
     build: {
       target: 'es2015',
       outDir: 'dist',
+      rollupOptions: {
+        input: {
+          admin: resolvePath('index.html'),
+          kioskPreview: resolvePath('client-preview/index.html')
+        }
+      },
       chunkSizeWarningLimit: 2000,
       minify: 'terser',
       terserOptions: {
@@ -147,7 +153,7 @@ export default ({ mode }: { mode: string }) => {
         threshold: 10240, // 只有大小大于该值的资源会被处理 10240B = 10KB
         deleteOriginFile: false // 压缩后是否删除原文件
       }),
-      vueDevTools()
+      vueDevTools({ appendTo: '/src/main.ts' })
       // 打包分析
       // visualizer({
       //   open: true,

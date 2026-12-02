@@ -1,5 +1,5 @@
 <template>
-  <div class="guide-detail">
+  <div class="guide-detail" :class="{ 'debug-detail': guide && section.key === 'debug' }">
     <header class="guide-heading">
       <RouterLink :to="{ name: 'AiDigitalList' }">返回数字人列表</RouterLink>
       <strong v-if="guide">{{ guide.name }}</strong>
@@ -15,55 +15,16 @@
             :class="{ selected: section.key === item.key }"
             :aria-current="section.key === item.key ? 'page' : undefined"
           >
-            <ElIcon><GuideSectionIcon :kind="item.key" /></ElIcon>{{ item.label }}
+            <span class="nav-icon"><GuideSectionIcon :kind="item.key" /></span>
+            <span>{{ item.label }}</span>
           </RouterLink>
         </nav>
-        <section
-          v-if="section.key === 'brain' || section.key === 'debug' || section.key === 'settings'"
-          class="management-panel"
-        >
-          <h2
-            ><ElIcon><GuideSectionIcon :kind="section.key" /></ElIcon>{{ section.label }}</h2
-          >
-          <GuideConfigurationPanel
-            v-if="section.key === 'brain'"
-            :key="guide.id"
-            :guide-id="guide.id"
-          />
-          <GuideDebugPanel
-            v-else-if="section.key === 'debug'"
-            :key="guide.id"
-            :guide-id="guide.id"
-          />
-          <template v-else>
-            <dl class="settings-summary">
-              <dt>使用范围</dt
-              ><dd
-                ><ElButton class="scope-control" :icon="Monitor" @click="openScope"
-                  >{{ deviceCode ? '指定机器 · ' + deviceCode : '公共可选' }}
-                  <ElIcon><ArrowRight /></ElIcon></ElButton
-              ></dd>
-              <dt>应用场景</dt
-              ><dd class="tags"
-                ><span v-for="scene in scenes" :key="scene.id">{{ scene.name }}</span></dd
-              >
-              <template v-if="publication?.version">
-                <dt>发布版本</dt
-                ><dd
-                  >V{{ publication.version }} · {{ publication.scope }}<br />{{
-                    publication.publishedAt
-                  }}<span v-if="publication.dirty"> · 草稿有更新</span></dd
-                >
-              </template>
-            </dl>
-            <GuidePublishing :key="guide.id" :guide-id="guide.id" />
-          </template>
+        <section v-if="section.key === 'debug'" class="debug-viewport" aria-label="调试">
+          <GuideDebugPanel :key="guide.id" :guide-id="guide.id" />
         </section>
         <div v-else class="panel">
           <section class="info">
-            <h2
-              ><ElIcon><GuideSectionIcon :kind="section.key" /></ElIcon>{{ section.label }}</h2
-            >
+            <h2>{{ section.label }}</h2>
             <GuideIdentityFields
               v-if="section.key === 'appearance'"
               :key="guide.id"
@@ -74,7 +35,7 @@
               :key="guide.id"
               :guide-id="guide.id"
               :rate="guide.rate"
-              :voice="guide.voice"
+              :name="guide.name"
               @change-rate="changeRate"
             />
             <GuideActionGroups
@@ -88,6 +49,12 @@
               @sequence="previewGroup"
               @refresh-sequence="playingGroup = $event"
             />
+            <GuideConfigurationPanel
+              v-else-if="section.key === 'brain'"
+              :key="guide.id"
+              :guide-id="guide.id"
+            />
+            <GuideUsageSettings v-else :key="guide.id" :guide-id="guide.id" />
           </section>
           <section class="stage-shell" aria-label="数字人预览">
             <div v-if="activeAction" class="stage video-stage">
@@ -128,41 +95,6 @@
           </section>
         </div>
       </div>
-      <ElDialog v-model="scopeOpen" :title="guide.name + ' · 使用范围'" width="min(420px, 92vw)">
-        <ElForm label-position="top">
-          <ElFormItem label="可选择此形象的机器">
-            <ElRadioGroup v-model="scopeMode">
-              <ElRadioButton value="public">公共可选</ElRadioButton>
-              <ElRadioButton value="device">指定机器</ElRadioButton>
-            </ElRadioGroup>
-          </ElFormItem>
-          <ElFormItem v-if="scopeMode === 'device'" label="设备编号">
-            <ElSelect
-              v-model="selectedDeviceCode"
-              filterable
-              allow-create
-              default-first-option
-              placeholder="选择演示机器，或输入设备编号后回车"
-            >
-              <ElOption
-                v-for="machine in demoMachines"
-                :key="machine.code"
-                :label="machine.name + ' · ' + machine.code"
-                :value="machine.code"
-              />
-            </ElSelect>
-          </ElFormItem>
-        </ElForm>
-        <template #footer>
-          <ElButton @click="scopeOpen = false">取消</ElButton>
-          <ElButton
-            type="primary"
-            :disabled="scopeMode === 'device' && !selectedDeviceCode.trim()"
-            @click="saveScope"
-            >保存</ElButton
-          >
-        </template>
-      </ElDialog>
       <ElImageViewer
         v-if="previewOpen"
         :url-list="[guide.avatar || defaultAvatar]"
@@ -182,9 +114,9 @@
 <script setup lang="ts">
   import { computed, nextTick, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue'
   import { useRoute } from 'vue-router'
-  import { ArrowRight, Monitor, ZoomIn } from '@element-plus/icons-vue'
+  import { ZoomIn } from '@element-plus/icons-vue'
   import defaultAvatar from '@/assets/images/avatar/avatar1.webp'
-  import { sceneState, guideConfiguration } from '../../shared/scene-store'
+  import { sceneState } from '../../shared/scene-store'
   import GuideActionGroups from './GuideActionGroups.vue'
   import { actionVideoUrl, type ActionGroup, type ActionVideo } from './action-groups'
   import GuideVoicePreview from './GuideVoicePreview.vue'
@@ -193,17 +125,9 @@
   import GuideConfigurationPanel from './GuideConfigurationPanel.vue'
   import GuideSectionIcon from './GuideSectionIcon.vue'
   import GuideDebugPanel from './GuideDebugPanel.vue'
-  import GuidePublishing from '../../shared/GuidePublishing.vue'
+  import GuideUsageSettings from './GuideUsageSettings.vue'
 
   const route = useRoute()
-  defineProps<{
-    publication?: {
-      scope: string
-      version?: number
-      publishedAt?: string
-      dirty: boolean
-    }
-  }>()
   const sections = [
     { key: 'appearance', label: '形象' },
     { key: 'voice', label: '音色' },
@@ -226,8 +150,6 @@
   function changeRate(value: number | undefined) {
     if (guide.value && typeof value === 'number' && Number.isFinite(value)) guide.value.rate = value
   }
-  const deviceCode = computed(() => guide.value && sceneState.guideDeviceCodes[guide.value.id])
-  const scenes = computed(() => (guide.value ? guideConfiguration(guide.value.id).scenes : []))
   const previewOpen = ref(false)
   const activeAction = ref<{ id: string; name: string; url: string } | null>(null)
   const player = ref<HTMLVideoElement>()
@@ -287,25 +209,6 @@
   })
   onDeactivated(stopAction)
   onBeforeUnmount(stopAction)
-  const demoMachines = [
-    { code: 'DEMO-01', name: '展厅导览机' },
-    { code: 'DEMO-02', name: '教室互动机' }
-  ]
-  const scopeOpen = ref(false)
-  const scopeMode = ref<'public' | 'device'>('public')
-  const selectedDeviceCode = ref('')
-  function openScope() {
-    selectedDeviceCode.value = deviceCode.value || ''
-    scopeMode.value = deviceCode.value ? 'device' : 'public'
-    scopeOpen.value = true
-  }
-  function saveScope() {
-    if (!guide.value) return
-    if (scopeMode.value === 'device')
-      sceneState.guideDeviceCodes[guide.value.id] = selectedDeviceCode.value.trim()
-    else delete sceneState.guideDeviceCodes[guide.value.id]
-    scopeOpen.value = false
-  }
 </script>
 
 <style scoped lang="scss">
@@ -321,6 +224,10 @@
   }
 
   .guide-detail {
+    --guide-section-gap: 20px;
+    --guide-card-radius: 12px;
+    --guide-label-size: 14px;
+
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
@@ -329,22 +236,7 @@
     color: var(--el-text-color-primary);
   }
 
-  .scope-control {
-    max-width: 100%;
-    height: auto;
-    min-height: 32px;
-    white-space: normal;
-    border-radius: 8px;
-  }
-
-  .scope-control .el-icon:last-child {
-    margin-left: 6px;
-  }
-
   h2 {
-    display: flex;
-    gap: 10px;
-    align-items: center;
     padding-bottom: 18px;
     margin: 0;
     font-size: 20px;
@@ -352,19 +244,10 @@
     border-bottom: 1px solid var(--el-border-color-lighter);
   }
 
-  h2 .el-icon {
-    box-sizing: content-box;
-    padding: 8px;
-    font-size: 17px;
-    color: var(--el-color-primary);
-    background: var(--el-color-primary-light-9);
-    border-radius: 9px;
-  }
-
   .workspace {
     display: grid;
     flex: 1;
-    grid-template-columns: clamp(125px, 16%, 205px) minmax(0, 1fr);
+    grid-template-columns: 80px minmax(0, 1fr);
     padding: 8px;
     background: var(--el-bg-color);
     border: 1px solid var(--el-border-color-light);
@@ -374,33 +257,51 @@
 
   nav {
     display: grid;
-    gap: 5px;
+    gap: 12px;
     align-content: start;
-    padding: 12px 8px;
-    background: var(--el-fill-color-extra-light);
-    border-radius: 11px;
+    padding: 12px 4px;
+    border-inline-end: 1px solid var(--el-border-color-lighter);
   }
 
   nav a {
-    display: inline-flex;
-    gap: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
     align-items: center;
-    padding: 12px;
-    font-size: 14px;
+    padding: 3px;
+    font-size: 13px;
+    line-height: 20px;
     color: var(--el-text-color-regular);
     text-decoration: none;
     border-radius: 7px;
   }
 
-  nav a:hover {
+  .nav-icon {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+  }
+
+  .nav-icon svg {
+    width: 23px;
+    height: 23px;
+  }
+
+  nav a:hover .nav-icon,
+  nav a.selected .nav-icon {
     background: var(--el-fill-color-light);
   }
 
   nav a.selected {
     font-weight: 600;
-    color: var(--el-color-primary);
-    background: var(--el-color-primary-light-9);
-    box-shadow: inset 3px 0 var(--el-color-primary);
+    color: var(--el-text-color-primary);
+  }
+
+  nav a:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: -2px;
   }
 
   .panel {
@@ -409,15 +310,24 @@
     overflow: hidden;
   }
 
-  .management-panel {
-    min-width: 0;
-    padding: clamp(14px, 2cqw, 28px);
-    overflow: auto;
-    contain: size;
+  .debug-detail {
+    height: var(--art-full-height, 100dvh);
+    min-height: 0;
+    container: guide-debug / size;
   }
 
-  .management-panel h2 {
-    margin-bottom: 18px;
+  .debug-detail .workspace {
+    min-height: 0;
+  }
+
+  .debug-viewport {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+    min-width: 0;
+    min-height: 0;
+    overflow: clip;
+    container-type: size;
   }
 
   .new-guide {
@@ -431,39 +341,9 @@
 
   .info {
     min-width: 0;
-    padding: clamp(18px, 2.8cqw, 36px);
+    padding: 18px;
     overflow: auto;
     contain: size;
-  }
-
-  .settings-summary {
-    margin: 0 0 24px;
-  }
-
-  dt {
-    margin: 20px 0 7px;
-    font-size: 13px;
-    color: var(--el-text-color-secondary);
-  }
-
-  dd {
-    margin: 0;
-    font-size: 14px;
-    line-height: 1.7;
-    overflow-wrap: anywhere;
-  }
-
-  .tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  .tags span {
-    padding: 2px 8px;
-    font-size: 12px;
-    background: var(--el-fill-color-light);
-    border-radius: 5px;
   }
 
   .stage-shell {
@@ -473,7 +353,7 @@
     overflow: hidden;
     background: var(--el-bg-color);
     border: 1px solid var(--el-border-color-light);
-    border-radius: 12px;
+    border-radius: var(--guide-card-radius);
   }
 
   .stage {
@@ -568,27 +448,50 @@
     }
 
     nav {
-      display: flex;
-      flex-wrap: wrap;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 0;
+      padding: 2px 0 8px;
+      border-inline-end: 0;
+      border-bottom: 1px solid var(--el-border-color-lighter);
     }
 
     nav a {
       justify-content: center;
     }
 
-    nav a.selected {
-      box-shadow: inset 0 -2px var(--el-color-primary);
+    .nav-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
     }
   }
 
-  @container (max-width: 460px) {
+  @container guide-debug (min-width: 701px) and (max-height: 560px) {
+    nav {
+      grid-template-rows: repeat(6, minmax(0, 1fr));
+      gap: 0;
+      padding-block: 0;
+    }
+
+    nav a {
+      gap: 0;
+      justify-content: center;
+      padding-block: 0;
+    }
+
+    .nav-icon {
+      height: min(36px, max(0px, calc(100% - 20px)));
+    }
+  }
+
+  @container (max-width: 620px) {
     .info {
       overflow: visible;
       contain: none;
     }
 
     .panel {
-      grid-template-rows: minmax(270px, 1fr) auto;
+      grid-template-rows: clamp(240px, 72cqw, 350px) auto;
       grid-template-columns: minmax(0, 1fr);
     }
 

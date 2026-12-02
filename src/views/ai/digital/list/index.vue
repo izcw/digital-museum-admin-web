@@ -1,13 +1,22 @@
 <template>
   <main>
-    <GuideDetail v-if="route.name === 'AiDigitalDetail'" :publication="publication" />
+    <GuideDetail v-if="route.name === 'AiDigitalDetail'" />
     <GuideGallery
       v-else
       :rows="guideRows"
       @add="addGuide"
+      @publish="publishingId = $event"
       @remove="removeGuide"
       @reorder="reorderGuides"
     />
+    <ElDialog
+      :model-value="!!publishingId"
+      title="发布与版本"
+      width="min(800px, 94vw)"
+      @close="publishingId = ''"
+    >
+      <GuidePublishing v-if="publishingId" :key="publishingId" :guide-id="publishingId" />
+    </ElDialog>
   </main>
 </template>
 <script setup lang="ts">
@@ -16,15 +25,16 @@
   import { ElMessage, ElMessageBox } from 'element-plus'
   import {
     sceneState,
-    guideConfiguration,
+    guideUsageScope,
     guideGender,
-    resolveGuideRelease
+    activeGuideRelease
   } from '../../shared/scene-store'
   import GuideGallery from './components/GuideGallery.vue'
   import GuideDetail from '../detail/index.vue'
   import { accessActionGroups } from '../detail/action-groups'
   import defaultGuideAvatar from '@/assets/images/avatar/avatar1.webp'
-  type Guide = (typeof sceneState.identities)[number]
+  import GuidePublishing from '../../shared/GuidePublishing.vue'
+  const publishingId = ref('')
   function latestGuideRelease(id: string) {
     return sceneState.guideReleases.find((r) => r.guideId === id)
   }
@@ -33,56 +43,33 @@
     const targets = sceneState.guideReleases
       .filter((r) => r.guideId === id)
       .flatMap((r) => r.schools.map((s) => s.id))
-    return ['', ...targets].some((school) => resolveGuideRelease(id, school))
+    return ['', ...targets].some((school) => activeGuideRelease(id, school))
       ? 'published'
       : 'withdrawn'
   }
-  function guideScope(id: string) {
-    if (guideStatus(id) !== 'published') return '未开放'
-    const targeted = new Map(
-      sceneState.guideReleases
-        .filter((r) => r.guideId === id)
-        .flatMap((r) => r.schools.map((s) => [s.id, s.name] as const))
-    )
-    const global = resolveGuideRelease(id, '')
-    const available = [...targeted].filter(([school]) => resolveGuideRelease(id, school))
-    const blocked = [...targeted].filter(([school]) => !resolveGuideRelease(id, school))
-    return global
-      ? `全部学校${targeted.size ? '（含学校专属配置）' : ''}${blocked.length ? `；${blocked.length} 所学校已撤回` : ''}`
-      : available.map(([, name]) => name).join('、')
-  }
-  function hasDraftChanges(row: Guide) {
-    const last = latestGuideRelease(row.id)
-    return (
-      !!last &&
-      (JSON.stringify(row) !== JSON.stringify(last.snapshot) ||
-        JSON.stringify(guideConfiguration(row.id)) !== JSON.stringify(last.configuration))
-    )
-  }
   const route = useRoute()
   const router = useRouter()
-  const publication = computed(() => {
-    const guide = sceneState.identities.find((p) => p.id === route.params.id)
-    if (!guide) return
-    const release = latestGuideRelease(guide.id)
-    return {
-      scope: guideScope(guide.id),
-      version: release?.version,
-      publishedAt: release?.at,
-      dirty: hasDraftChanges(guide)
-    }
-  })
   const guideRows = computed(() =>
-    sceneState.identities.map((p) => ({
-      id: p.id,
-      name: p.name,
-      gender: guideGender(p),
-      role: p.role,
-      avatar: p.avatar || defaultGuideAvatar,
-      voice: sceneState.guideConfigurations[p.id]?.speech?.voiceName || p.voice,
-      device: sceneState.guideDeviceCodes[p.id] || '',
-      status: guideStatus(p.id)
-    }))
+    sceneState.identities.map((p) => {
+      const scope = guideUsageScope(p.id)
+      return {
+        id: p.id,
+        isDefault: p.id === sceneState.defaultGuideId,
+        name: p.name,
+        gender: guideGender(p),
+        role: p.role,
+        avatar: p.avatar || defaultGuideAvatar,
+        voice: sceneState.guideConfigurations[p.id]?.speech?.voiceName || p.voice,
+        scope: scope.kind,
+        scopeLabel:
+          scope.kind === 'device'
+            ? scope.codes.join('、')
+            : scope.kind === 'school'
+              ? scope.schools.map((s) => s.name).join('、')
+              : '公共形象',
+        status: guideStatus(p.id)
+      }
+    })
   )
   function addGuide() {
     void router.push({ name: 'AiDigitalDetail', params: { id: 'new' } })

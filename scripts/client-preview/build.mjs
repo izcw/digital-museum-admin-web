@@ -16,7 +16,7 @@ await build({
     dedupe: ['vue', 'vue-router']
   },
   build: {
-    outDir: resolve(root, '../../public/client-preview'),
+    outDir: resolve(root, '../../client-preview'),
     emptyOutDir: true,
     assetsInlineLimit: 0
   }

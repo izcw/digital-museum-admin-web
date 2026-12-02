@@ -1,3 +1,4 @@
 /node_modules/*
 /dist/*
+/client-preview/
 /src/main.ts

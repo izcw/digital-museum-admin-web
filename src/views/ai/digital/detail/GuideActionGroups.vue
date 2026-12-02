@@ -3,19 +3,22 @@
     <div class="library-heading">
       <h3>动作组</h3>
       <ElButton
-        size="small"
+        type="primary"
+        plain
         :icon="Plus"
         :disabled="loading || busy || loadFailed"
         @click="editGroup()"
-        >新增组</ElButton
+        >新增动作组</ElButton
       >
     </div>
-    <p class="hint">拖动组内视频可调整顺序，首个视频为默认动作。</p>
-    <p v-if="loadFailed"
+    <p v-if="loadFailed" class="library-state" role="alert"
       >动作组读取失败 <ElButton link type="primary" @click="load">重试</ElButton></p
     >
-    <p v-else-if="loading" class="hint">正在读取动作组…</p>
-    <p v-else-if="!groups.length" class="hint">暂无动作组</p>
+    <p v-else-if="loading" class="library-state" role="status">正在读取动作组…</p>
+    <p v-else-if="!groups.length" class="library-state">暂无动作组</p>
+    <p v-else-if="groups.some((group) => group.videos.length)" class="hint"
+      >拖动组内视频可调整顺序，首个视频为默认动作。</p
+    >
     <article v-for="group in groups" :key="group.id" class="action-group">
       <div class="group-heading">
         <h4
@@ -73,9 +76,7 @@
             @keydown.down.prevent="move(group, index, 1)"
             @keydown.left.prevent="move(group, index, -1)"
             @keydown.right.prevent="move(group, index, 1)"
-          >
-            <ElIcon><Rank /></ElIcon>
-          </button>
+          ></button>
           <button
             type="button"
             class="play"
@@ -100,8 +101,8 @@
           />
         </div>
       </VueDraggable>
-      <label class="upload"
-        ><ElIcon><Plus /></ElIcon>添加视频
+      <label class="upload" :class="{ empty: !group.videos.length }"
+        ><ElIcon><Upload /></ElIcon>添加视频
         <input
           type="file"
           multiple
@@ -118,7 +119,7 @@
       width="min(430px, 92vw)"
       append-to-body
     >
-      <ElForm label-position="top" @submit.prevent="saveGroup">
+      <ElForm class="group-form" label-position="top" @submit.prevent="saveGroup">
         <ElFormItem label="组名" required
           ><ElInput v-model="name" placeholder="例如：呼吸待机组"
         /></ElFormItem>
@@ -142,7 +143,7 @@
 
 <script setup lang="ts">
   import { onMounted, ref, shallowRef, watch } from 'vue'
-  import { Close, MoreFilled, Plus, Rank, VideoPause, VideoPlay } from '@element-plus/icons-vue'
+  import { Close, MoreFilled, Plus, Upload, VideoPause, VideoPlay } from '@element-plus/icons-vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import { VueDraggable } from 'vue-draggable-plus'
   import { accessActionGroups, type ActionGroup, type ActionVideo } from './action-groups'
@@ -303,7 +304,10 @@
 
 <style scoped lang="scss">
   .action-library {
-    margin-top: 20px;
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    margin-top: var(--guide-section-gap, 20px);
   }
 
   .library-heading,
@@ -316,22 +320,26 @@
 
   .library-heading,
   .group-heading {
+    flex-wrap: wrap;
     justify-content: space-between;
   }
 
   h3,
-  h4 {
+  h4,
+  .group-form :deep(.el-form-item__label) {
     margin: 0;
+    font-size: var(--guide-label-size, 14px);
+    font-weight: 600;
+    color: var(--el-text-color-primary);
     overflow-wrap: anywhere;
   }
 
-  h3 {
-    font-size: 16px;
+  .group-form :deep(.el-form-item__label) {
+    margin-bottom: 8px;
   }
 
   h4 {
-    flex: 1;
-    font-size: 14px;
+    flex: 1 1 8em;
   }
 
   h4 small {
@@ -347,28 +355,37 @@
   }
 
   .description,
-  .hint {
-    margin: 7px 0;
-    font-size: 12px;
+  .hint,
+  .library-state {
+    margin: 0;
+    font-size: 13px;
     line-height: 1.6;
-    color: var(--el-text-color-regular);
+    color: var(--el-text-color-secondary);
     overflow-wrap: anywhere;
     white-space: pre-line;
   }
 
+  .library-state {
+    padding: 20px 12px;
+    text-align: center;
+    border: 1px dashed var(--el-border-color);
+    border-radius: var(--guide-card-radius, 12px);
+  }
+
   .action-group {
-    padding: 14px;
-    margin-top: 12px;
-    background: var(--el-fill-color-extra-light);
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    padding: 16px;
+    background: var(--el-bg-color);
     border: 1px solid var(--el-border-color-light);
-    border-radius: 12px;
+    border-radius: var(--guide-card-radius, 12px);
   }
 
   .action-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(128px, 100%), 1fr));
-    gap: 10px;
-    margin: 8px 0;
+    grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
+    gap: 12px;
   }
 
   .action-card {
@@ -377,7 +394,7 @@
     overflow: hidden;
     background: var(--el-bg-color);
     border: 1px solid var(--el-border-color-light);
-    border-radius: 9px;
+    border-radius: var(--guide-card-radius, 12px);
   }
 
   .action-card:hover,
@@ -395,8 +412,9 @@
 
   .remove-action {
     position: absolute;
-    right: 4px;
-    bottom: 5px;
+    top: 6px;
+    right: 6px;
+    background: var(--el-bg-color);
   }
 
   .play,
@@ -408,18 +426,34 @@
 
   .drag-handle {
     position: absolute;
-    top: 5px;
-    right: 5px;
+    right: 4px;
+    bottom: 4px;
     z-index: 1;
     display: grid;
     place-items: center;
-    width: 24px;
-    height: 24px;
-    color: #44566b;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    color: var(--el-text-color-secondary);
     touch-action: none;
     cursor: grab;
-    background: rgb(255 255 255 / 90%);
     border-radius: 6px;
+
+    &::before {
+      width: 10px;
+      height: 15px;
+      content: '';
+      background: radial-gradient(circle, currentcolor 1.3px, transparent 1.5px) 0 0 / 5px 5px;
+    }
+
+    &:hover,
+    &:focus-visible {
+      background: var(--el-fill-color-light);
+    }
+
+    &:active {
+      cursor: grabbing;
+    }
   }
 
   .play {
@@ -433,7 +467,7 @@
 
   .clip-name {
     display: block;
-    padding: 8px 30px 8px 9px;
+    padding: 11px 40px 11px 10px;
     overflow: hidden;
     line-height: 18px;
     text-overflow: ellipsis;
@@ -449,16 +483,20 @@
     position: relative;
     justify-content: center;
     padding: 10px;
-    margin-top: 8px;
-    font-size: 12px;
-    color: var(--el-color-primary);
-    background: var(--el-bg-color);
+    font-size: 13px;
+    color: var(--el-text-color-regular);
+    background: var(--el-fill-color-extra-light);
     border: 1px dashed var(--el-border-color);
-    border-radius: 8px;
+    border-radius: var(--guide-card-radius, 12px);
+  }
+
+  .upload.empty {
+    min-height: 68px;
   }
 
   .upload:hover,
   .upload:focus-within {
+    color: var(--el-color-primary);
     background: var(--el-color-primary-light-9);
     border-color: var(--el-color-primary);
   }

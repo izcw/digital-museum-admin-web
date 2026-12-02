@@ -12,7 +12,8 @@
       <div class="library-title">
         <span class="wave-mark" aria-hidden="true"><i /><i /><i /><i /><i /></span>
         <div
-          ><h2 :id="titleId">音色列表</h2><span>{{ model.name }}</span></div
+          ><h2 :id="titleId">{{ picker ? picker.label + '音色' : '音色列表' }}</h2
+          ><span>{{ model.name }}</span></div
         >
       </div>
     </template>
@@ -162,7 +163,7 @@
             :loading="generating"
             :disabled="!selected || !script.trim()"
             @click="generate"
-            >{{ picker ? '试听音色' : '生成语音' }}</ElButton
+            >生成语音</ElButton
           >
         </div>
         <span v-if="previewError" role="alert" class="preview-error">{{ previewError }}</span>
@@ -190,18 +191,24 @@
   const props = defineProps<{
     model: LlmModel
     state: { catalog?: VoiceCatalog; loading: boolean; error: string }
-    picker?: { voiceId: string; language: string; text: string; rate: number }
+    picker?: {
+      voiceId?: string
+      language: string
+      label: string
+      text: string
+      tuning: { rate: number; pitch: number; volume: number }
+    }
   }>()
   const emit = defineEmits<{ close: []; refresh: []; select: [id: string] }>()
   const query = ref('')
   const filtersOpen = ref(true)
-  const language = ref('')
+  const language = ref(props.picker?.label ?? '')
   const accent = ref('')
   const gender = ref('')
   const ageOptions = ['儿童', '青年', '中年', '老年']
   const ages = ref<string[]>([])
   const selectedId = ref(props.picker?.voiceId || '')
-  const script = ref(props.picker?.text.slice(0, 200) || '')
+  const script = ref(props.picker?.text ?? '')
   const previewLanguage = ref(props.picker?.language || 'Chinese')
   const audioUrl = ref('')
   const player = ref<HTMLAudioElement>()
@@ -247,7 +254,7 @@
   watch(
     () => props.state.catalog,
     (catalog) => {
-      if (catalog?.defaultVoiceId && !selected.value) {
+      if (!props.picker && catalog?.defaultVoiceId && !selected.value) {
         selectedId.value = catalog.defaultVoiceId
         previewLanguage.value =
           catalog.voices.find((v) => v.id === catalog.defaultVoiceId)?.previewLanguages?.[0]
@@ -289,6 +296,12 @@
     )
   })
   async function selectVoice(id: string) {
+    const picker = props.picker
+    const supported = allVoices.value.find((v) => v.id === id)?.previewLanguages
+    if (picker && supported && !supported.some((lang) => lang.value === picker.language)) {
+      ElMessage.info('该音色不支持' + picker.label + '，请选择其他音色。')
+      return
+    }
     selectedId.value = id
     if (props.picker) {
       emit('select', id)
@@ -351,14 +364,14 @@
         selected.value.id,
         script.value.trim(),
         previewLanguage.value,
-        active.signal
+        active.signal,
+        props.picker?.tuning
       )
       if (active.signal.aborted) return
       const url = URL.createObjectURL(audio)
       audioUrl.value = url
       await nextTick()
       if (audioUrl.value === url) {
-        if (player.value) player.value.playbackRate = props.picker?.rate ?? 1
         void player.value?.play().catch(() => {
           if (audioUrl.value === url) ElMessage.info('语音已生成，点击播放器即可试听。')
         })

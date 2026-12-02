@@ -8,6 +8,7 @@ import {
   scriptEvents
 } from './ai-store'
 import defaultGuideAvatar from '@/assets/images/avatar/avatar1.webp'
+import { guideRoleFor } from './guide-roles'
 
 export interface Scene {
   digitalIds: string[]
@@ -43,6 +44,11 @@ export interface Narration {
   questions: string
   reviewed: boolean
 }
+interface GuideReferencePhotos {
+  threeView?: string
+  faceCloseup?: string
+}
+
 export interface GuideRelease {
   configuration?: GuideConfiguration
   dependencies?: Record<string, unknown>
@@ -53,7 +59,7 @@ export interface GuideRelease {
   note: string
   scope: 'all' | 'schools'
   schools: { id: string; name: string }[]
-  snapshot: {
+  snapshot: GuideReferencePhotos & {
     avatar?: string
     id: string
     enabled: boolean
@@ -66,13 +72,51 @@ export interface GuideRelease {
     sprite: string
   }
 }
+export interface GuideVoiceBinding {
+  voiceId: string
+  voiceName: string
+  age?: string
+  gender?: string
+}
+
+export const guideReplyLanguages = [
+  { value: 'Chinese', label: '中文（普通话）', shortLabel: '普通话', locale: 'zh-CN' },
+  { value: 'Chinese,Yue', label: '中文 (粤语)', shortLabel: '粤语', locale: 'yue-HK' },
+  { value: 'English', label: '英语', shortLabel: '英语', locale: 'en-US' }
+]
+
+export type GuideUsageScope =
+  | { kind: 'public' }
+  | { kind: 'device'; codes: string[] }
+  | { kind: 'school'; schools: { id: string; name: string }[] }
+
 export interface GuideConfiguration {
-  speech?: { modelId: number; voiceId: string; voiceName: string; language: string }
+  usageScope?: GuideUsageScope
+  speech?: {
+    modelId: number
+    language: string
+    voiceId: string
+    voiceName: string
+    voicesByLanguage?: Record<string, GuideVoiceBinding>
+    pitch?: number
+    volume?: number
+  }
   scenes: Scene[]
   templates: { id: string; name: string; content: string }[]
   sources: { id: string; name: string; url: string; enabled: boolean }[]
   narrations: Narration[]
 }
+
+export function guideVoiceBindings(
+  speech?: GuideConfiguration['speech']
+): Record<string, GuideVoiceBinding> {
+  if (speech?.voicesByLanguage) return speech.voicesByLanguage
+  if (!speech?.language || !speech.voiceId) return {}
+  return {
+    [speech.language]: { voiceId: speech.voiceId, voiceName: speech.voiceName || speech.voiceId }
+  }
+}
+
 export const guideGenderOptions = ['男', '女', '中性'] as const
 export type GuideGender = (typeof guideGenderOptions)[number]
 const presetGenders: Record<string, GuideGender> = {
@@ -93,16 +137,16 @@ export function guideGender(guide: { id: string; gender?: GuideGender }): GuideG
 function createSampleGuide({
   portrait,
   ...guide
-}: {
+}: GuideReferencePhotos & {
   portrait: string
   gender?: GuideGender
   id: string
   name: string
-  role: string
   voice: string
 }) {
   return {
     ...guide,
+    role: guideRoleFor(guide.name),
     avatar: `${import.meta.env.BASE_URL}digital-human/${portrait}`,
     enabled: true,
     rate: 1,
@@ -116,7 +160,6 @@ const defaultGuide = createSampleGuide({
   id: 'zhi-jin',
   portrait: 'a-yang.png',
   name: '阿央',
-  role: '带观众寻找织物上重复的图案，认识经纬线与传统织造。',
   voice: '温暖自然'
 })
 const sampleGuides = [
@@ -124,21 +167,18 @@ const sampleGuides = [
     id: 'digital-guide',
     portrait: 'digital-guide.webp',
     name: '数字讲解员',
-    role: '从一幅画、一件器物讲起，带领观众读懂馆藏背后的故事。',
     voice: '清朗沉稳'
   },
   {
     id: 'du-fu',
     portrait: 'du-fu.png',
     name: '杜甫',
-    role: '以唐诗为线索，讲述诗句中的山河、百姓与时代变迁。',
     voice: '沉厚舒缓'
   },
   {
     id: 'li-qingzhao',
     portrait: 'li-qingzhao.webp',
     name: '李清照',
-    role: '从宋词中的花木与节令出发，讲解宋人的生活与情感。',
     voice: '清柔婉转'
   }
 ].map(createSampleGuide)
@@ -148,14 +188,12 @@ const traditionalGuides = [
     id: 'mo-zhu',
     portrait: 'mo-zhu.png',
     name: '墨竹',
-    role: '从衣纹和器物上的一枝竹讲起，带领观众认识传统纹样与工艺。',
     voice: '从容清晰'
   },
   {
     id: 'qing-he',
     portrait: 'qing-he.png',
     name: '青禾',
-    role: '从衣冠、簪饰与花纹讲起，带领观众走近古人的日常生活。',
     voice: '轻柔明快'
   }
 ].map(createSampleGuide)
@@ -165,17 +203,23 @@ const contemporaryGuides = [
     id: 'xing-fan',
     portrait: 'xing-fan.png',
     name: '星帆',
-    role: '带小观众沿着古地图找港口，从船模上认识帆、舵和船舱。',
     voice: '明快亲切'
   },
   {
     id: 'zhi-wei',
     portrait: 'zhi-wei.png',
     name: '知微',
-    role: '带观众细看器物上的铭文和使用痕迹，一起推想它曾经的用途。',
     voice: '清晰沉静'
   }
 ].map(createSampleGuide)
+
+const wangWei = createSampleGuide({
+  id: 'shu-heng',
+  portrait: 'shu-heng.png',
+  name: '王维',
+  gender: '男',
+  voice: '清朗温和'
+})
 
 const guideCatalogUpdates = [
   { version: 2, guides: traditionalGuides },
@@ -187,8 +231,20 @@ const guideCatalogUpdates = [
         id: 'li-bai',
         portrait: 'li-bai.png',
         name: '李白',
-        role: '带观众从《望庐山瀑布》和《早发白帝城》走进唐诗里的山水。',
         voice: '清朗洒脱'
+      })
+    ]
+  },
+  {
+    version: 8,
+    guides: [
+      wangWei,
+      createSampleGuide({
+        id: 'ying-lan',
+        portrait: 'ying-lan.png',
+        name: '映岚',
+        gender: '女',
+        voice: '柔和明亮'
       })
     ]
   }
@@ -197,7 +253,8 @@ const defaultChatId = aiState.models.find((m) => m.purpose === 'chat' && m.isDef
 const defaults = {
   modelCatalogVersion: 1,
   sampleGuidesAdded: true,
-  guideCatalogVersion: 7,
+  guideCatalogVersion: 12,
+  defaultGuideId: defaultGuide.id,
   guideDeviceCodes: {} as Record<string, string>,
   guideConfigurations: {} as Record<string, GuideConfiguration>,
   guideReleases: [] as GuideRelease[],
@@ -274,6 +331,60 @@ try {
   /* Use defaults when storage is unavailable. */
 }
 export const sceneState = reactive(initial)
+type GuideCandidate = { id: string; enabled?: boolean }
+
+function resolveDefaultGuideId(guides: GuideCandidate[], ...preferred: string[]) {
+  const eligible = guides.filter((guide) => guide.enabled !== false)
+  return (
+    [...preferred, defaultGuide.id].find((id) => eligible.some((guide) => guide.id === id)) ??
+    eligible[0]?.id ??
+    ''
+  )
+}
+
+function updateSceneGuides(
+  scenes: Scene[],
+  previous: string,
+  next: string,
+  removed: string[] = []
+) {
+  return scenes.map((scene) => {
+    const inheritsDefault =
+      scene.defaultDigitalId === previous && scene.digitalIds.every((id) => id === previous)
+    const followsChange = previous !== next && (scene.id === 'home' || inheritsDefault)
+    const lostDefault = removed.includes(scene.defaultDigitalId)
+    if (!followsChange && !lostDefault && !scene.digitalIds.some((id) => removed.includes(id)))
+      return scene
+    const digitalIds =
+      followsChange && inheritsDefault ? [] : scene.digitalIds.filter((id) => !removed.includes(id))
+    let defaultDigitalId = scene.defaultDigitalId
+    if (followsChange) defaultDigitalId = next
+    else if (lostDefault) defaultDigitalId = digitalIds[0] ?? next
+    if (defaultDigitalId && !digitalIds.includes(defaultDigitalId))
+      digitalIds.push(defaultDigitalId)
+    return { ...scene, defaultDigitalId, digitalIds }
+  })
+}
+
+export function setDefaultGuide(id: string) {
+  const guide = sceneState.identities.find((item) => item.id === id)
+  if (!guide || guide.enabled === false) throw new Error('请选择已启用的数字人')
+  const previous = sceneState.defaultGuideId
+  if (previous === id) return
+  const scenes = updateSceneGuides(sceneState.scenes, previous, id)
+  if (!persistSceneData({ ...sceneState, defaultGuideId: id, scenes })) {
+    throw new Error('默认数字人保存失败，请检查本地存储空间后重试')
+  }
+  sceneState.defaultGuideId = id
+  sceneState.scenes = scenes
+}
+
+export function guideUsageScope(id: string): GuideUsageScope {
+  const scope = sceneState.guideConfigurations[id]?.usageScope
+  if (scope) return scope
+  const code = sceneState.guideDeviceCodes[id]
+  return code ? { kind: 'device', codes: [code] } : { kind: 'public' }
+}
 export function guideConfiguration(id: string): GuideConfiguration {
   if (!sceneState.guideConfigurations[id])
     sceneState.guideConfigurations[id] = clone({
@@ -357,7 +468,7 @@ export function publishGuide(
     scope,
     schools: scope === 'all' ? [] : clone(schools),
     snapshot: clone(guide),
-    configuration: clone(config),
+    configuration: clone({ ...config, usageScope: guideUsageScope(guideId) }),
     dependencies: clone({
       models: aiState.models
         .filter(
@@ -380,7 +491,7 @@ export function publishGuide(
   sceneState.guideReleases.unshift(release)
   return release
 }
-export function resolveGuideRelease(guideId: string, schoolId: string) {
+export function activeGuideRelease(guideId: string, schoolId: string) {
   const records = sceneState.guideReleases
     .filter((r) => r.guideId === guideId)
     .sort((a, b) => b.version - a.version)
@@ -389,6 +500,13 @@ export function resolveGuideRelease(guideId: string, schoolId: string) {
     records.find((r) => r.scope === 'schools' && r.schools.some((s) => s.id === schoolId)) ||
     records.find((r) => r.scope === 'all')
   return release && !sceneState.withdrawnGuideReleases.includes(release.id) ? release : undefined
+}
+export function resolveGuideRelease(guideId: string, schoolId: string, deviceCode = '') {
+  const release = activeGuideRelease(guideId, schoolId)
+  const scope = release?.configuration?.usageScope
+  if (scope?.kind === 'device' && !scope.codes.includes(deviceCode)) return undefined
+  if (scope?.kind === 'school' && !scope.schools.some((s) => s.id === schoolId)) return undefined
+  return release
 }
 // Migrate earlier single-guide drafts and snapshots without modifying their stored history.
 export function migrateSceneData(saved: any) {
@@ -428,11 +546,7 @@ export function migrateSceneData(saved: any) {
       (p: { id: string }) =>
         p.id !== defaultGuide.id && !(retireOldGuide && p.id === 'guide-default')
     )
-    identities.unshift({ ...clone(defaultGuide), ...previous, name: defaultGuide.name })
-  } else if (saved.guideCatalogVersion === 4) {
-    identities = identities.map((p: { id: string; name: string }) =>
-      p.id === defaultGuide.id && p.name === '锦央' ? { ...p, name: defaultGuide.name } : p
-    )
+    identities.unshift({ ...clone(defaultGuide), ...previous })
   }
   const fallbackId =
     identities.find((p: { id: string }) => p.id === defaultGuide.id)?.id ?? identities[0]?.id ?? ''
@@ -451,9 +565,15 @@ export function migrateSceneData(saved: any) {
     return { ...s, defaultDigitalId, digitalIds }
   }
   const scenes = (saved.scenes || defaults.scenes).map(migrateScene)
+  const homeDefault = scenes.find((scene: Scene) => scene.id === 'home')?.defaultDigitalId
+  const defaultGuideId = resolveDefaultGuideId(identities, saved.defaultGuideId, homeDefault)
+  const unavailableHome =
+    homeDefault &&
+    !identities.some((guide: GuideCandidate) => guide.id === homeDefault && guide.enabled !== false)
   const result = {
     ...clone(defaults),
     ...saved,
+    defaultGuideId,
     guideCatalogVersion: Math.max(saved.guideCatalogVersion ?? 1, defaults.guideCatalogVersion),
     identities: identities.map((p: Record<string, unknown>) => {
       const version = saved.guideCatalogVersion ?? 1
@@ -461,9 +581,34 @@ export function migrateSceneData(saved: any) {
       if (p.id === 'du-fu' && version < 6)
         avatar = `${import.meta.env.BASE_URL}digital-human/du-fu.png`
       if (p.id === defaultGuide.id && version < 7) avatar = defaultGuide.avatar
-      return { ...p, ...(p.gender === '未设置' ? { gender: '中性' } : {}), avatar }
+      const guide = {
+        ...p,
+        name: p.name,
+        role: p.role,
+        ...(p.gender === '未设置' ? { gender: '中性' } : {}),
+        avatar
+      }
+      if (
+        p.id === defaultGuide.id &&
+        ((version < 4 && p.name === '织锦') || (version < 5 && p.name === '锦央'))
+      )
+        guide.name = defaultGuide.name
+      if (version < 9 && p.id === wangWei.id && p.name === '书衡') guide.name = wangWei.name
+      if (version < 12 && typeof guide.name === 'string') {
+        const preset = defaults.identities.find((identity) => identity.id === p.id)
+        guide.role = guideRoleFor(guide.name, preset?.name)
+      }
+      return guide
     }),
-    scenes
+    scenes:
+      homeDefault !== undefined && homeDefault !== defaultGuideId
+        ? updateSceneGuides(
+            scenes,
+            homeDefault,
+            defaultGuideId,
+            unavailableHome ? [homeDefault] : []
+          )
+        : scenes
   }
   if (retireOldGuide) {
     delete result.guideConfigurations['guide-default']
@@ -505,18 +650,29 @@ referenceProviders.push((kind, id) =>
     .map((s) => '应用场景：' + s.name)
 )
 export const storageStatus = reactive({ failed: false })
+function persistSceneData(state: typeof defaults) {
+  try {
+    localStorage.setItem(key, JSON.stringify(state))
+    storageStatus.failed = false
+    return true
+  } catch {
+    storageStatus.failed = true
+    return false
+  }
+}
+
 watch(
-  sceneState,
-  () => {
-    try {
-      localStorage.setItem(key, JSON.stringify(sceneState))
-      storageStatus.failed = false
-    } catch {
-      storageStatus.failed = true
-    }
-  },
-  { deep: true }
+  () => sceneState.identities.filter((guide) => guide.enabled !== false).map((guide) => guide.id),
+  (available, previous) => {
+    const current = sceneState.defaultGuideId
+    const next = resolveDefaultGuideId(sceneState.identities, current)
+    const removed = previous.filter((id) => !available.includes(id))
+    if (next === current && !removed.length) return
+    sceneState.scenes = updateSceneGuides(sceneState.scenes, current, next, removed)
+    sceneState.defaultGuideId = next
+  }
 )
+watch(sceneState, () => persistSceneData(sceneState), { deep: true })
 
 export function sceneIssues(
   scene: Scene,
@@ -605,6 +761,7 @@ export function releaseScenes(note: string) {
   const modelIds = sceneState.scenes.map((s) => s.modelId)
   const models = aiState.models.filter((m) => modelIds.includes(m.id)).map(publicModel)
   const snapshot = clone({
+    defaultGuideId: sceneState.defaultGuideId,
     identities: sceneState.identities
       .filter((p) => sceneState.scenes.some((s) => s.digitalIds.includes(p.id)))
       .map(
