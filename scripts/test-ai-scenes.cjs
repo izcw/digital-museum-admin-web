@@ -3,9 +3,12 @@ const path = require('node:path')
 const assert = require('node:assert/strict')
 const ts = require('typescript')
 const values = new Map()
-const localStorage = { getItem: (k) => values.get(k) || null, setItem: (k, v) => values.set(k, v) }
-const cache = {}
-function load(name) {
+function storageFor(values) {
+  return { getItem: (k) => values.get(k) || null, setItem: (k, v) => values.set(k, v) }
+}
+const localStorage = storageFor(values)
+const sharedCache = {}
+function load(name, cache = sharedCache, storage = localStorage) {
   if (cache[name]) return cache[name]
   const source = fs.readFileSync(
     path.join(__dirname, '../src/views/ai/shared', name + '.ts'),
@@ -20,15 +23,17 @@ function load(name) {
   const mod = { exports: {} }
   cache[name] = mod.exports
   new Function('require', 'module', 'exports', 'localStorage', code)(
-    (id) =>
-      id === './ai-store' || id === './guide-roles'
-        ? load(id.slice(2))
-        : id.startsWith('@/assets/')
-          ? { default: id }
-          : require(id),
+    (id) => {
+      if (id.startsWith('@/assets/')) return { default: id }
+      if (!id.startsWith('.')) return require(id)
+      const target = path.join(path.dirname(name), id)
+      return id.endsWith('.json')
+        ? require(path.resolve(__dirname, '../src/views/ai/shared', target))
+        : load(target, cache, storage)
+    },
     mod,
     mod.exports,
-    localStorage
+    storage
   )
   return mod.exports
 }
@@ -412,7 +417,7 @@ const yueVoice = { voiceId: 'voice-yue', voiceName: '淡雅学姐', age: '青年
 const bindings = { 'Chinese,Yue': yueVoice, English: { voiceId: 'voice-en', voiceName: 'Guide' } }
 const legacySpeech = { language: 'Chinese', voiceId: 'old-voice', voiceName: '' }
 assert.deepEqual(guideVoiceBindings(legacySpeech), {
-  Chinese: { voiceId: 'old-voice', voiceName: 'old-voice' }
+  Chinese: { voiceId: 'old-voice', voiceName: '已配置音色' }
 })
 assert.equal(guideVoiceBindings({ ...legacySpeech, voicesByLanguage: bindings }), bindings)
 assert.deepEqual(guideVoiceBindings({ ...legacySpeech, voicesByLanguage: {} }), {})
@@ -420,6 +425,39 @@ assert.deepEqual(guideVoiceBindings(undefined), {})
 console.log(
   'Detailed guide roles, one-time draft migration and language-specific voice bindings passed'
 )
+
+function checkScopedScriptPublication() {
+  const cache = {}
+  const local = storageFor(new Map())
+  const { aiState } = load('ai-store', cache, local)
+  const { sceneState, guideConfiguration, guideConfigurationIssues, publishGuide } = load(
+    'scene-store',
+    cache,
+    local
+  )
+  const [first, other] = sceneState.identities
+  const global = aiState.script.find((rule) => rule.event === 'welcome' && rule.scope === 'global')
+  const specific = {
+    ...global,
+    id: 700,
+    scope: 'digital',
+    digitalId: first.id,
+    content: '本数字人专属的问候'
+  }
+  aiState.script.push(specific)
+  aiState.script = aiState.script.filter((rule) => rule.event !== 'recordingTooShort')
+  const welcomeIds = (guideId) =>
+    publishGuide(guideId, 'all', [], '话术优先级')
+      .dependencies.rules.filter((rule) => rule.event === 'welcome')
+      .map((rule) => rule.id)
+  assert.deepEqual(welcomeIds(first.id), [specific.id])
+  assert.deepEqual(welcomeIds(other.id), [global.id])
+  for (const scene of guideConfiguration(first.id).scenes) scene.scripts.welcome = global.id
+  assert.deepEqual(welcomeIds(first.id), [global.id])
+  guideConfiguration(other.id).scenes[0].scripts.welcome = specific.id
+  assert.ok(guideConfigurationIssues(other.id).some((issue) => issue.includes('话术')))
+}
+checkScopedScriptPublication()
 
 async function checkDefaultGuide() {
   const { nextTick } = require('vue')
@@ -500,7 +538,99 @@ async function checkDefaultGuide() {
   )
 }
 
-checkDefaultGuide().catch((error) => {
+async function checkRetiredKnowledgeReferences() {
+  const config = {
+    scenes: [{ ...sceneState.scenes[0], knowledgeIds: [1, 2, 80, 81, 93] }],
+    narrations: [
+      { id: '旧讲解', knowledgeId: 80, text: '保留正文' },
+      { id: '校本讲解', knowledgeId: 93 }
+    ]
+  }
+  const release = {
+    version: 1,
+    config: { knowledgeIds: [1, 80, 81] },
+    resolved: { knowledge: [{ id: 80, name: '非遗_织绣技艺讲解' }] }
+  }
+  const previousGuideRelease = { id: 'test:v1', configuration: config }
+  const previousSceneRelease = { version: 3, snapshot: config }
+  const userLibrary = { id: 93, name: '我的英语课', theme: '英语' }
+  const stores = new Map([
+    [
+      'museum-ai-admin-design-v1',
+      JSON.stringify({
+        knowledgePackVersion: 5,
+        knowledge: [
+          { id: 1, name: '古代中国知识库', theme: '古代中国' },
+          { id: 2, name: '青铜文明知识库', theme: '文物资料' },
+          { id: 80, name: '非遗_织绣技艺讲解', starterPack: 'embroidery' },
+          { id: 81, name: '英语陪练', starterPack: 'primary-english' },
+          userLibrary
+        ],
+        digital: [
+          {
+            id: 1,
+            name: '数字人',
+            knowledge: '古代中国知识库',
+            knowledgeIds: [1, 80, 81],
+            releases: [release]
+          },
+          { id: 2, name: '学校助教', knowledge: userLibrary.name, knowledgeIds: [81, 93] }
+        ]
+      })
+    ],
+    [
+      'museum-ai-scenes-v1',
+      JSON.stringify({
+        ...config,
+        guideCatalogVersion: 12,
+        guideConfigurations: { test: config },
+        releases: [previousSceneRelease],
+        guideReleases: [previousGuideRelease]
+      })
+    ]
+  ])
+  const isolated = {},
+    storage = storageFor(stores)
+  const { aiState: migrated, clearRetiredKnowledgeReferences } = load('ai-store', isolated, storage)
+  const { sceneState: drafts, guideConfiguration } = load('scene-store', isolated, storage)
+  assert.deepEqual(
+    migrated.digital.map((d) => d.knowledgeIds),
+    [[], [93]]
+  )
+  assert.deepEqual(
+    migrated.digital.map((d) => d.knowledge),
+    ['', userLibrary.name]
+  )
+  assert.deepEqual(migrated.digital[0].releases, [release])
+  const restoredDraft = JSON.parse(JSON.stringify(release.config))
+  clearRetiredKnowledgeReferences(restoredDraft)
+  assert.deepEqual(restoredDraft.knowledgeIds, [])
+  assert.deepEqual(drafts.guideReleases, [previousGuideRelease])
+  assert.deepEqual(drafts.releases, [previousSceneRelease])
+  for (const active of [
+    drafts,
+    drafts.guideConfigurations.test,
+    guideConfiguration('新增数字人')
+  ]) {
+    assert.deepEqual(active.scenes[0].knowledgeIds, [2, 93])
+    assert.equal(active.narrations[0].knowledgeId, undefined)
+    assert.equal(active.narrations[0].text, '保留正文')
+    assert.equal(active.narrations[1].knowledgeId, 93)
+  }
+  await require('vue').nextTick()
+  assert.deepEqual(
+    JSON.parse(storage.getItem('museum-ai-scenes-v1')).scenes[0].knowledgeIds,
+    [2, 93]
+  )
+  assert.deepEqual(
+    JSON.parse(storage.getItem('museum-ai-admin-design-v1')).digital[0].knowledgeIds,
+    []
+  )
+  console.log(
+    'Retired references cleared from saved drafts, new guides and restore; releases preserved'
+  )
+}
+Promise.all([checkDefaultGuide(), checkRetiredKnowledgeReferences()]).catch((error) => {
   console.error(error)
   process.exitCode = 1
 })

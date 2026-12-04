@@ -25,14 +25,7 @@ const plannedPages = new Set([
   '/ai/knowledge/base',
   '/ai/knowledge/prompt',
   '/ai/knowledge/script',
-  '/ai/knowledge/tag',
-  '/ai/conversation/record',
-  '/ai/conversation/qa',
-  '/ai/conversation/review',
-  '/ai/stats/calls',
-  '/ai/stats/token-cost',
-  '/ai/stats/latency',
-  '/ai/stats/errors'
+  '/ai/knowledge/tag'
 ])
 
 export class ComponentLoader {

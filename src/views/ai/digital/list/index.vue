@@ -23,6 +23,7 @@
   import { computed } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { ElMessage, ElMessageBox } from 'element-plus'
+  import { aiState } from '../../shared/ai-store'
   import {
     sceneState,
     guideUsageScope,
@@ -35,15 +36,12 @@
   import defaultGuideAvatar from '@/assets/images/avatar/avatar1.webp'
   import GuidePublishing from '../../shared/GuidePublishing.vue'
   const publishingId = ref('')
-  function latestGuideRelease(id: string) {
-    return sceneState.guideReleases.find((r) => r.guideId === id)
-  }
   function guideStatus(id: string): 'draft' | 'published' | 'withdrawn' {
-    if (!latestGuideRelease(id)) return 'draft'
+    if (!sceneState.guideReleases.some((r) => r.guideId === id && r.publicationId)) return 'draft'
     const targets = sceneState.guideReleases
       .filter((r) => r.guideId === id)
       .flatMap((r) => r.schools.map((s) => s.id))
-    return ['', ...targets].some((school) => activeGuideRelease(id, school))
+    return ['', ...targets].some((school) => activeGuideRelease(id, school)?.publicationId)
       ? 'published'
       : 'withdrawn'
   }
@@ -93,6 +91,15 @@
       return
     }
 
+    const scripts = aiState.script.filter(
+      (script) => script.scope === 'digital' && script.digitalId === id
+    )
+    if (scripts.length) {
+      ElMessage.warning(
+        `请先调整此数字人的专属话术：${scripts.map((script) => script.name).join('、')}`
+      )
+      return
+    }
     try {
       await ElMessageBox.confirm('删除此数字人草稿？已发布快照仍保留。', '删除数字人')
     } catch {

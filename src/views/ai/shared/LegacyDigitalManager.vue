@@ -343,6 +343,7 @@
   import { ElMessage, ElMessageBox } from 'element-plus'
   import {
     aiState,
+    clearRetiredKnowledgeReferences,
     clone,
     digitalConfig,
     digitalDependencies,
@@ -542,7 +543,9 @@
         `使用 V${release.version} 覆盖当前草稿？已发布版本不会改变。`,
         '恢复草稿'
       )
-      Object.assign(selected.value, clone(release.config), { updatedAt: new Date().toISOString() })
+      const draft = clone(release.config)
+      clearRetiredKnowledgeReferences(draft)
+      Object.assign(selected.value, draft, { updatedAt: new Date().toISOString() })
       ElMessage.success('已恢复为草稿，可检查后重新发布')
       releaseTab.value = 'check'
     } catch {

@@ -11,6 +11,7 @@ import type { RouteRecordRaw } from 'vue-router'
 import type { AppRouteRecord } from '@/types/router'
 import { ComponentLoader } from './ComponentLoader'
 import { IframeRouteManager } from './IframeRouteManager'
+import { conversationRecordRedirects, usageStatsRedirects } from './ai-navigation'
 
 interface ConvertedRoute extends Omit<RouteRecordRaw, 'children'> {
   id?: number
@@ -52,6 +53,35 @@ export class RouteTransformer {
     if (children?.length) {
       converted.children = children.flatMap((child) => {
         const routes = [this.transform(child, depth + 1)]
+        if (child.name === 'AiConversationRecords') {
+          routes.push(...conversationRecordRedirects(child.meta.conversationAccess))
+        }
+        if (child.name === 'AiUsageStats') {
+          routes.push(...usageStatsRedirects(child.meta.usageStatsAccess))
+        }
+        if (child.name === 'AiKnowledgeBase') {
+          routes.push(
+            { path: '/ai/knowledge/base', redirect: { name: 'AiKnowledgeBase' } },
+            {
+              path: '/ai/knowledge/tag',
+              name: 'AiKnowledgeTag',
+              redirect: (to) => ({ name: 'AiKnowledgeBase', query: { ...to.query, panel: 'tags' } })
+            }
+          )
+        }
+        if (child.name === 'AiDialogueConfig') {
+          for (const tab of child.meta.dialogueTabs || []) {
+            const rules = tab === 'rules'
+            routes.push({
+              path: rules ? '/ai/knowledge/prompt' : '/ai/knowledge/script',
+              name: rules ? 'AiPromptTemplate' : 'AiDialogueScript',
+              redirect: (to) => ({ name: 'AiDialogueConfig', query: { ...to.query, tab } })
+            })
+          }
+          if (!children.some((item) => item.name === 'AiKnowledgeBase')) {
+            routes.push({ path: '/ai/knowledge', redirect: { name: 'AiDialogueConfig' } })
+          }
+        }
         if (child.name === 'AiDigitalList') {
           for (const path of [
             '/ai/digital',

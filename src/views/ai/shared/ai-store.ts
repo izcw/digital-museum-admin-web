@@ -1,9 +1,28 @@
-import { reactive, watch } from 'vue'
+import { computed, reactive, watch } from 'vue'
+import {
+  createDialoguePresets,
+  scriptEvents,
+  upgradeDialogueDrafts
+} from '../dialogue-config/presets'
 import type { LlmModel } from '../llm/types'
+import {
+  topicFiles,
+  artifactTopics,
+  historyTopics,
+  legacyTextileFiles,
+  bronzeHandbook,
+  packs as starterPacks
+} from '../knowledge/data/starter-packs.json'
+import { curatedTagGroups, starterFileTags } from '../knowledge/data/knowledge-tags'
+import {
+  categories as collectionCategories,
+  periodOptions
+} from '../../content/collect/collection-data'
 import cover1 from '@/assets/images/cover/img1.webp'
 import avatar1 from '@/assets/images/avatar/avatar1.webp'
 import avatar2 from '@/assets/images/avatar/avatar2.webp'
 import avatar3 from '@/assets/images/avatar/avatar3.webp'
+export { scriptEvents }
 export type Kind = 'knowledge' | 'prompt' | 'script' | 'digital'
 export type ConfigRow = Record<string, any> & {
   id: number
@@ -12,13 +31,68 @@ export type ConfigRow = Record<string, any> & {
   updatedAt: string
 }
 export const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))
-export const scriptEvents = [
-  { key: 'welcome', label: '首次进入', category: '欢迎语' },
-  { key: 'noAnswer', label: '未找到可靠资料', category: '无知识兜底' },
-  { key: 'timeout', label: '请求超时', category: '请求超时' },
-  { key: 'offline', label: '网络断开', category: '网络断开' },
-  { key: 'serviceError', label: '服务异常', category: '服务异常兜底' },
-  { key: 'sensitive', label: '敏感问题', category: '敏感问题兜底' }
+export const artifactTheme = '文物资料'
+export const historyTheme = '从古至今'
+export const artifactCategories: readonly string[] = collectionCategories
+  .filter((category) => category !== '全部')
+  .map((category) => category + '类')
+// Keep the collection catalog's period names, placing overlapping dynasties by start date.
+const earlierThan: Record<string, string> = { 十六国: '东晋', 辽: '宋', 西夏: '南宋', 金: '南宋' }
+const timeline = periodOptions.flatMap<string>(({ value }) => {
+  if (value === '史前时期') return []
+  if (value === '三皇五帝') return ['三皇五帝（传说时代）']
+  if (value === '春秋') return ['东周', value]
+  return [value]
+})
+for (const [era, following] of Object.entries(earlierThan)) {
+  timeline.splice(timeline.indexOf(era), 1)
+  timeline.splice(timeline.indexOf(following), 0, era)
+}
+export const historyEras: readonly string[] = timeline
+export const artifactEras: readonly string[] = historyEras
+  .filter((era) => era !== '三皇五帝（传说时代）')
+  .map((era) => (era === '中华人民共和国' ? '新中国' : era))
+const subperiods: Record<string, string[]> = {
+  东周: ['春秋', '战国'],
+  汉: ['西汉', '东汉'],
+  晋: ['西晋', '东晋'],
+  宋: ['北宋', '南宋']
+}
+export function matchesHistoryEra(actualEra: string | undefined, filterEra: string): boolean {
+  if (!filterEra) return true
+  return actualEra === filterEra || !!(actualEra && subperiods[filterEra]?.includes(actualEra))
+}
+export const subjectTheme = '科目'
+export const knowledgeSubjects: readonly string[] = [
+  '语文',
+  '数学',
+  '英语',
+  '物理',
+  '化学',
+  '生物',
+  '政治',
+  '历史',
+  '地理',
+  '科学',
+  '综合'
+]
+const formerElectives = new Set([
+  '信息科技',
+  '信息技术',
+  '通用技术',
+  '音乐',
+  '美术',
+  '艺术',
+  '体育与健康',
+  '劳动',
+  '其他外语',
+  '综合实践活动'
+])
+export const defaultKnowledgeCategories: readonly string[] = [
+  subjectTheme,
+  artifactTheme,
+  historyTheme,
+  '其他'
 ]
 export interface Release {
   version: number
@@ -31,25 +105,13 @@ const at = '2026-09-11 10:30:00'
 const seeds: Record<Kind, ConfigRow[]> = {
   knowledge: [
     {
-      id: 1,
-      name: '古代中国知识库',
-      theme: '古代中国',
-      embedding: '',
-      documents: 126,
-      chunks: 2380,
-      chunkSize: 800,
-      overlap: 120,
-      status: 'enabled',
-      updatedAt: at,
-      remark: '学生端默认知识来源'
-    },
-    {
       id: 2,
       name: '青铜文明知识库',
-      theme: '青铜文明',
+      theme: artifactTheme,
+      artifactCategory: '金属类',
       embedding: '',
-      documents: 48,
-      chunks: 912,
+      documents: 1,
+      chunks: bronzeHandbook.segments.length,
       chunkSize: 600,
       overlap: 100,
       status: 'enabled',
@@ -61,8 +123,8 @@ const seeds: Record<Kind, ConfigRow[]> = {
       name: '瓷器艺术草稿库',
       theme: '瓷器艺术',
       embedding: '',
-      documents: 15,
-      chunks: 206,
+      documents: 0,
+      chunks: 0,
       chunkSize: 600,
       overlap: 80,
       status: 'disabled',
@@ -70,84 +132,14 @@ const seeds: Record<Kind, ConfigRow[]> = {
       remark: '等待内容审核'
     }
   ],
-  prompt: [
-    {
-      id: 1,
-      name: '学生问答系统提示词',
-      scene: '知识问答',
-      version: 'V1.2',
-      variables: 'question, context, ageGroup',
-      content:
-        '你是面向学生的博物馆数字讲解员。请仅根据 context 回答 question，资料不足时不得猜测。',
-      status: 'enabled',
-      updatedAt: at,
-      remark: '生产使用版本'
-    },
-    {
-      id: 2,
-      name: '文物讲解提示词',
-      scene: '文物讲解',
-      version: 'V1.0',
-      variables: 'artifact, context',
-      content: '根据资料，用生动准确的语言介绍文物，并给出一个思考问题。',
-      status: 'enabled',
-      updatedAt: '2026-09-10 16:00:00',
-      remark: ''
-    },
-    {
-      id: 3,
-      name: '回答安全审核',
-      scene: '安全审核',
-      version: 'V0.8',
-      variables: 'answer, ageGroup',
-      content: '检查回答是否准确、安全且适龄。',
-      status: 'disabled',
-      updatedAt: '2026-09-06 11:20:00',
-      remark: '测试中'
-    }
-  ],
-  script: [
-    {
-      id: 1,
-      name: '通用欢迎语',
-      category: '欢迎语',
-      digitalHuman: '全部数字人',
-      content: '你好，我是你的数字讲解员。今天想了解哪一件文物呢？',
-      trigger: '进入数字人页面后首次播放',
-      status: 'enabled',
-      updatedAt: at,
-      remark: ''
-    },
-    {
-      id: 2,
-      name: '无知识兜底',
-      category: '无知识兜底',
-      digitalHuman: '全部数字人',
-      content: '这个问题我暂时没有找到可靠资料。你可以换个问法，或者选择一个推荐问题。',
-      trigger: '检索结果低于可信阈值时',
-      status: 'enabled',
-      updatedAt: '2026-09-10 13:40:00',
-      remark: '禁止自行补充事实'
-    },
-    {
-      id: 3,
-      name: '服务繁忙兜底',
-      category: '服务异常兜底',
-      digitalHuman: '全部数字人',
-      content: '我现在需要休息一下，请稍后再试。',
-      trigger: '模型超时或服务不可用时',
-      status: 'enabled',
-      updatedAt: '2026-09-09 18:05:00',
-      remark: ''
-    }
-  ],
+  ...createDialoguePresets(),
   digital: [
     {
       id: 1,
       name: '央央',
       avatar: avatar1,
       role: '博物馆讲解员',
-      knowledge: '古代中国知识库',
+      knowledge: '',
       prompt: '学生问答 V1.2',
       welcome: '通用欢迎语',
       sessions: 1286,
@@ -267,64 +259,12 @@ const initialModels: LlmModel[] = [
   qwenSpeech
 ]
 
-for (const row of seeds.prompt) {
-  row.content =
-    row.id === 1
-      ? '你是面向{{ageGroup}}的博物馆讲解员。仅根据{{context}}回答{{question}}，资料不足时说明无法确认。'
-      : row.id === 2
-        ? '根据{{context}}介绍{{artifact}}，语言准确、生动。'
-        : '检查{{answer}}是否准确、安全且适合{{ageGroup}}。'
-  row.variableDefs = (row.content.match(/\{\{\s*([a-zA-Z_]\w*)\s*\}\}/g) || []).map(
-    (v: string) => ({
-      name: v.replace(/[{}\s]/g, ''),
-      required: true,
-      description: '',
-      defaultValue: '',
-      testValue: ''
-    })
-  )
-  row.releases = [
-    {
-      version: 1,
-      at: row.updatedAt,
-      note: '初始示例版本',
-      config: { content: row.content, variableDefs: clone(row.variableDefs), scene: row.scene },
-      resolved: {}
-    }
-  ]
-  row.version = 'V1'
-  row.publishedVersion = 1
-}
-for (const event of scriptEvents) {
-  let row = seeds.script.find((r) => r.category === event.category)
-  if (!row) {
-    row = {
-      id: Math.max(...seeds.script.map((r) => r.id)) + 1,
-      name: event.label + '提示',
-      category: event.category,
-      status: 'enabled',
-      updatedAt: at,
-      content:
-        event.key === 'offline'
-          ? '当前网络已断开，请检查网络后重试。'
-          : event.key === 'timeout'
-            ? '等待回答超时，请稍后重试。'
-            : '这个问题暂时无法回答，可以换个话题。'
-    }
-    seeds.script.push(row)
-  }
-  Object.assign(row, {
-    event: event.key,
-    scope: 'global',
-    digitalId: undefined,
-    spokenContent: '',
-    action: event.key === 'welcome' ? 'none' : 'retry'
-  })
-}
 for (const row of seeds.digital)
   Object.assign(row, {
     modelId: initialModels[0].id,
-    knowledgeIds: row.id === 1 ? [1] : [2],
+    knowledgeIds: seeds.knowledge
+      .filter((base) => base.name === row.knowledge)
+      .map((base) => base.id),
     promptId: row.id === 2 ? 2 : 1,
     promptVersion: 1,
     ageGroup: '小学高年级',
@@ -334,7 +274,30 @@ for (const row of seeds.digital)
     publishedVersion: 0,
     changeNote: ''
   })
+export interface KnowledgeTag {
+  id: number
+  name: string
+  color: string
+  remark: string
+  group?: string
+}
+
 export type KnowledgeResource = {
+  vectorCount?: number
+  vectorVersion?: string
+  vectorizedAt?: string
+  assetKey?: string
+  originalName?: string
+  parseError?: string
+  fileDescription?: string
+  segments?: string[]
+  faqEntries?: {
+    question: string
+    answer: string
+    similarQuestions?: string[]
+    sheet?: string
+    row?: number
+  }[]
   source?: string
   relatedObject?: string
   allowDisplay?: boolean
@@ -358,113 +321,18 @@ export type KnowledgeResource = {
 }
 const initialResources: KnowledgeResource[] = [
   {
-    id: 1,
-    name: '古代中国通史导读.txt',
-    type: 'text',
-    directory: 'overview',
-    size: '18 KB',
-    parseStatus: '已完成',
-    chunks: 24,
-    updatedAt: '2026-09-11 09:20',
-    content: '古代中国展览以王朝更替和文明发展为线索，展示中华文明绵延不断的发展历程。',
-    tags: '历史,通史'
-  },
-  {
     id: 2,
     name: '青铜器知识手册.docx',
     type: 'document',
     directory: 'bronze',
-    size: '2.6 MB',
+    size: `${Math.ceil(bronzeHandbook.bytes / 1024)} KB`,
     parseStatus: '已完成',
-    chunks: 86,
+    chunks: bronzeHandbook.segments.length,
+    segments: [...bronzeHandbook.segments],
     updatedAt: '2026-09-10 16:32',
-    content: '已提取文档正文、标题层级和图片说明。',
-    tags: '青铜器'
-  },
-  {
-    id: 3,
-    name: '文物讲解审核稿.pdf',
-    type: 'pdf',
-    directory: 'review',
-    size: '8.4 MB',
-    parseStatus: '已完成',
-    chunks: 132,
-    updatedAt: '2026-09-10 14:05',
-    content: 'PDF 共 56 页，已完成版面解析。',
-    tags: '审核资料'
-  },
-  {
-    id: 4,
-    name: '后母戊鼎.jpg',
-    type: 'image',
-    directory: 'bronze',
-    size: '3.1 MB',
-    parseStatus: '已完成',
-    chunks: 3,
-    updatedAt: '2026-09-09 11:18',
-    preview: cover1,
-    content: 'OCR 与图片描述：后母戊鼎器形厚重，纹饰精美。',
-    tags: '藏品,图片'
-  },
-  {
-    id: 5,
-    name: '青铜文明宣传片.mp4',
-    type: 'video',
-    directory: 'media',
-    size: '126 MB · 04:32',
-    parseStatus: '解析中',
-    chunks: 0,
-    updatedAt: '2026-09-09 10:20',
-    content: '正在提取音轨、字幕和关键帧。',
-    tags: '视频'
-  },
-  {
-    id: 6,
-    name: '讲解员示范音频.mp3',
-    type: 'audio',
-    directory: 'media',
-    size: '12 MB · 06:10',
-    parseStatus: '解析失败',
-    chunks: 0,
-    updatedAt: '2026-09-08 17:42',
-    content: '音轨编码暂不支持，请转为 MP3/AAC 后重试。',
-    tags: '音频'
-  },
-  {
-    id: 7,
-    name: '展览资料附件.zip',
-    type: 'file',
-    directory: 'attachments',
-    size: '48 MB',
-    parseStatus: '不参与解析',
-    chunks: 0,
-    updatedAt: '2026-09-08 15:30',
-    content: '附件仅供下载，不参与知识检索。',
-    tags: '附件'
-  },
-  {
-    id: 8,
-    name: '藏品基础数据.xlsx',
-    type: 'spreadsheet',
-    directory: 'overview',
-    size: '680 KB',
-    parseStatus: '已完成',
-    chunks: 52,
-    updatedAt: '2026-09-08 13:10',
-    content: 'Excel 共 126 行藏品数据。',
-    tags: '表格,藏品'
-  },
-  {
-    id: 9,
-    name: '学生讲解规范.md',
-    type: 'markdown',
-    directory: 'review',
-    size: '12 KB',
-    parseStatus: '已完成',
-    chunks: 18,
-    updatedAt: '2026-09-08 12:00',
-    content: '# 学生讲解规范\n\n回答应当**准确、友好、适龄**，并且只引用已审核的知识资料。',
-    tags: '规范,Markdown'
+    content: bronzeHandbook.segments.join('\n\n'),
+    preview: `/knowledge-packs/${bronzeHandbook.path}`,
+    tags: starterFileTags[bronzeHandbook.path].join(',')
   }
 ]
 export const initialDirectories: {
@@ -492,16 +360,20 @@ for (const resource of initialResources)
   })
 const initial = {
   ...seeds,
+  knowledgeCategories: [] as string[],
+  knowledgeCategoryOrder: [...defaultKnowledgeCategories],
+  artifactCategoryOrder: [...artifactCategories],
+  historyEraOrder: [...historyEras],
+  subjectCategoryOrder: [...knowledgeSubjects],
+  retiredKnowledgeIds: [] as number[],
+  retiredKnowledgeNames: [] as string[],
+  knowledgePackVersion: 0,
+  dialoguePresetVersion: 1,
   modelCatalogVersion: 8,
   models: initialModels,
-  tags: [
-    { id: 1, name: '青铜器', color: '#2563eb', remark: '青铜专题' },
-    { id: 2, name: '学生适读', color: '#9333ea', remark: '适读内容分类' },
-    { id: 3, name: '历史', color: '#16a34a', remark: '' }
-  ],
+  tags: [] as KnowledgeTag[],
   resourcesByBase: {
-    '1': clone(initialResources),
-    '2': clone(initialResources.filter((r) => r.directory === 'bronze')),
+    '2': clone(initialResources),
     '3': []
   } as Record<string, KnowledgeResource[]>,
   directoriesByBase: {} as Record<string, any[]>
@@ -615,7 +487,436 @@ if (upgradeQwenPlus) {
   }
   saved.modelCatalogVersion = initial.modelCatalogVersion
 }
+const refreshDialogue = (saved.dialoguePresetVersion ?? 0) < initial.dialoguePresetVersion
+if (refreshDialogue) {
+  upgradeDialogueDrafts(saved, seeds)
+  saved.dialoguePresetVersion = initial.dialoguePresetVersion
+}
 export const aiState = reactive({ ...initial, ...saved })
+const addKnowledgePacks = aiState.knowledgePackVersion < 1
+const addHistoryPack = aiState.knowledgePackVersion < 3
+const addArtifactTopics = aiState.knowledgePackVersion < 4
+const addTimeline = aiState.knowledgePackVersion < 5
+const reviseLibrary = aiState.knowledgePackVersion < 6
+const simplifySubjects = aiState.knowledgePackVersion < 7
+const organizeKnowledgeTags = aiState.knowledgePackVersion < 8
+if (addKnowledgePacks) {
+  const bronze = aiState.knowledge.find(
+    (base) =>
+      base.id === 2 && base.name === '青铜文明知识库' && base.theme === '青铜文明' && !base.industry
+  )
+  if (bronze) bronze.theme = '古代中国'
+}
+if (addArtifactTopics) {
+  for (const base of aiState.knowledge) {
+    if (base.id === 3 && base.name === '瓷器艺术草稿库' && base.theme === '瓷器艺术') {
+      base.theme = artifactTheme
+      base.artifactCategory ||= '陶瓷类'
+    }
+  }
+}
+type StarterFile = {
+  name: string
+  path: string
+  bytes: number
+  type: string
+  directory: string
+  segments: string[]
+  rows?: Record<string, unknown>[]
+}
+function starterResource(
+  file: StarterFile,
+  id: number,
+  theme: string,
+  createdAt: string
+): KnowledgeResource {
+  return {
+    id,
+    name: file.name,
+    type: file.type,
+    directory: file.directory,
+    size: `${Math.ceil(file.bytes / 1024)} KB`,
+    status: 'enabled',
+    parseStatus: '已完成',
+    chunks: file.segments.length,
+    segments: [...file.segments],
+    content: file.segments.join('\n\n'),
+    ...(file.rows ? { spreadsheetData: clone(file.rows) } : {}),
+    preview: `/knowledge-packs/${file.path}`,
+    source: '央博博物馆原创资料',
+    tags: starterFileTags[file.path]?.join(',') ?? theme,
+    updatedAt: createdAt,
+    createdAt,
+    parsedAt: createdAt
+  }
+}
+function currentCategoryName(name: string): string {
+  if (name === '文物') return artifactTheme
+  if (name === '道德与法治' || name === '思想政治') return '政治'
+  if (name === '生物学') return '生物'
+  if (formerElectives.has(name)) return '综合'
+  return name === '古代中国' ? historyTheme : name
+}
+if (simplifySubjects) {
+  aiState.historyEraOrder = [...historyEras]
+  const previous = aiState.knowledgeCategoryOrder
+  const oldOrder = saved.subjectCategoryOrder ?? previous
+  const ordered = [
+    ...new Set(
+      oldOrder
+        .filter((name) => !formerElectives.has(name))
+        .map(currentCategoryName)
+        .filter((name) => knowledgeSubjects.includes(name))
+    )
+  ]
+  const oldDefaults = [
+    '语文,历史,数学,英语,科学,综合',
+    '语文,数学,英语,物理,化学,生物,历史,地理,政治,科学,综合'
+  ]
+  if (!ordered.length || oldDefaults.includes(ordered.join())) {
+    aiState.subjectCategoryOrder = [...knowledgeSubjects]
+  } else {
+    const missing = knowledgeSubjects.filter((name) => !ordered.includes(name))
+    const last = ordered.indexOf('综合')
+    ordered.splice(last < 0 ? ordered.length : last, 0, ...missing)
+    aiState.subjectCategoryOrder = ordered
+  }
+  aiState.knowledgeCategoryOrder = [
+    ...new Set([
+      ...previous
+        .map(currentCategoryName)
+        .map((name) => (knowledgeSubjects.includes(name) ? subjectTheme : name)),
+      ...defaultKnowledgeCategories
+    ])
+  ]
+  aiState.knowledgeCategories = [
+    ...new Set(
+      aiState.knowledgeCategories
+        .map(currentCategoryName)
+        .filter(
+          (name) => !knowledgeSubjects.includes(name) && !defaultKnowledgeCategories.includes(name)
+        )
+    )
+  ]
+  for (const base of aiState.knowledge) {
+    const theme = currentCategoryName(typeof base.theme === 'string' ? base.theme.trim() : '')
+    if (knowledgeSubjects.includes(theme)) base.theme = theme
+  }
+}
+if (reviseLibrary) {
+  const retired = aiState.knowledge.filter((base) => {
+    if (base.starterPack === 'embroidery' || base.starterPack === 'primary-english') return true
+    if (base.starterPack || base.id !== 1) return false
+    const original = aiState.resourcesByBase[1]?.some(
+      (file) => file.name === '古代中国通史导读.txt' && file.createdAt === '2026-09-11 09:20'
+    )
+    return (
+      original ||
+      base.remark === '学生端默认知识来源' ||
+      (base.name === '古代中国知识库' && ['古代中国', historyTheme].includes(base.theme))
+    )
+  })
+  for (const base of retired) {
+    aiState.retiredKnowledgeIds.push(base.id)
+    const originalName =
+      base.starterPack === 'embroidery'
+        ? '非遗_织绣技艺讲解'
+        : base.starterPack === 'primary-english'
+          ? 'k12教育_小学英语陪练'
+          : '古代中国知识库'
+    aiState.retiredKnowledgeNames.push(base.name, originalName)
+    delete aiState.resourcesByBase[base.id]
+    delete aiState.directoriesByBase[base.id]
+  }
+  aiState.knowledge = aiState.knowledge.filter((base) => !retired.includes(base))
+  aiState.retiredKnowledgeIds = [...new Set(aiState.retiredKnowledgeIds)]
+  aiState.retiredKnowledgeNames = [...new Set(aiState.retiredKnowledgeNames)]
+  for (const base of aiState.knowledge) {
+    if (base.theme === '古代中国') {
+      if (base.id === 2 && base.name === '青铜文明知识库') {
+        base.theme = artifactTheme
+        base.artifactCategory = '金属类'
+      } else {
+        base.theme = historyTheme
+      }
+    }
+    if (
+      base.starterPack === 'china-history' &&
+      knowledgeCategoryName(base) === artifactTheme &&
+      (!base.artifactCategory || base.artifactCategory === '其他类') &&
+      !base.artifactEra
+    ) {
+      base.theme = historyTheme
+      delete base.artifactCategory
+      delete base.artifactEra
+    }
+  }
+  // Topic libraries share the bundled originals. Each gets independent editable index records.
+  const allFiles: StarterFile[] = [
+    ...starterPacks.flatMap<StarterFile>((pack) => pack.files),
+    ...topicFiles,
+    ...legacyTextileFiles,
+    { ...bronzeHandbook, name: '青铜器知识手册.docx', type: 'document', directory: 'rag' }
+  ]
+  const filesByPath = new Map(allFiles.map((file) => [file.path, file]))
+  // Upgrade only untouched copies of v4 documents. Edited, moved, replaced or deleted files stay as saved.
+  const oldFiles: Record<string, string[]> = {
+    'artifact-metal': ['bronze/bronze-handbook.docx', 'china-history/04-qin-han.docx'],
+    'artifact-ceramics': ['china-history/07-song-yuan.docx'],
+    'artifact-jade': ['china-history/02-prehistory.docx'],
+    'artifact-textiles': legacyTextileFiles.map((file) => file.path)
+  }
+  for (const topic of artifactTopics) {
+    const previousPaths = oldFiles[topic.key]
+    if (!previousPaths) continue
+    const base = aiState.knowledge.find((entry) => entry.starterPack === topic.key)
+    if (
+      !base ||
+      knowledgeCategoryName(base) !== artifactTheme ||
+      base.artifactCategory !== topic.artifactCategory
+    )
+      continue
+    const resources = aiState.resourcesByBase[base.id]
+    if (!resources) continue
+    const originalDate = '2026-12-03T00:00:00+08:00'
+    let replacedTextile = false
+    let revised = false
+    for (const [index, oldPath] of previousPaths.entries()) {
+      if (topic.paths.includes(oldPath)) continue
+      const file = filesByPath.get(oldPath)
+      const position = resources.findIndex((entry) => entry.id === index + 1)
+      if (!file || position === -1) continue
+      const original = {
+        ...starterResource(file, index + 1, artifactTheme, originalDate),
+        tags: artifactTheme
+      }
+      const current = resources[position]
+      if (
+        Object.keys(current).length !== Object.keys(original).length ||
+        !Object.entries(original).every(
+          ([key, value]) =>
+            JSON.stringify(current[key as keyof KnowledgeResource]) === JSON.stringify(value)
+        )
+      )
+        continue
+      const isTextile = topic.key === 'artifact-textiles'
+      const nextFile = filesByPath.get(topic.paths[isTextile ? 0 : index])
+      if (!nextFile) continue
+      if (isTextile && replacedTextile) resources.splice(position, 1)
+      else resources[position] = starterResource(nextFile, current.id, artifactTheme, originalDate)
+      if (isTextile) replacedTextile = true
+      revised = true
+    }
+    if (revised) {
+      base.documents = resources.length
+      base.chunks = resources.reduce((sum, file) => sum + (file.chunks || 0), 0)
+    }
+    if (
+      topic.key === 'artifact-textiles' &&
+      revised &&
+      resources.every((file) => file.preview === '/knowledge-packs/' + topic.paths[0])
+    ) {
+      if (base.name === '织物纹样与工艺知识库') base.name = topic.name
+      if (base.description === '以云锦、缂丝与苏绣为例，结合工艺对照表辨别织与绣。') {
+        base.description = topic.description
+      }
+      if (!base.artifactEra) base.artifactEra = topic.artifactEra
+    }
+  }
+  const topics = [
+    ...artifactTopics.map((topic) => ({ ...topic, theme: artifactTheme })),
+    ...historyTopics.map((topic) => ({ ...topic, theme: historyTheme }))
+  ].map(({ paths, ...topic }) => ({
+    ...topic,
+    files: paths.map((path) => {
+      const file = filesByPath.get(path)
+      if (!file) throw new Error(`缺少专题资料：${path}`)
+      return file
+    })
+  }))
+  // Include directory and resource records when allocating IDs in older local catalogs.
+  let id = Math.max(
+    0,
+    ...aiState.retiredKnowledgeIds,
+    ...aiState.knowledge.map((base) => base.id),
+    ...Object.keys(aiState.resourcesByBase).map(Number).filter(Number.isFinite),
+    ...Object.keys(aiState.directoriesByBase).map(Number).filter(Number.isFinite)
+  )
+  const previousPacks = addHistoryPack ? starterPacks : []
+  const newTopics = topics.filter(
+    (topic) =>
+      addArtifactTopics ||
+      (addTimeline && (topic.key === 'artifact-bone' || topic.theme === historyTheme))
+  )
+  for (const pack of [...previousPacks, ...newTopics]) {
+    if (aiState.knowledge.some((base) => base.starterPack === pack.key)) continue
+    id += 1
+    const { key, files, ...fields } = pack
+    const createdAt = '2026-12-03T00:00:00+08:00'
+    const resources = files.map((file, index) =>
+      starterResource(file, index + 1, pack.theme, createdAt)
+    )
+    aiState.knowledge.push({
+      ...fields,
+      id,
+      name: aiState.knowledge.some((base) => base.name === fields.name)
+        ? `${fields.name}（央博示例）`
+        : fields.name,
+      starterPack: key,
+      documents: resources.length,
+      chunks: resources.reduce((total, file) => total + file.chunks, 0),
+      chunkSize: 800,
+      overlap: 120,
+      embedding: '',
+      status: 'enabled',
+      updatedAt: createdAt
+    })
+    aiState.resourcesByBase[id] = resources
+    aiState.directoriesByBase[id] = [
+      {
+        id: 'all',
+        label: '全部资源',
+        children: [
+          { id: 'rag', label: '01_RAG文件' },
+          { id: 'faq', label: '02_FAQ问答库' }
+        ]
+      }
+    ]
+  }
+}
+const attachBronzeHandbook = aiState.knowledgePackVersion < 2
+if (attachBronzeHandbook) {
+  for (const baseId of ['1', '2']) {
+    const original = aiState.resourcesByBase[baseId]?.find(
+      (file) =>
+        file.id === 2 &&
+        file.name === '青铜器知识手册.docx' &&
+        file.type === 'document' &&
+        !file.assetKey &&
+        !file.localFile &&
+        !file.preview &&
+        file.content === '已提取文档正文、标题层级和图片说明。'
+    )
+    if (!original) continue
+    Object.assign(original, {
+      preview: `/knowledge-packs/${bronzeHandbook.path}`,
+      content: bronzeHandbook.segments.join('\n\n'),
+      segments: bronzeHandbook.segments,
+      chunks: bronzeHandbook.segments.length,
+      size: `${Math.ceil(bronzeHandbook.bytes / 1024)} KB`
+    })
+  }
+}
+if (simplifySubjects) {
+  const bronze = aiState.knowledge.find((base) => base.id === 2 && base.name === '青铜文明知识库')
+  const files = bronze && aiState.resourcesByBase[bronze.id]
+  if (bronze && files) {
+    const index = files.findIndex(
+      (file) =>
+        file.id === 4 &&
+        file.type === 'image' &&
+        file.name === '后母戊鼎.jpg' &&
+        file.directory === 'bronze' &&
+        file.updatedAt === '2026-09-09 11:18' &&
+        file.content === 'OCR 与图片描述：后母戊鼎器形厚重，纹饰精美。' &&
+        !file.assetKey &&
+        !file.localFile &&
+        file.preview === cover1
+    )
+    if (index >= 0) files.splice(index, 1)
+    bronze.documents = files.length
+    bronze.chunks = files.reduce((count, file) => count + (file.chunks || 0), 0)
+  }
+}
+if (organizeKnowledgeTags) {
+  const originals = new Map<string, Pick<StarterFile, 'path' | 'segments'>>(
+    [...starterPacks.flatMap((pack) => pack.files), ...topicFiles, bronzeHandbook].map(
+      (file) => [`/knowledge-packs/${file.path}`, file] as const
+    )
+  )
+  const artifactLabels = new Set([artifactTheme, '文物'])
+  const historyLabels = new Set([historyTheme, '古代中国'])
+  const oldThemes = new Set([...artifactLabels, ...historyLabels])
+  const historicTimelinePaths = new Set(historyTopics.flatMap((topic) => topic.paths))
+  // The original general history pack was also distributed under the artifact category.
+  const oldHistoryPackPaths = new Set(
+    starterPacks.flatMap((pack) => pack.files.map((file) => file.path))
+  )
+  const customizedThemes = new Set(
+    aiState.tags
+      .filter(
+        (tag) => oldThemes.has(tag.name) && (tag.group || tag.remark || tag.color !== '#409eff')
+      )
+      .map((tag) => tag.name)
+  )
+  const used = new Set<string>()
+  for (const resource of Object.values(aiState.resourcesByBase).flat()) {
+    const file = originals.get(resource.preview || '')
+    const contentTags = file && starterFileTags[file.path]
+    let names = (resource.tags || '').split(',').filter(Boolean)
+    if (
+      file &&
+      contentTags &&
+      !resource.assetKey &&
+      !resource.localFile &&
+      resource.content === file.segments.join('\n\n')
+    ) {
+      const legacyLabels = oldHistoryPackPaths.has(file.path)
+        ? oldThemes
+        : historicTimelinePaths.has(file.path)
+          ? historyLabels
+          : artifactLabels
+      const isOriginalTag = (name: string) =>
+        legacyLabels.has(name) || (file.path === bronzeHandbook.path && name === '青铜器')
+      if (names.some(isOriginalTag)) {
+        names = [
+          ...new Set([
+            ...contentTags,
+            ...names.filter((name) => !isOriginalTag(name) || customizedThemes.has(name))
+          ])
+        ]
+        resource.tags = names.join(',')
+      }
+    }
+    for (const name of names) used.add(name)
+  }
+
+  const oldAutoTags = new Set([...oldThemes, '非遗织绣', '小学英语', '文传广电', '教育行业'])
+  aiState.tags = aiState.tags.filter((tag) => {
+    if (used.has(tag.name) || tag.group) return true
+    if (
+      tag.id === 2 &&
+      tag.name === '学生适读' &&
+      tag.color === '#9333ea' &&
+      tag.remark === '适读内容分类'
+    )
+      return false
+    if (tag.id === 3 && tag.name === '历史' && tag.color === '#16a34a' && !tag.remark) return false
+    if (
+      tag.id === 1 &&
+      tag.name === '青铜器' &&
+      tag.color === '#2563eb' &&
+      tag.remark === '青铜专题'
+    )
+      return false
+    return !(oldAutoTags.has(tag.name) && tag.color === '#409eff' && !tag.remark)
+  })
+  let nextId = Math.max(0, ...aiState.tags.map((tag) => tag.id)) + 1
+  for (const [group, { color, labels }] of Object.entries(curatedTagGroups)) {
+    for (const [name, remark] of Object.entries(labels)) {
+      if (!used.has(name)) continue
+      const existing = aiState.tags.find((tag) => tag.name === name)
+      if (existing) {
+        existing.group ??= group
+        if (!existing.remark || (name === '青铜器' && existing.remark === '青铜专题'))
+          existing.remark = remark
+      } else {
+        aiState.tags.push({ id: nextId++, name, color, remark, group })
+      }
+    }
+  }
+  aiState.knowledgePackVersion = 8
+}
 for (const resource of Object.values(aiState.resourcesByBase).flat())
   for (const name of resource.tags?.split(',').filter(Boolean) || [])
     if (!aiState.tags.some((t) => t.name === name))
@@ -625,29 +926,93 @@ for (const resource of Object.values(aiState.resourcesByBase).flat())
         color: '#409eff',
         remark: ''
       })
+export function persistAiState() {
+  localStorage.setItem(
+    storageKey,
+    JSON.stringify(aiState, (key, value) =>
+      key === 'apiKey'
+        ? undefined
+        : typeof value === 'string' && value.startsWith('blob:')
+          ? ''
+          : value
+    )
+  )
+}
+export const knowledgeTagGroups = computed(() => {
+  const groups = new Map<string, KnowledgeTag[]>(
+    Object.keys(curatedTagGroups).map((group) => [group, []])
+  )
+  groups.set('自定义', [])
+  for (const tag of aiState.tags) {
+    const group = tag.group && groups.has(tag.group) ? tag.group : '自定义'
+    groups.get(group)!.push(tag)
+  }
+  return Array.from(groups, ([label, tags]) => ({ label, tags })).filter(
+    (group) => group.tags.length
+  )
+})
+export function knowledgeCategoryName(row: ConfigRow): string {
+  const name = typeof row.theme === 'string' ? row.theme.trim() : ''
+  return currentCategoryName(name)
+}
+export function createKnowledgeCategory(rawName: string): string {
+  const name = rawName.trim()
+  if (!name) throw new Error('请输入目录名称')
+  if (['全部', '全部分类', '未分组', '文物', '古代中国'].includes(name))
+    throw new Error('该名称已用于系统分类，请更换名称')
+  if (
+    defaultKnowledgeCategories.includes(name) ||
+    knowledgeSubjects.includes(currentCategoryName(name)) ||
+    aiState.knowledgeCategories.some((category) => category.trim() === name) ||
+    aiState.knowledge.some((base) => knowledgeCategoryName(base) === name)
+  ) {
+    throw new Error('目录名称已存在')
+  }
+  aiState.knowledgeCategories.push(name)
+  try {
+    persistAiState()
+  } catch {
+    aiState.knowledgeCategories.pop()
+    throw new Error('目录保存失败，请检查浏览器存储空间后重试')
+  }
+  return name
+}
 watch(
   aiState,
-  (state) => {
+  () => {
     try {
-      localStorage.setItem(
-        storageKey,
-        JSON.stringify(state, (key, value) =>
-          key === 'apiKey'
-            ? undefined
-            : typeof value === 'string' && value.startsWith('blob:')
-              ? ''
-              : value
-        )
-      )
+      persistAiState()
     } catch {
       /* quota/private mode: keep current session */
     }
   },
   {
     deep: true,
-    immediate: replaceCatalog || backfillModelTimes || addQwenSpeech || upgradeQwenPlus
+    immediate:
+      refreshDialogue ||
+      organizeKnowledgeTags ||
+      replaceCatalog ||
+      backfillModelTimes ||
+      addQwenSpeech ||
+      upgradeQwenPlus
   }
 )
+export function clearRetiredKnowledgeReferences(draft: Record<string, any>) {
+  const retiredIds = aiState.retiredKnowledgeIds
+  const isRetired = (id: unknown) => retiredIds.includes(Number(id))
+  if (Array.isArray(draft.knowledgeIds) && draft.knowledgeIds.some(isRetired)) {
+    draft.knowledgeIds = draft.knowledgeIds.filter((id: number) => !isRetired(id))
+  }
+  if (isRetired(draft.knowledgeId)) delete draft.knowledgeId
+  if (
+    aiState.retiredKnowledgeNames.includes(draft.knowledge) &&
+    !aiState.knowledge.some((base) => base.name === draft.knowledge)
+  ) {
+    draft.knowledge = ''
+  }
+}
+aiState.digital.forEach(clearRetiredKnowledgeReferences)
+
 export function promptRelease(id: number, version?: number) {
   const prompt = aiState.prompt.find((p) => p.id === id)
   return prompt?.releases?.find(
@@ -702,7 +1067,8 @@ export function digitalIssues(digital: Record<string, any>): string[] {
   )
     issues.push('选择已发布且启用的提示词版本')
   for (const event of scriptEvents)
-    if (!resolveScript(digital, event.key)) issues.push('缺少有效话术：' + event.label)
+    if ((!event.optional || digital.scripts?.[event.key]) && !resolveScript(digital, event.key))
+      issues.push('缺少有效话术：' + event.label)
   return issues
 }
 export function digitalConfig(row: Record<string, any>) {

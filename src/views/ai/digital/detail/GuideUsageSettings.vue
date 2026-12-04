@@ -128,11 +128,16 @@
     sceneState.identities.find((guide) => guide.id === sceneState.defaultGuideId)
   )
   const isDefault = computed(() => props.guideId === sceneState.defaultGuideId)
-  function makeDefault() {
+  async function makeDefault() {
     if (isDefault.value) return
     try {
-      setDefaultGuide(props.guideId)
-      ElMessage.success('已设为首页默认数字人')
+      const { setRuntimeDefault } = await import('../../shared/guide-runtime-publication')
+      const id = props.guideId
+      const published = await setRuntimeDefault(id)
+      setDefaultGuide(id)
+      ElMessage.success(
+        published ? '已设为首页默认数字人' : '已保存默认设置，发布此数字人后在设备上生效'
+      )
     } catch (err) {
       ElMessage.error(err instanceof Error ? err.message : '设置默认数字人失败')
     }

@@ -1,152 +1,132 @@
 <script setup>
-  import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
-  import VoiceControl from '@kiosk/features/digital-human/VoiceControl.vue'
-  import TranscriptPanel from '@kiosk/features/digital-human/TranscriptPanel.vue'
-  import { createConversationSession } from '@kiosk/features/digital-human/useConversationSession'
-  import { useVoiceSession } from '@kiosk/features/digital-human/useVoiceSession'
-  import { PREVIEW_ANSWER, PREVIEW_QUESTION } from '@kiosk/features/digital-human/previewAnswer'
+  import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+  import GuideConversationStage from '@guide-sdk/GuideConversationStage.vue'
 
-  const guide = ref(null)
+  const guide = shallowRef(null)
+  const turn = shallowRef(null)
+  const notice = ref('')
   const mode = ref('voice')
-  const turn = ref(null)
-  const replyLocale = ref('zh-CN')
-  const videoFailed = ref(false)
+  const locale = ref('zh-CN')
+  const phase = ref('idle')
+  const recording = ref(false)
+  const transcript = ref('')
+  const spoken = shallowRef()
+  const level = ref(0)
   const scale = ref(1)
+  const waiting = new Map()
+  const feedbackPrefix = crypto.getRandomValues(new Uint32Array(2)).join('-')
+  let feedbackSequence = 0
   const canvasStyle = computed(() => ({
     transform: 'translate(-50%, -50%) scale(' + scale.value + ')'
   }))
-  const voice = useVoiceSession()
-  const session = createConversationSession()
-  const { hasConversation, question, answer, answerTextIntervalMs, isAnswerOutputting } = session
-  const { isRecording } = voice
-  const samples = {
-    'yue-HK': {
-      introduction: (name) => `你好，我係${name}，等我帶你睇吓館藏背後嘅故事。`,
-      suggestion: '你可以問我青銅爵有咩用途，或者點樣從外形認出佢。',
-      jue: '青銅爵係古代嘅酒器。你睇吓佢下面嘅三隻腳，同埋前面伸出嚟嘅流口。古人可能用佢嚟溫酒、斟酒，亦會喺祭祀同宴會用到佢。',
-      shortRecording: '錄音太短喇，請再試一次。'
-    },
-    'en-US': {
-      introduction: (name) =>
-        `Hello, I’m ${name}, your museum guide. Let’s explore the stories behind the exhibits.`,
-      suggestion: 'You can ask me how to recognize a bronze jue or what it was used for.',
-      jue: 'Look for the three legs and the long pouring spout. A bronze jue was a wine vessel used in ancient China. It may have been used to warm or pour wine during banquets and rituals.',
-      shortRecording: 'The recording was too short. Please try again.'
+  const text = computed(() => turn.value?.reply || '')
+  const answer = computed(() =>
+    text.value ? [{ type: 'text', content: [{ text: text.value }] }] : []
+  )
+  function action(name, fields = {}) {
+    parent.postMessage(
+      { type: 'museum-guide-preview-action', action: name, ...fields },
+      location.origin
+    )
+  }
+  function request(name, fields = {}, timeout = 20000) {
+    const requestId = feedbackPrefix + '-' + ++feedbackSequence
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        waiting.delete(requestId)
+        reject(new Error('此次操作超时，请重试。'))
+      }, timeout)
+      waiting.set(requestId, (ok, message) => {
+        clearTimeout(timer)
+        if (ok) resolve()
+        else reject(new Error(message || '操作未完成，请重试。'))
+      })
+      action(name, { ...fields, requestId, visitVersion: lastVisitVersion })
+    })
+  }
+  const session = {
+    feedback(turnId, text, comment) {
+      return request('feedback', { turnId, text, comment })
     }
   }
-  const sample = computed(() => samples[replyLocale.value])
-  function textBlock(text) {
-    return { type: 'text', content: [{ text }] }
-  }
-  const jueAnswer = computed(() =>
-    sample.value
-      ? [textBlock(sample.value.jue), ...PREVIEW_ANSWER.filter((block) => block.type !== 'text')]
-      : PREVIEW_ANSWER
-  )
-  const voiceAnswer = computed(() => {
-    if (!sample.value || !answer.value.length) return answer.value
-    return question.value === PREVIEW_QUESTION
-      ? jueAnswer.value
-      : [textBlock(sample.value.shortRecording)]
-  })
-  const textAnswer = computed(() => {
-    if (!turn.value) return []
-    const { question, reply } = turn.value
-    if (!reply && /爵|\bjue\b/i.test(question)) return jueAnswer.value
-    const introduction = /你好|您好|你是谁|你係邊個|自我介[绍紹]|\b(hello|hi|who are you)\b/i.test(
-      question
-    )
-    const text =
-      reply ||
-      (introduction
-        ? (sample.value?.introduction(guide.value.name) ??
-          `你好，我是${guide.value.name}，欢迎来到央博博物馆！你想先了解哪件展品？`)
-        : (sample.value?.suggestion ?? '当前预览可以介绍青铜爵，例如它的用途、造型和纹饰。'))
-    return [textBlock(text)]
-  })
+
   function resize() {
     scale.value = Math.min(innerWidth / 3840, innerHeight / 2160)
   }
   function receive(event) {
-    if (
-      event.origin !== location.origin ||
-      event.source !== parent ||
-      event.data?.type !== 'museum-guide-preview'
-    )
-      return
+    if (event.origin !== location.origin || event.source !== parent) return
     const data = event.data
-    if (mode.value !== data.mode) {
-      session.startInput()
-      session.cancelAnswer()
-      hasConversation.value = false
-      if (isRecording.value) voice.stopRecording()
+    if (
+      data?.type === 'museum-guide-feedback-result' ||
+      data?.type === 'museum-guide-action-result'
+    ) {
+      waiting.get(data.requestId)?.(data.ok === true, data.message)
+      waiting.delete(data.requestId)
+      return
     }
-    if (guide.value?.video !== data.guide.video) videoFailed.value = false
+    if (data?.type === 'museum-guide-volume') {
+      level.value = Number(data.level) || 0
+      return
+    }
+    if (data?.type === 'museum-guide-readalong') {
+      if (data.turnId === turn.value?.turnId) spoken.value = data.range
+      return
+    }
+    if (data?.type !== 'museum-guide-preview' || !data.guide) return
     guide.value = data.guide
-    mode.value = data.mode || 'voice'
-    replyLocale.value = data.replyLocale || 'zh-CN'
-    turn.value = mode.value === 'text' ? data.turn : null
+    mode.value = data.mode
+    turn.value = data.turn
+    spoken.value = data.spoken
+    locale.value = data.replyLocale
+    phase.value = data.phase
+    recording.value = data.recording === true
+    transcript.value = data.transcript || ''
+    level.value = Number(data.volume) || 0
+    notice.value = data.notice || ''
+    lastVisitVersion = data.visitVersion
   }
-  function start() {
-    session.startInput()
-    voice.startRecording()
-  }
-  function finish(duration) {
-    const status = voice.stopRecording(duration)
-    if (status) session.completeRecording(status)
-  }
+  let lastVisitVersion
   onMounted(() => {
     resize()
-    session.enterHome()
     addEventListener('resize', resize)
     addEventListener('message', receive)
     parent.postMessage({ type: 'museum-guide-preview-ready' }, location.origin)
   })
   onBeforeUnmount(() => {
-    session.leaveHome()
     removeEventListener('resize', resize)
     removeEventListener('message', receive)
+    for (const resolve of waiting.values()) resolve(false)
+    waiting.clear()
   })
 </script>
 <template>
   <main class="screen" :style="canvasStyle">
-    <section v-if="guide" class="stage" aria-label="数字人展示区域">
-      <TranscriptPanel
-        v-if="mode === 'voice' && hasConversation"
-        :guide-name="guide.name"
-        :question="question"
-        :answer="voiceAnswer"
-        :speech-language="replyLocale"
-        :text-interval-ms="answerTextIntervalMs"
-        @answer-output-change="isAnswerOutputting = $event"
-      />
-      <TranscriptPanel
-        v-else-if="mode === 'text' && turn"
-        :guide-name="guide.name"
-        :question="turn.question"
-        :answer="textAnswer"
-        :speech-language="replyLocale"
-        :text-interval-ms="0"
-      />
-      <video
-        v-if="guide.video && !videoFailed"
-        :src="guide.video"
-        autoplay
-        loop
-        muted
-        playsinline
-        @error="videoFailed = true"
-      />
-      <img v-else :src="guide.avatar" :alt="guide.name" />
-      <VoiceControl
-        v-if="mode === 'voice'"
-        :is-recording="isRecording"
-        :is-answer-outputting="isAnswerOutputting"
-        @start="start"
-        @stop="finish"
-        @cancel-answer="session.cancelAnswer"
-      />
-    </section>
+    <GuideConversationStage
+      v-if="guide"
+      :guide="guide"
+      :turn-id="turn?.turnId"
+      :guide-name="turn?.guideName"
+      :question="turn?.question"
+      :answer="answer"
+      :text-interval-ms="turn?.instant ? 0 : undefined"
+      :evidence="turn?.sources"
+      :speech-language="locale"
+      :spoken="spoken"
+      :session="session"
+      :notice="notice"
+      :recording="recording"
+      :transcript="transcript"
+      :volume="level"
+      :voice-mode="mode === 'voice'"
+      :outputting="['asking', 'preparing', 'speech', 'playing'].includes(phase)"
+      :speaking="phase === 'playing' || (phase === 'asking' && !!text)"
+      @compose="(text) => action('compose', { text, visitVersion: lastVisitVersion })"
+      @start="action('start')"
+      @stop="
+        (_duration, reason) => action(reason === 'pointercancel' ? 'cancel-recording' : 'stop')
+      "
+      @cancel="action('cancel')"
+    />
   </main>
 </template>
 <style scoped>
@@ -159,22 +139,5 @@
     width: 3840px;
     height: 2160px;
     overflow: hidden;
-  }
-
-  .stage {
-    position: relative;
-    width: 1300px;
-    height: 1800px;
-  }
-
-  .stage > img,
-  .stage > video {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-    object-fit: contain;
-    object-position: center bottom;
   }
 </style>

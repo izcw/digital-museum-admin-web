@@ -31,7 +31,7 @@ module.exports = {
     'selector-pseudo-class-no-unknown': [
       true,
       {
-        ignorePseudoClasses: ['global', 'export', 'deep']
+        ignorePseudoClasses: ['global', 'export', 'deep', 'slotted']
       }
     ],
     // 允许未知属性

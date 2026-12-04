@@ -1,13 +1,17 @@
 <template>
   <div class="prompt-versions">
     <ElAlert
-      title="保存正文只更新草稿；发布生成固定版本，数字人仍使用其原先选择的版本。"
+      title="发布后生成新版本。数字人调试使用已发布的规则，每轮对话会记录所用版本。"
       type="info"
       :closable="false"
     />
     <ElInput v-model="note" placeholder="本次修改说明" maxlength="300" style="margin: 12px 0" />
-    <ElButton type="primary" :disabled="!note.trim() || !row.content?.trim()" @click="publish"
-      >发布提示词版本</ElButton
+    <ElButton
+      type="primary"
+      :loading="saving"
+      :disabled="!note.trim() || !row.content?.trim()"
+      @click="publish"
+      >发布规则版本</ElButton
     >
     <ElTable :data="row.releases || []" style="margin-top: 16px"
       ><ElTableColumn label="版本" width="80"
@@ -32,18 +36,20 @@
 <script setup lang="ts">
   import { ElMessage, ElMessageBox } from 'element-plus'
   import { clone, type ConfigRow, type Release } from './ai-store'
-  const props = defineProps<{ row: ConfigRow }>()
+  const props = defineProps<{ row: ConfigRow; persist: (row: ConfigRow) => Promise<boolean> }>()
+  const saving = ref(false)
   const note = ref(''),
     compare = ref<Release>()
-  function publish() {
-    const row = props.row
+  async function publish() {
+    if (saving.value) return
+    const row = clone(props.row)
     const names = [
       ...new Set(
         Array.from(String(row.content).matchAll(/\{\{\s*([a-zA-Z_]\w*)\s*\}\}/g), (m) => m[1])
       )
     ]
     if (names.some((name) => !row.variableDefs?.some((v: any) => v.name === name)))
-      return void ElMessage.warning('请先在编辑中保存模板变量定义')
+      return void ElMessage.warning('请先在规则编辑中保存变量定义')
     const version = Math.max(0, ...(row.releases || []).map((r: Release) => r.version)) + 1
     row.releases ??= []
     row.releases.unshift({
@@ -60,14 +66,22 @@
     row.version = `V${version}`
     row.publishedVersion = version
     row.updatedAt = new Date().toISOString()
-    note.value = ''
-    ElMessage.success(`已在本地发布 V${version}`)
+    saving.value = true
+    try {
+      if (!(await props.persist(row))) return
+      note.value = ''
+      ElMessage.success(`已发布 V${version}`)
+    } finally {
+      saving.value = false
+    }
   }
   async function restore(r: Release) {
     try {
       await ElMessageBox.confirm(`使用 V${r.version} 覆盖草稿？不会改变已发布内容。`, '恢复草稿')
-      Object.assign(props.row, clone(r.config), { updatedAt: new Date().toISOString() })
-      ElMessage.success('已恢复草稿')
+      const updated = Object.assign(clone(props.row), clone(r.config), {
+        updatedAt: new Date().toISOString()
+      })
+      if (await props.persist(updated)) ElMessage.success('已恢复草稿')
     } catch {
       /* 用户取消 */
     }

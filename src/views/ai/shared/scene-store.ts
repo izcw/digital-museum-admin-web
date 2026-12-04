@@ -1,10 +1,12 @@
 import { reactive, watch } from 'vue'
 import {
   aiState,
+  clearRetiredKnowledgeReferences,
   clone,
   publicModel,
   promptRelease,
   referenceProviders,
+  resolveScript,
   scriptEvents
 } from './ai-store'
 import defaultGuideAvatar from '@/assets/images/avatar/avatar1.webp'
@@ -36,7 +38,7 @@ export interface Narration {
   id: string
   kind: string
   name: string
-  knowledgeId: number
+  knowledgeId?: number
   facts: string
   source: string
   templateId: string
@@ -50,6 +52,8 @@ interface GuideReferencePhotos {
 }
 
 export interface GuideRelease {
+  publicationId?: string
+  publicDescription?: string
   configuration?: GuideConfiguration
   dependencies?: Record<string, unknown>
   id: string
@@ -113,7 +117,7 @@ export function guideVoiceBindings(
   if (speech?.voicesByLanguage) return speech.voicesByLanguage
   if (!speech?.language || !speech.voiceId) return {}
   return {
-    [speech.language]: { voiceId: speech.voiceId, voiceName: speech.voiceName || speech.voiceId }
+    [speech.language]: { voiceId: speech.voiceId, voiceName: speech.voiceName || '已配置音色' }
   }
 }
 
@@ -290,7 +294,11 @@ const defaults = {
         digitalIds: [defaultGuide.id],
         defaultDigitalId: defaultGuide.id,
         modelId: defaultChatId,
-        knowledgeIds: [1, 2],
+        knowledgeIds: aiState.knowledge.some(
+          (base) => base.id === 2 && base.name === '青铜文明知识库'
+        )
+          ? [2]
+          : [],
         promptId: s.id === 'home' ? 1 : 2,
         promptVersion: 1,
         templateId: s.id === 'knowledge' ? 'theme' : 'artifact',
@@ -398,7 +406,7 @@ export function guideConfiguration(id: string): GuideConfiguration {
 export function guideConfigurationIssues(id: string) {
   const config = guideConfiguration(id)
   const issues = config.scenes.flatMap((s) =>
-    sceneIssues(s, config, false).map((issue) => `${s.name}：${issue}`)
+    sceneIssues(s, config, false, [id]).map((issue) => `${s.name}：${issue}`)
   )
   if (config.speech) {
     if (
@@ -412,33 +420,51 @@ export function guideConfigurationIssues(id: string) {
   }
   return issues
 }
-referenceProviders.push((kind, id) =>
-  Object.entries(sceneState.guideConfigurations).flatMap(([guideId, config]) => {
+function resolvedScriptIds(scene: Scene, guideIds = scene.digitalIds) {
+  const ids = new Set<number>()
+  for (const id of guideIds) {
+    for (const event of scriptEvents) {
+      const script = resolveScript({ id, scripts: scene.scripts }, event.key)
+      if (script) ids.add(script.id)
+    }
+  }
+  return ids
+}
+function publicationScripts(scenes: Scene[], guideId?: string) {
+  const referenced = new Set(
+    scenes.flatMap((scene) => [...resolvedScriptIds(scene, guideId ? [guideId] : scene.digitalIds)])
+  )
+  return aiState.script.filter((script) => referenced.has(script.id))
+}
+function sceneUses(scene: Scene, kind: string, id: number, guideIds = scene.digitalIds) {
+  switch (kind) {
+    case 'model':
+      return scene.modelId === id
+    case 'knowledge':
+      return scene.knowledgeIds.includes(id)
+    case 'prompt':
+      return scene.promptId === id
+    case 'script':
+      return Object.values(scene.scripts).includes(id) || resolvedScriptIds(scene, guideIds).has(id)
+    default:
+      return false
+  }
+}
+referenceProviders.push((kind, id) => {
+  const guides =
+    kind === 'script'
+      ? sceneState.identities.map((guide) => guide.id)
+      : Object.keys(sceneState.guideConfigurations)
+  return guides.flatMap((guideId) => {
+    const config = sceneState.guideConfigurations[guideId]
     const used =
-      (kind === 'model' && config.speech?.modelId === id) ||
-      config.scenes.some((s) =>
-        kind === 'model'
-          ? s.modelId === id
-          : kind === 'knowledge'
-            ? s.knowledgeIds.includes(id)
-            : kind === 'prompt'
-              ? s.promptId === id
-              : kind === 'script'
-                ? Object.values(s.scripts).includes(id) ||
-                  scriptEvents.some(
-                    (e) =>
-                      !s.scripts[e.key] &&
-                      aiState.script.some(
-                        (r) => r.id === id && r.event === e.key && r.scope === 'global'
-                      )
-                  )
-                : false
-      )
+      (kind === 'model' && config?.speech?.modelId === id) ||
+      (config?.scenes ?? sceneState.scenes).some((scene) => sceneUses(scene, kind, id, [guideId]))
     return used
       ? ['数字人：' + (sceneState.identities.find((p) => p.id === guideId)?.name || guideId)]
       : []
   })
-)
+})
 export function publishGuide(
   guideId: string,
   scope: GuideRelease['scope'],
@@ -476,13 +502,7 @@ export function publishGuide(
         )
         .map(publicModel),
       prompts: config.scenes.map((s) => promptRelease(s.promptId, s.promptVersion)),
-      rules: aiState.script.filter((r) =>
-        config.scenes.some((s) =>
-          scriptEvents.some((e) =>
-            s.scripts[e.key] ? s.scripts[e.key] === r.id : r.scope === 'global' && r.event === e.key
-          )
-        )
-      ),
+      rules: publicationScripts(config.scenes, guideId),
       knowledge: aiState.knowledge.filter((k) =>
         config.scenes.some((s) => s.knowledgeIds.includes(k.id))
       )
@@ -628,26 +648,7 @@ export function migrateSceneData(saved: any) {
   return result
 }
 referenceProviders.push((kind, id) =>
-  sceneState.scenes
-    .filter((s) =>
-      kind === 'model'
-        ? s.modelId === id
-        : kind === 'knowledge'
-          ? s.knowledgeIds.includes(id)
-          : kind === 'prompt'
-            ? s.promptId === id
-            : kind === 'script'
-              ? Object.values(s.scripts).includes(id) ||
-                scriptEvents.some(
-                  (e) =>
-                    !s.scripts[e.key] &&
-                    aiState.script.some(
-                      (r) => r.id === id && r.event === e.key && r.scope === 'global'
-                    )
-                )
-              : false
-    )
-    .map((s) => '应用场景：' + s.name)
+  sceneState.scenes.filter((s) => sceneUses(s, kind, id)).map((s) => '应用场景：' + s.name)
 )
 export const storageStatus = reactive({ failed: false })
 function persistSceneData(state: typeof defaults) {
@@ -673,11 +674,16 @@ watch(
   }
 )
 watch(sceneState, () => persistSceneData(sceneState), { deep: true })
+for (const draft of [sceneState, ...Object.values(sceneState.guideConfigurations)]) {
+  draft.scenes?.forEach(clearRetiredKnowledgeReferences)
+  draft.narrations?.forEach(clearRetiredKnowledgeReferences)
+}
 
 export function sceneIssues(
   scene: Scene,
   config?: GuideConfiguration,
-  requirePublished = true
+  requirePublished = true,
+  scriptGuideIds = scene.digitalIds
 ): string[] {
   const context = config || sceneState
   const issues: string[] = []
@@ -740,16 +746,8 @@ export function sceneIssues(
   )
     issues.push('讲解模板不能为空')
   for (const event of scriptEvents) {
-    const id = scene.scripts[event.key]
-    if (
-      id
-        ? !aiState.script.some(
-            (s) => s.id === id && s.event === event.key && s.status === 'enabled'
-          )
-        : !aiState.script.some(
-            (s) => s.event === event.key && s.scope === 'global' && s.status === 'enabled'
-          )
-    )
+    if (event.optional && !scene.scripts[event.key]) continue
+    if (scriptGuideIds.some((id) => !resolveScript({ id, scripts: scene.scripts }, event.key)))
       issues.push(`${event.label}话术缺失或引用失效`)
   }
   return issues
@@ -780,7 +778,7 @@ export function releaseScenes(note: string) {
     narrations: sceneState.narrations.filter((n) => n.reviewed),
     models,
     prompts: sceneState.scenes.map((s) => promptRelease(s.promptId, s.promptVersion)),
-    rules: aiState.script.filter((s) => s.status === 'enabled'),
+    rules: publicationScripts(sceneState.scenes),
     knowledge: aiState.knowledge.filter((k) =>
       sceneState.scenes.some((s) => s.knowledgeIds.includes(k.id))
     ),

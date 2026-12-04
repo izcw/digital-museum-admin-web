@@ -1,0 +1,393 @@
+<template>
+  <section class="analysis" aria-label="本轮分析">
+    <header
+      ><h3>本轮耗时</h3
+      ><span v-if="known(record.trace?.totalMs)"
+        >服务端处理 {{ duration(record.trace?.totalMs) }}</span
+      ></header
+    >
+    <dl class="kpis">
+      <div v-for="[key, label, description] in stages" :key="key" :title="description">
+        <dt>{{ label }}</dt>
+        <dd>{{ inactive(key) ? '不适用' : duration(data[key]) }}</dd>
+        <small v-if="data.stageRanges?.[key]"
+          >{{ clock(data.stageRanges[key].start) }} ～ {{ clock(data.stageRanges[key].end) }}</small
+        >
+      </div>
+    </dl>
+    <div v-if="bars.length" class="stages">
+      <h4>阶段耗时对比</h4>
+      <div v-for="stage in bars" :key="stage.label" class="bar-row">
+        <span>{{ stage.label }}</span
+        ><div class="bar-track"><i :style="{ width: (100 * stage.value) / maxStage + '%' }" /></div
+        ><b>{{ duration(stage.value) }}</b>
+      </div>
+    </div>
+    <div v-if="data.answerTextParts?.length" class="table-block">
+      <h4>回答文字分段返回</h4>
+      <table
+        ><thead
+          ><tr
+            ><th>批次</th><th>字数</th><th>提交后用时</th><th>与上段间隔</th><th>记录时刻</th></tr
+          ></thead
+        >
+        <tbody
+          ><tr v-for="(part, index) in data.answerTextParts" :key="index">
+            <td>{{ index + 1 }} · {{ speechPartNames[part.kind] || part.kind }}</td
+            ><td>{{ count(part.chars) }}</td
+            ><td>{{ duration(part.readyMs) }}</td> <td>{{ duration(arrivalGap(index)) }}</td
+            ><td
+              >{{ clock(part.readyAt) }}
+              <small v-if="part.source === 'server'">服务端就绪</small></td
+            >
+          </tr></tbody
+        ></table
+      >
+    </div>
+    <div v-if="data.synthesisParts?.length" class="table-block">
+      <h4>分段合成</h4
+      ><table
+        ><thead
+          ><tr><th>分段</th><th>字数</th><th>合成耗时</th><th>音频长度</th><th>状态</th></tr></thead
+        >
+        <tbody
+          ><tr v-for="(part, index) in data.synthesisParts" :key="index">
+            <td>{{ speechPartNames[part.kind] || part.kind }}</td
+            ><td>{{ count(part.textChars) }}</td
+            ><td>{{ duration(part.durationMs) }}</td
+            ><td>{{ duration(part.audioDurationMs) }}</td
+            ><td>{{
+              part.discarded ? '预合成未采用' : statusNames[part.status || ''] || part.status || '—'
+            }}</td>
+          </tr></tbody
+        ></table
+      >
+    </div>
+    <h3>用量与费用</h3>
+    <div class="charts">
+      <MetricBreakdown
+        title="Token 分布"
+        :parts="breakdown.tokens"
+        :total="breakdown.total"
+        :format="count"
+      />
+      <MetricBreakdown
+        title="预估费用分布"
+        :parts="breakdown.costs"
+        :total="breakdown.cost"
+        :format="money"
+      />
+    </div>
+    <details v-if="facts.length" class="more"
+      ><summary>耗时与用量明细</summary
+      ><dl>
+        <div v-for="[name, value] in facts" :key="name"
+          ><dt>{{ name }}</dt
+          ><dd>{{ value }}</dd></div
+        >
+      </dl></details
+    >
+    <p class="note">{{
+      data.resultWarning || '破折号表示未采集。费用为已记录的项目小计，以供应商账单为准。'
+    }}</p>
+  </section>
+</template>
+<script setup lang="ts">
+  import { computed } from 'vue'
+  import type { TurnAnalytics, TurnDetailRecord } from '@/api/conversation-records'
+  import MetricBreakdown from './MetricBreakdown.vue'
+  import {
+    count,
+    duration,
+    known,
+    knownSum,
+    money,
+    speechPartNames,
+    stages,
+    statusNames,
+    turnAnalysis,
+    usageBreakdown,
+    usageTokens
+  } from './analytics'
+  const props = defineProps<{ record: TurnDetailRecord }>()
+  const data = computed(() => turnAnalysis(props.record))
+  const breakdown = computed(() => usageBreakdown(data.value))
+  const clock = (time?: number) =>
+    time != null && Number.isFinite(time) && !Number.isNaN(new Date(time).valueOf())
+      ? new Date(time).toLocaleTimeString('zh-CN', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false,
+          fractionalSecondDigits: 3
+        })
+      : '—'
+  const inactive = (stage: string) =>
+    stage === 'recognition' &&
+    ['text', 'narration', 'synthesis'].includes(props.record.trace?.inputMode || '')
+  const bars = computed(() => {
+    const values = [
+      { label: '首段字幕', value: data.value.firstCaptionVisible },
+      ...stages.slice(0, 4).map(([key, label]) => ({ label, value: data.value[key] }))
+    ]
+    return values.flatMap(({ label, value }) => (known(value) ? [{ label, value }] : []))
+  })
+  const maxStage = computed(() => Math.max(1, ...bars.value.map((i) => i.value)))
+  function arrivalGap(index: number) {
+    const items = data.value.answerTextParts
+    const current = items?.[index]?.readyMs,
+      previous = items?.[index - 1]?.readyMs
+    return known(current) && known(previous) && current >= previous ? current - previous : null
+  }
+  const timeFields: [keyof TurnAnalytics, string][] = [
+    ['firstCaptionVisible', '首段字幕'],
+    ['firstCaptionFromAudioMs', '音频首包至转写'],
+    ['asrConnectionMs', '识别连接就绪'],
+    ['firstCaptionFromLevelMs', '有效音量至首字（估测）'],
+    ['audioMs', '输入音频时长'],
+    ['replyAudioMs', '回答音频时长'],
+    ['firstAnswerText', '提交至首批回答文字'],
+    ['providerFirstTextMs', '提交至模型最早返回正文'],
+    ['synthesisStart', '提交至开始合成'],
+    ['speechQueueMs', '合成排队'],
+    ['firstAudioPacket', '合成请求至首个音频包'],
+    ['packetToFirstSound', '音频首包至首次出声'],
+    ['finished', '整轮播完']
+  ]
+  const facts = computed(() => {
+    const t = data.value
+    const pairs: [string, string][] = []
+    const add = (name: string, value: unknown, fmt: (v: unknown) => string = count) => {
+      if (known(value)) pairs.push([name, fmt(value)])
+    }
+    const put = (name: string, value?: string) => {
+      if (value) pairs.push([name, value])
+    }
+    for (const [key, label] of timeFields) {
+      const retryStart = key === 'synthesisStart' && t.synthesisStartOrigin === 'speechRequest'
+      add(retryStart ? '重新合成请求至开始合成' : label, t[key], duration)
+    }
+    add('本轮等待识别连接升级', t.asrConnection?.upgradeMs, duration)
+    add('识别任务启动', t.asrConnection?.taskReadyMs, duration)
+    put('合成方式', t.synthesisMode)
+    function handoff(name: string, gap?: number, state?: string) {
+      if (known(gap)) add(name, gap, duration)
+      else if (state)
+        put(name, state === 'not-applicable' ? '不适用' : state === 'pending' ? '待测' : '未测得')
+    }
+    handoff('首段接播停顿', t.splitHandoffGapMs, t.splitHandoffStatus)
+    handoff('衔接段至余文停顿', t.bridgeHandoffGapMs, t.bridgeHandoffStatus)
+    if (props.record.question) add('输入字符', Array.from(props.record.question).length)
+    if (props.record.answer) add('回答字符', Array.from(props.record.answer).length)
+    for (const [name, item] of [
+      ['识别', t.asrUsage],
+      ['回答', t.usage],
+      ['相关问题', t.relatedUsage],
+      ['复核', t.reviewUsage]
+    ] as const) {
+      if (!item) continue
+      add(name + ' Token', usageTokens(item))
+      add(name + '输入 Token', item.input)
+      add(name + '输出 Token', item.output)
+      add(name + '音频输入 Token', item.audio)
+      add(name + '缓存命中 Token', item.cached)
+      add(name + '费用', item.cost, money)
+      put(name + '计费模型', item.model)
+      if (item.rates) {
+        for (const [key, label] of [
+          ['input', '输入'],
+          ['cached', '缓存命中'],
+          ['audio', '音频输入'],
+          ['output', '输出']
+        ] as const) {
+          add(name + label + '单价', item.rates[key], (v) => `${v} 元 / 百万 Token`)
+        }
+      }
+    }
+    const usages = [t.usage, t.relatedUsage, t.asrUsage, t.reviewUsage].filter(Boolean)
+    if (usages.length) {
+      put('Token 来源', usages.some((u) => u?.estimated) ? '含估算' : '平台返回')
+      if (usages.some((u) => u?.partial)) put('用量覆盖', '部分用量未返回')
+    }
+    add(
+      '音频输入 Token',
+      t.asrUsage ? t.asrUsage.audio : t.usage?.audio,
+      t.asrUsage?.estimatedAudio || t.usage?.estimatedAudio ? (v) => '约 ' + count(v) : count
+    )
+    add('输入 Token 总计', knownSum(usages.map((u) => u?.input)))
+    add('输出 Token 总计', knownSum(usages.map((u) => u?.output)))
+    add('合成计费字符', t.billedChars, t.estimatedChars ? (v) => '约 ' + count(v) : count)
+    add('合成字符单价', t.speechRatePer10k, (v) => `${v} 元 / 万字符`)
+    add('合成次数', t.speechCalls)
+    add('合成失败次数', t.speechFailedCalls)
+    add('近 60 秒合成请求', t.speechRequestCount)
+    put('合成失败阶段', t.speechFailureStage)
+    put('合成请求 ID', t.speechTraceId)
+    put('合成流 ID', t.speechStreamTraceId)
+    return pairs
+  })
+</script>
+<style scoped>
+  .analysis {
+    display: grid;
+    gap: 14px;
+    margin: 10px 0 16px;
+    color: var(--el-text-color-primary);
+  }
+
+  header,
+  .bar-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  header {
+    justify-content: space-between;
+  }
+
+  header span,
+  dt,
+  .note {
+    font-size: 12px;
+    color: var(--el-text-color-regular);
+  }
+
+  h3,
+  h4,
+  dl,
+  dd,
+  p {
+    margin: 0;
+  }
+
+  h3 {
+    font-size: 16px;
+  }
+
+  h4 {
+    margin-bottom: 10px;
+    font-size: 14px;
+  }
+
+  .kpis,
+  .charts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .kpis div {
+    padding: 12px;
+    background: var(--el-fill-color-lighter);
+    border-radius: 8px;
+  }
+
+  .kpis dd {
+    margin-top: 5px;
+    font-size: 18px;
+    font-weight: 600;
+  }
+
+  .kpis small {
+    font-size: 11px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .charts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stages,
+  .table-block,
+  .more {
+    padding: 14px;
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 9px;
+  }
+
+  .bar-row {
+    margin-top: 7px;
+    font-size: 12px;
+  }
+
+  .bar-row span {
+    width: 8em;
+  }
+
+  .bar-row b {
+    min-width: 65px;
+    text-align: right;
+  }
+
+  .bar-track {
+    flex: 1;
+    height: 6px;
+    overflow: hidden;
+    background: var(--el-fill-color-light);
+    border-radius: 3px;
+  }
+
+  .bar-track i {
+    display: block;
+    height: 100%;
+    background: var(--el-color-primary);
+    border-radius: inherit;
+  }
+
+  .table-block {
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    font-size: 12px;
+    text-align: left;
+    border-spacing: 0;
+  }
+
+  th,
+  td {
+    padding: 6px 4px;
+  }
+
+  th {
+    color: var(--el-text-color-secondary);
+  }
+
+  summary {
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .more dl {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  .more dd {
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+
+  @media (width <= 560px) {
+    .kpis {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .charts {
+      grid-template-columns: 1fr;
+    }
+
+    .table-block {
+      padding: 8px;
+    }
+
+    .bar-row span {
+      width: 7em;
+    }
+  }
+</style>

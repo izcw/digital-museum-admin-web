@@ -44,7 +44,7 @@
           />
           <template #dropdown
             ><ElDropdownMenu>
-              <ElDropdownItem @click="editGroup(group)">编辑组名和描述</ElDropdownItem>
+              <ElDropdownItem @click="editGroup(group)">编辑动作组</ElDropdownItem>
               <ElDropdownItem divided @click="removeGroup(group)">删除组</ElDropdownItem>
             </ElDropdownMenu></template
           >
@@ -123,6 +123,16 @@
         <ElFormItem label="组名" required
           ><ElInput v-model="name" placeholder="例如：呼吸待机组"
         /></ElFormItem>
+        <ElFormItem label="播放时机">
+          <ElSelect v-model="phase" aria-label="播放时机">
+            <ElOption
+              v-for="(label, value) in actionPhases"
+              :key="value"
+              :value="value"
+              :label="label"
+            />
+          </ElSelect>
+        </ElFormItem>
         <ElFormItem label="用途描述"
           ><ElInput
             v-model="description"
@@ -146,7 +156,13 @@
   import { Close, MoreFilled, Plus, Upload, VideoPause, VideoPlay } from '@element-plus/icons-vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import { VueDraggable } from 'vue-draggable-plus'
-  import { accessActionGroups, type ActionGroup, type ActionVideo } from './action-groups'
+  import {
+    accessActionGroups,
+    actionPhases,
+    actionPhase,
+    type ActionGroup,
+    type ActionVideo
+  } from './action-groups'
   import ActionThumbnail from './ActionThumbnail.vue'
 
   const props = defineProps<{
@@ -167,6 +183,7 @@
   const editorOpen = ref(false),
     editingId = ref(''),
     name = ref(''),
+    phase = ref<keyof typeof actionPhases>('manual'),
     description = ref('')
   watch(groups, (current) => {
     if (
@@ -218,11 +235,16 @@
   function editGroup(group?: ActionGroup) {
     editingId.value = group?.id || ''
     name.value = group?.name || ''
+    phase.value = group ? actionPhase(group) : 'manual'
     description.value = group?.description || ''
     editorOpen.value = true
   }
   async function saveGroup() {
-    const fields = { name: name.value.trim(), description: description.value.trim() }
+    const fields = {
+      name: name.value.trim(),
+      description: description.value.trim(),
+      phase: phase.value
+    }
     if (!fields.name) return
     const id = editingId.value
     if (

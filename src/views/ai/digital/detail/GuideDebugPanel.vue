@@ -11,100 +11,102 @@
       @error="previewStatus = 'failed'"
     />
     <div v-if="previewStatus !== 'ready'" class="preview-status" role="status">
-      {{ previewStatus === 'failed' ? '一体机预览加载失败' : '正在加载一体机预览…' }}
-      <ElButton v-if="previewStatus === 'failed'" @click="loadPreview">重新加载</ElButton>
+      <div v-if="displayTurn" class="fallback-transcript">
+        <strong>{{ displayTurn.question }}</strong
+        ><p>{{ displayTurn.reply }}</p>
+      </div>
+      <template v-else>{{
+        previewStatus === 'failed' ? '一体机预览加载失败' : '正在加载一体机预览…'
+      }}</template>
+      <ElButton v-if="previewStatus === 'failed'" @click="loadPreview">重新加载预览</ElButton>
     </div>
-    <details ref="controls" class="mode-panel" :style="{ transform: `scale(${panelScale})` }" open>
-      <summary>
-        <span>调试设置</span>
-        <ElIcon class="chevron" aria-hidden="true"><ArrowDown /></ElIcon>
-      </summary>
-      <div class="reply-row">
-        <span class="field-label">回复语种</span>
-        <ElRadioGroup v-model="replyLanguage" class="language-switch" aria-label="回复语种">
-          <ElRadio v-for="lang in guideReplyLanguages" :key="lang.value" :value="lang.value">{{
-            lang.shortLabel
-          }}</ElRadio>
-        </ElRadioGroup>
+    <GuideInteractionSettings
+      :visit-version="visitVersion"
+      ref="settingsPanel"
+      :state="settings"
+      :style="{ transform: 'scale(' + panelScale + ')' }"
+      @action="settingsAction"
+    >
+      <div
+        v-if="(liveNotice && capture) || diagnostic || limited || unavailable.length"
+        class="turn-status"
+      >
+        <small v-if="liveNotice && capture">{{ liveNotice }}</small>
+        <details v-if="diagnostic" class="diagnostic">
+          <summary>查看错误详情</summary>
+          <p>{{ diagnostic }}</p>
+        </details>
+        <span v-if="limited" class="context-note">本轮知识资料已按容量选段。</span>
+        <span v-if="unavailable.length" class="context-note" :title="unavailable.join('、')"
+          >{{ unavailable.length }} 份知识文档未能读取，已跳过。</span
+        >
       </div>
-      <div class="reply-voice" aria-live="polite">
-        <span class="field-label">回复音色</span>
-        <span v-if="replyVoice?.voiceId" class="voice-value">
-          <VoiceAvatar :age="replyVoice.age" :gender="replyVoice.gender" />
-          <span :title="replyVoice.voiceName || replyVoice.voiceId">{{
-            replyVoice.voiceName || replyVoice.voiceId
-          }}</span>
-        </span>
-        <span v-else class="unbound-voice">未配置音色</span>
-      </div>
-      <div class="mode-heading field-label">模式切换</div>
-      <ElSegmented v-model="mode" class="mode-switch" :options="modes" block aria-label="对话模式">
-        <template #default="{ item }">
-          <span class="mode-label"
-            ><ElIcon aria-hidden="true"><component :is="item.icon" /></ElIcon>{{ item.label }}</span
-          >
-        </template>
-      </ElSegmented>
-      <div class="mode-content">
-        <form class="text-entry" :inert="mode !== 'text'" @submit.prevent="sendQuestion">
-          <h3 class="field-label">提问内容</h3>
-          <ElInput
-            v-model="draft"
-            type="textarea"
-            :rows="6"
-            :maxlength="debugTextLimit"
-            show-word-limit
-            resize="none"
-            aria-label="文字提问"
-            placeholder="输入问题，按回车提问"
-            @keydown.enter.exact="submitOnEnter"
-          />
-          <ElButton native-type="submit" type="primary" :disabled="!draft.trim()">提问</ElButton>
-        </form>
-        <template v-if="mode === 'narration'">
-          <GuideVoicePreview
-            v-if="guide && speechReady"
-            audition-only
-            :max-text-length="debugTextLimit"
-            :reply-language="replyLanguage"
-            :guide-id="guideId"
-            :name="guide.name"
-            :rate="guide.rate"
-          />
-          <p v-else role="status">请先在「音色」中选择可用的语音合成模型。</p>
-        </template>
-        <div v-else-if="mode === 'upload'" class="recording">
-          <input
-            ref="fileInput"
-            type="file"
-            accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.aac,.webm"
-            hidden
-            @change="selectRecording"
-          />
-          <ElButton :icon="Upload" @click="fileInput?.click()">{{
-            recordingUrl ? '更换录音' : '选择录音文件'
-          }}</ElButton>
-          <span v-if="recordingName" class="recording-name" :title="recordingName">{{
-            recordingName
-          }}</span>
-          <audio
-            v-if="recordingUrl"
-            :key="recordingUrl"
-            :src="recordingUrl"
-            controls
-            aria-label="录音播放"
-            @error="recordingError = '无法解码此录音，请选择浏览器支持的音频格式。'"
-          />
-          <span v-if="recordingError" role="alert">{{ recordingError }}</span>
-        </div>
-      </div>
-    </details>
+      <template #visitor>
+        <GuideVisitControls
+          :key="visitVersion"
+          :resume-code="resumeCode"
+          :can-resume="canResume"
+          :disabled="locked"
+          :lock="endVisit"
+          :resume="restoreVisit"
+        />
+      </template>
+      <template #turn-actions>
+        <RouterLink
+          v-if="current && canViewRecords"
+          class="turn-record-link"
+          :to="{
+            name: 'AiConversationRecords',
+            query: { sessionId: current.sessionId, turnId: current.turnId }
+          }"
+          >查看本轮记录</RouterLink
+        >
+      </template>
+      <audio
+        v-if="audioUrl"
+        ref="player"
+        :src="audioUrl"
+        :preload="audioUrl.startsWith('blob:') ? 'auto' : 'none'"
+        controls
+        class="reply-player"
+        aria-label="回答语音"
+        @canplay="readyAudio"
+        @playing="playing"
+        @waiting="pauseAudio()"
+        @pause="pauseAudio()"
+        @ended="pauseAudio(true)"
+        @error="playbackError"
+      />
+      <template #analysis-link>
+        <RouterLink
+          v-if="current && canViewRecords"
+          class="analysis-link"
+          :to="{
+            name: 'AiConversationRecords',
+            query: { sessionId: current.sessionId, turnId: current.turnId, view: 'analysis' }
+          }"
+        >
+          查看完整分析
+        </RouterLink>
+      </template>
+    </GuideInteractionSettings>
+    <p
+      v-if="mode === 'voice' && (localError || microphoneHint)"
+      class="collapsed-mic-status"
+      role="status"
+      >{{ localError || microphoneHint }}</p
+    >
   </section>
 </template>
 
 <script setup lang="ts">
-  import { ArrowDown, ChatDotRound, Headset, Microphone, Upload } from '@element-plus/icons-vue'
-  import { useElementSize } from '@vueuse/core'
+  import GuideInteractionSettings from '@/guide-sdk/GuideInteractionSettings.vue'
+  import type { GuideSettingsAction, GuideSettingsState } from '@/guide-sdk/settings'
+  import { sendGuideFeedback } from '@/api/guide-debug'
+  import GuideVisitControls from '@/guide-sdk/GuideVisitControls.vue'
+  import { useElementSize, useStorage } from '@vueuse/core'
+  import { useUserStore } from '@/store/modules/user'
+  import type { DebugMode, DebugRequest } from '@/api/guide-debug'
   import { aiState } from '../../shared/ai-store'
   import {
     guideConfiguration,
@@ -112,32 +114,80 @@
     guideVoiceBindings,
     sceneState
   } from '../../shared/scene-store'
-  import VoiceAvatar from '../../shared/VoiceAvatar.vue'
-  import GuideVoicePreview from './GuideVoicePreview.vue'
-  import { accessActionGroups, actionVideoUrl } from './action-groups'
+  import { accessActionGroups, actionPlaylist, actionVideoUrl } from './action-groups'
+  import { useDebugDialogue } from './use-debug-dialogue'
+  import { captureDebugVoice, recognitionCopy, validatedRecording } from './debug-recording'
+  import { openDebugAsr } from './debug-live-asr'
+  import { debugKnowledge } from './debug-knowledge'
 
   const props = defineProps<{ guideId: string }>()
-  const debugTextLimit = 400
+  const user = useUserStore()
+  const router = useRouter()
+  const canViewRecords = computed(() => {
+    if (!router.hasRoute('AiConversationRecords')) return false
+    const access = router.resolve({ name: 'AiConversationRecords' }).meta.conversationAccess
+    return Array.isArray(access) && access.includes('sessions')
+  })
+  const visitKey = () => {
+    const owner = user.info.userId ?? user.info.userName
+    return owner != null && owner !== ''
+      ? 'guide-debug-visit:' + owner + ':' + (user.info.schoolId ?? 'all')
+      : ''
+  }
+  const {
+    resumeCode,
+    canResume,
+    visitVersion,
+    turns,
+    current,
+    error,
+    phase,
+    busy,
+    player,
+    audioUrl,
+    spoken,
+    pendingQuestion,
+    streamingAnswer,
+    streaming,
+    streamingId,
+    canRetry,
+    restore,
+    newVisitor,
+    lockVisitor,
+    resumeVisitor,
+    nextTurn,
+    submit,
+    retry,
+    selectTurn,
+    speak,
+    cancel,
+    readyAudio,
+    playing,
+    pauseAudio,
+    playbackError,
+    reset
+  } = useDebugDialogue(visitKey)
   const stage = ref<HTMLElement>()
-  const controls = ref<HTMLDetailsElement>()
+  const settingsPanel = ref<InstanceType<typeof GuideInteractionSettings>>()
+  const controls = computed<HTMLDetailsElement | undefined>(() => settingsPanel.value?.$el)
   const available = useElementSize(stage)
   const panel = useElementSize(controls, undefined, { box: 'border-box' })
   const panelScale = computed(() =>
-    Math.min(
-      1,
-      available.width.value / (panel.width.value || 1),
-      available.height.value / (panel.height.value || 1)
+    Math.max(
+      0,
+      Math.min(
+        1,
+        (available.width.value - 4) / (panel.width.value || 1),
+        (available.height.value - 4) / (panel.height.value || 1)
+      )
     )
   )
-  const modes = [
-    { value: 'voice', label: '语音交互', icon: Microphone },
-    { value: 'text', label: '文本问答', icon: ChatDotRound },
-    { value: 'narration', label: '合成讲解', icon: Headset },
-    { value: 'upload', label: '上传录音', icon: Upload }
-  ]
-  const mode = ref('voice')
+  const mode = ref<DebugMode>('voice')
   const guide = computed(() => sceneState.identities.find((item) => item.id === props.guideId))
   const config = computed(() => guideConfiguration(props.guideId))
+  const scene = computed(
+    () => config.value.scenes.find((s) => s.id === 'home') ?? config.value.scenes[0]
+  )
   const replyLanguage = ref(
     guideReplyLanguages.find((lang) => lang.value === config.value.speech?.language)?.value ??
       'Chinese'
@@ -146,58 +196,411 @@
     () => guideReplyLanguages.find((lang) => lang.value === replyLanguage.value)!.locale
   )
   const replyVoice = computed(() => guideVoiceBindings(config.value.speech)[replyLanguage.value])
-  const speechReady = computed(() =>
-    aiState.models.some(
+  const speechModel = computed(() =>
+    aiState.models.find(
       (m) => m.id === config.value.speech?.modelId && m.purpose === 'tts' && m.status === 'enabled'
     )
   )
-  const draft = ref('')
-  const textTurn = ref<{ question: string; reply?: string }>()
-  function submitOnEnter(event: Event) {
-    if (!(event instanceof KeyboardEvent) || event.isComposing || event.keyCode === 229) return
-    event.preventDefault()
-    sendQuestion()
+  const speechAccess = computed(() =>
+    speechModel.value?.credentialToken
+      ? {
+          speechEndpoint: speechModel.value.baseUrl,
+          speechCredential: speechModel.value.credentialToken
+        }
+      : {}
+  )
+  const capture = shallowRef<ReturnType<typeof captureDebugVoice>>(),
+    recording = ref(false)
+  const finalizingVoice = ref(false),
+    liveText = ref(''),
+    liveNotice = ref(''),
+    volume = ref(0)
+  let live: ReturnType<typeof openDebugAsr> | undefined
+  const microphoneId = useStorage('museum-guide-debug-microphone', '')
+  const microphoneLabel = ref('')
+  let releasedWhileOpening = false
+  const microphoneHint = ref('')
+  const recordingStatus = computed(() =>
+    finalizingVoice.value ? '正在确认转写…' : recording.value ? '正在聆听…' : '正在打开麦克风…'
+  )
+  const localError = ref(''),
+    limited = ref(false)
+  const unavailable = ref<string[]>([])
+  const locked = computed(() => !visitKey() || busy.value || !!capture.value)
+  const failedTurn = computed(() =>
+    current.value?.status === 'failed' ? current.value : undefined
+  )
+  function questionLabel(text?: string) {
+    return text && text !== '等待语音转写' ? text : '录音提问'
   }
-  function sendQuestion() {
-    const question = draft.value.trim()
-    if (!question || draft.value.length > debugTextLimit) return
-    const narration = config.value.narrations.find(
-      (n) => n.reviewed && n.name.trim() && question.includes(n.name.trim())
-    )
-    textTurn.value = { question, reply: narration?.text.trim() || undefined }
-    draft.value = ''
-  }
-
-  const fileInput = ref<HTMLInputElement>()
-  const recordingName = ref('')
-  const recordingUrl = ref('')
-  const recordingError = ref('')
-  function clearRecording() {
-    if (recordingUrl.value) URL.revokeObjectURL(recordingUrl.value)
-    recordingUrl.value = recordingName.value = recordingError.value = ''
-  }
-  function selectRecording(event: Event) {
-    const input = event.target as HTMLInputElement
-    const file = input.files?.[0]
-    input.value = ''
-    if (!file) return
-    clearRecording()
+  const recognitionError = computed(() =>
+    failedTurn.value?.question === '等待语音转写' ||
+    /转写|语音识别|ASR/.test(failedTurn.value?.errorMessage || '')
+      ? failedTurn.value?.errorMessage
+      : ''
+  )
+  const previousAsrFailure = computed(() =>
+    !canRetry.value && /^调试语音识别模型尚未配置[。.]?$/.test(recognitionError.value || '')
+      ? '上次录音未能转写，可以使用当前的模型重新录制。'
+      : ''
+  )
+  const visibleError = computed(
+    () =>
+      !capture.value &&
+      (localError.value ||
+        previousAsrFailure.value ||
+        recognitionError.value ||
+        error.value ||
+        current.value?.speechError ||
+        failedTurn.value?.userMessage ||
+        failedTurn.value?.errorMessage)
+  )
+  const diagnostic = computed(() => {
+    const turn = failedTurn.value
+    if (!capture.value && previousAsrFailure.value) return turn?.errorMessage
+    return !capture.value &&
+      !recognitionError.value &&
+      turn?.userMessage &&
+      turn.errorMessage !== turn.userMessage
+      ? turn.errorMessage
+      : undefined
+  })
+  const statusText = computed(
+    () =>
+      ({
+        restoring: '正在恢复对话…',
+        preparing: '正在准备知识资料…',
+        asking: '正在处理提问…',
+        speech: '正在合成语音…',
+        playing: '正在播放回答',
+        idle: ''
+      })[phase.value]
+  )
+  const displayTurn = computed(() => {
+    if (capture.value)
+      return finalizingVoice.value && liveText.value
+        ? { question: liveText.value, reply: '正在确认转写…', instant: true }
+        : undefined
     if (
-      !file.size ||
-      (!file.type.startsWith('audio/') && !/\.(mp3|wav|m4a|ogg|flac|aac|webm)$/i.test(file.name))
-    ) {
-      recordingError.value = '请选择有效的录音文件。'
-      return
+      (!current.value ||
+        (current.value.turnId === streamingId.value && current.value.status === 'processing')) &&
+      (streaming.value || phase.value === 'preparing' || phase.value === 'asking')
+    )
+      return {
+        turnId: streamingId.value,
+        question: questionLabel(pendingQuestion.value || current.value?.question || '录音提问'),
+        reply: streamingAnswer.value
+      }
+    if (current.value)
+      return {
+        turnId: current.value.turnId,
+        instant: !current.value.answer || current.value.turnId !== streamingId.value,
+        sources: current.value.trace?.evidence,
+        question: questionLabel(current.value.question),
+        guideName: current.value.guideName,
+        reply:
+          current.value.answer ||
+          previousAsrFailure.value ||
+          recognitionError.value ||
+          current.value.userMessage ||
+          current.value.errorMessage ||
+          ''
+      }
+    return undefined
+  })
+  const brain = computed(() =>
+    aiState.models.find(
+      (m) => m.id === scene.value?.modelId && m.purpose === 'chat' && m.status === 'enabled'
+    )
+  )
+  const chatAccess = computed(() => ({
+    chatModel: brain.value?.model,
+    chatEndpoint: brain.value?.credentialToken ? brain.value.baseUrl : undefined,
+    chatCredential: brain.value?.credentialToken
+  }))
+  function send(
+    kind: DebugMode,
+    text: string,
+    file?: File,
+    duration?: number,
+    voice?: { turnId: string; caption: string; releasedAt?: number; receipt?: string }
+  ) {
+    const character = guide.value
+    if (!character || busy.value) return
+    localError.value = ''
+    limited.value = false
+    unavailable.value = []
+    const libraryIds = [...(scene.value?.knowledgeIds || [])]
+    const parameters = {
+      mode: kind,
+      guideId: character.id,
+      guideName: character.name,
+      ruleIds: scene.value?.promptId ? [String(scene.value.promptId)] : [],
+      phraseIds: [
+        ...new Set(
+          Object.values(scene.value?.scripts || {})
+            .filter(Boolean)
+            .map(String)
+        )
+      ],
+      persona: character.role,
+      language: replyLocale.value,
+      text: text || undefined,
+      durationMs: duration,
+      voiceId: replyVoice.value?.voiceId,
+      speechModel: speechModel.value?.model,
+      ...chatAccess.value,
+      liveAsrReceipt: voice?.receipt,
+      rate: character.rate,
+      pitch: config.value.speech?.pitch,
+      volume: config.value.speech?.volume
     }
-    recordingUrl.value = URL.createObjectURL(file)
-    recordingName.value = file.name
+    let knowledge: DebugRequest['knowledge']
+    let recognitionFile: File | undefined
+    return submit({
+      text: voice?.caption || text,
+      turnId: voice?.turnId,
+      releasedAt: voice?.releasedAt,
+      file,
+      recognitionAudio: () => recognitionFile,
+      speech: { ...speechAccess.value },
+      build: async (sessionId, turnId, signal) => {
+        if (!knowledge) {
+          const [extracted, decoded] = await Promise.all([
+            debugKnowledge(libraryIds, voice?.caption || text, signal),
+            kind === 'upload' && file ? recognitionCopy(file) : undefined
+          ])
+          signal.throwIfAborted()
+          recognitionFile = decoded
+          knowledge = extracted.libraries
+          limited.value = extracted.limited
+          unavailable.value = extracted.unavailable
+        }
+        return { ...parameters, sessionId, turnId, knowledge }
+      }
+    })
   }
-
+  const settings = computed<GuideSettingsState>(() => ({
+    mode: mode.value,
+    analysisTurn: current.value,
+    language: replyLocale.value,
+    voiceName: replyVoice.value?.voiceName,
+    microphoneId: microphoneId.value,
+    microphoneLabel: microphoneLabel.value,
+    level: volume.value,
+    busy: locked.value,
+    recording: !!capture.value && !finalizingVoice.value,
+    transcript:
+      capture.value || microphoneHint.value
+        ? liveText.value || microphoneHint.value || recordingStatus.value
+        : '',
+    status: statusText.value,
+    error: visibleError.value || undefined,
+    turns: [...turns.value].reverse().map((t) => ({
+      id: t.turnId,
+      label: '第 ' + (t.number ?? '—') + ' 轮 · ' + questionLabel(t.question)
+    })),
+    turnId: current.value?.turnId,
+    canCancel: phase.value === 'speech' || phase.value === 'playing',
+    canRetry:
+      !!(error.value || current.value?.status === 'failed') &&
+      current.value?.status !== 'completed',
+    retryLabel: previousAsrFailure.value ? '重新录制' : canRetry.value ? '重试本轮' : '刷新记录',
+    canReplay:
+      current.value?.status === 'completed' &&
+      phase.value !== 'speech' &&
+      (!audioUrl.value || !!current.value.speechError),
+    replayLabel: current.value?.speechError ? '重新合成' : '播放回答'
+  }))
+  function settingsAction(action: GuideSettingsAction) {
+    switch (action.type) {
+      case 'mode':
+        mode.value = action.value
+        break
+      case 'language':
+        replyLanguage.value =
+          guideReplyLanguages.find((l) => l.locale === action.value)?.value ?? 'Chinese'
+        break
+      case 'microphone':
+        microphoneId.value = action.value
+        break
+      case 'submit':
+        void send(action.mode, action.value)
+        break
+      case 'upload':
+        try {
+          void send('upload', '', validatedRecording(action.file), action.durationMs)
+        } catch (e) {
+          localError.value = e instanceof Error ? e.message : '录音文件无效。'
+        }
+        break
+      case 'record':
+        toggleRecording()
+        break
+      case 'cancel':
+        stopCurrent()
+        break
+      case 'new':
+        newSession()
+        break
+      case 'select':
+        viewSavedTurn(action.value)
+        break
+      case 'retry':
+        void repeatFailedTurn()
+        break
+      case 'replay':
+        void speak(speechAccess.value)
+        break
+    }
+  }
+  function releaseCapture() {
+    live?.cancel()
+    live = undefined
+    capture.value?.cancel()
+    capture.value = undefined
+    recording.value = false
+    finalizingVoice.value = false
+    volume.value = 0
+    liveText.value = ''
+    liveNotice.value = ''
+    microphoneHint.value = ''
+    releasedWhileOpening = false
+  }
+  function startRecording() {
+    if (mode.value !== 'voice' || locked.value) return
+    reset()
+    current.value = undefined
+    localError.value = ''
+    limited.value = false
+    unavailable.value = []
+    liveText.value = ''
+    liveNotice.value = ''
+    microphoneHint.value = '正在启动麦克风，如浏览器询问，请允许录音。'
+    releasedWhileOpening = false
+    const request = { ...nextTurn(), ...chatAccess.value }
+    let connected = false
+    microphoneLabel.value = ''
+    const operation = captureDebugVoice({
+      deviceId: microphoneId.value,
+      onInput(label) {
+        if (capture.value === operation) microphoneLabel.value = label
+      },
+      onLevel(level) {
+        volume.value = level
+      },
+      onSamples(samples) {
+        if (capture.value !== operation) return
+        if (!connected) {
+          connected = true
+          try {
+            live = openDebugAsr(
+              request,
+              (text) => {
+                if (capture.value === operation) liveText.value = text
+              },
+              (reason) => {
+                if (capture.value === operation)
+                  liveNotice.value = reason + '。停止后将使用录音转写。'
+              }
+            )
+          } catch {
+            liveNotice.value = '实时转写无法连接。停止后将使用录音转写。'
+          }
+        }
+        live?.write(samples)
+      },
+      async onFinish(file, duration, releasedAt) {
+        if (capture.value !== operation) return
+        recording.value = false
+        finalizingVoice.value = true
+        const result = await live?.finish()
+        if (capture.value !== operation) return
+        const caption = result?.text || liveText.value
+        releaseCapture()
+        void send('voice', '', file, duration, {
+          turnId: request.turnId,
+          caption,
+          releasedAt,
+          receipt: result?.receipt
+        })
+      },
+      onError(message) {
+        if (capture.value !== operation) return
+        releaseCapture()
+        localError.value = message
+      }
+    })
+    capture.value = operation
+    void operation.ready.then(() => {
+      if (capture.value !== operation) return
+      if (releasedWhileOpening) {
+        releaseCapture()
+        microphoneHint.value = '麦克风已就绪，请再次按住说话，或轻点舞台麦克风录音。'
+        return
+      }
+      microphoneHint.value = ''
+      recording.value = true
+    })
+  }
+  function toggleRecording() {
+    if (!capture.value) startRecording()
+    else if (recording.value) finishRecording()
+    else if (!finalizingVoice.value) releaseCapture()
+  }
+  function finishRecording() {
+    if (!capture.value || finalizingVoice.value) return
+    if (recording.value) capture.value?.stop()
+    else {
+      releasedWhileOpening = true
+      microphoneHint.value = '已松开语音键，等待麦克风就绪。'
+    }
+  }
+  function viewSavedTurn(id: string) {
+    localError.value = microphoneHint.value = ''
+    selectTurn(id)
+  }
+  async function repeatFailedTurn() {
+    if (!previousAsrFailure.value) return retry()
+    mode.value = 'voice'
+    await nextTick()
+    startRecording()
+  }
+  function stopCurrent() {
+    releaseCapture()
+    void cancel()
+  }
+  function clearDrafts() {
+    releaseCapture()
+    localError.value = ''
+    limited.value = false
+    unavailable.value = []
+  }
+  function newSession() {
+    clearDrafts()
+    newVisitor()
+  }
+  function endVisit() {
+    clearDrafts()
+    lockVisitor()
+  }
+  async function restoreVisit(code: string) {
+    await resumeVisitor(code)
+    clearDrafts()
+  }
   const frame = ref<HTMLIFrameElement>()
   const previewUrl = import.meta.env.BASE_URL + 'client-preview/index.html'
-  const previewStatus = ref<'loading' | 'ready' | 'failed'>('loading')
-  const attempt = ref(0)
+  const previewStatus = ref<'loading' | 'ready' | 'failed'>('loading'),
+    attempt = ref(0)
   let readyTimer: number | undefined
+  const motion = shallowRef<Awaited<ReturnType<typeof actionPlaylist>>>()
+  function releaseMotion(value = motion.value) {
+    if (!value) return
+    for (const url of Object.values(value).flat())
+      if (url.startsWith('blob:')) URL.revokeObjectURL(url)
+  }
+  let disposed = false
+  let inactive = false
   function loadPreview() {
     previewStatus.value = 'loading'
     attempt.value++
@@ -206,285 +609,205 @@
       previewStatus.value = 'failed'
     }, 15000)
   }
-  const videoUrl = ref('')
-  let disposed = false
   function syncPreview() {
     if (!guide.value) return
     frame.value?.contentWindow?.postMessage(
       {
         type: 'museum-guide-preview',
+        visitVersion: visitVersion.value,
         mode: mode.value,
         replyLocale: replyLocale.value,
-        turn: textTurn.value ? { ...textTurn.value } : undefined,
+        turn: displayTurn.value ? JSON.parse(JSON.stringify(displayTurn.value)) : undefined,
+        notice: visibleError.value || '',
+        phase: phase.value,
+        recording: recording.value,
+        transcript: liveText.value,
+        volume: volume.value,
+        spoken: spoken.value,
         guide: {
+          id: guide.value.id,
           name: guide.value.name,
           avatar: new URL(guide.value.avatar, document.baseURI).href,
-          video: videoUrl.value
+          video: motion.value?.idle[0],
+          motion: motion.value
         }
       },
       location.origin
     )
   }
-  function previewReady(event: MessageEvent) {
-    if (
-      event.origin === location.origin &&
-      event.source === frame.value?.contentWindow &&
-      event.data?.type === 'museum-guide-preview-ready'
-    ) {
-      window.clearTimeout(readyTimer)
+  function previewMessage(event: MessageEvent) {
+    if (inactive || event.origin !== location.origin || event.source !== frame.value?.contentWindow)
+      return
+    if (event.data?.type === 'museum-guide-preview-ready') {
+      clearTimeout(readyTimer)
       previewStatus.value = 'ready'
       syncPreview()
+      return
+    }
+    if (event.data?.type !== 'museum-guide-preview-action') return
+    const { action, text, comment, turnId, requestId } = event.data
+    if (action === 'compose') {
+      if (
+        event.data.visitVersion === visitVersion.value &&
+        typeof text === 'string' &&
+        text.length <= 400
+      )
+        void settingsPanel.value?.compose(text)
+      return
+    }
+    if (action === 'feedback') {
+      if (typeof requestId !== 'string') return
+      const reply = (ok: boolean, message?: string) =>
+        frame.value?.contentWindow?.postMessage(
+          {
+            type: 'museum-guide-feedback-result',
+            requestId,
+            ok,
+            message
+          },
+          location.origin
+        )
+      if (
+        current.value?.turnId !== turnId ||
+        typeof text !== 'string' ||
+        typeof comment !== 'string'
+      ) {
+        reply(false, '请重新选择本轮回答中的原文。')
+        return
+      }
+      void sendGuideFeedback(turnId, text, comment).then(
+        () => reply(true),
+        () => reply(false, '反馈未保存，请重试。')
+      )
+      return
+    }
+    if (action === 'cancel') {
+      stopCurrent()
+      return
+    }
+    if (mode.value !== 'voice') return
+    if (event.data.action === 'start') startRecording()
+    if (event.data.action === 'stop') finishRecording()
+    if (event.data.action === 'cancel-recording' && capture.value && !finalizingVoice.value) {
+      releaseCapture()
+      microphoneHint.value = '录音已中断，请再次按住说话，或轻点舞台麦克风录音。'
     }
   }
   watch(
-    mode,
-    () => {
-      textTurn.value = undefined
-      clearRecording()
-    },
-    { flush: 'sync' }
-  )
-  watch(
-    [mode, replyLocale, textTurn, () => guide.value?.name, () => guide.value?.avatar, videoUrl],
+    [
+      mode,
+      visitVersion,
+      replyLocale,
+      displayTurn,
+      visibleError,
+      phase,
+      recording,
+      liveText,
+      () => guide.value?.name,
+      () => guide.value?.avatar,
+      motion
+    ],
     syncPreview
   )
+  watch(spoken, (range) =>
+    frame.value?.contentWindow?.postMessage(
+      { type: 'museum-guide-readalong', range, turnId: displayTurn.value?.turnId },
+      location.origin
+    )
+  )
+  watch(volume, (level) =>
+    frame.value?.contentWindow?.postMessage({ type: 'museum-guide-volume', level }, location.origin)
+  )
+  watch(mode, () => {
+    localError.value = ''
+    releaseCapture()
+    if (phase.value === 'playing') player.value?.pause()
+  })
   onMounted(async () => {
     if (controls.value && controls.value.parentElement!.clientWidth < 640)
       controls.value.open = false
-    window.addEventListener('message', previewReady)
+    window.addEventListener('message', previewMessage)
     loadPreview()
+    void restore()
     const groups = await accessActionGroups(props.guideId).catch(() => [])
-    const idle = groups.find((group) => group.id === 'idle')?.videos[0]
-    if (idle && !disposed) videoUrl.value = new URL(actionVideoUrl(idle), document.baseURI).href
+    if (disposed) return
+    const loaded = await actionPlaylist(
+      groups,
+      (item) => new URL(actionVideoUrl(item), document.baseURI).href
+    )
+    if (disposed) releaseMotion(loaded)
+    else motion.value = loaded
   })
+  onDeactivated(() => {
+    inactive = true
+    clearDrafts()
+    reset()
+  })
+  onActivated(() => {
+    if (inactive) {
+      inactive = false
+      void restore()
+    }
+  })
+  watch(
+    visitKey,
+    () => {
+      clearDrafts()
+      void restore()
+    },
+    { flush: 'sync' }
+  )
   onBeforeUnmount(() => {
     disposed = true
-    window.clearTimeout(readyTimer)
-    clearRecording()
-    window.removeEventListener('message', previewReady)
-    if (videoUrl.value.startsWith('blob:')) URL.revokeObjectURL(videoUrl.value)
+    clearTimeout(readyTimer)
+    releaseCapture()
+    window.removeEventListener('message', previewMessage)
+    releaseMotion()
   })
 </script>
 <style scoped>
-  .mode-panel {
-    position: absolute;
-    inset-block-start: var(--panel-inset);
-    inset-inline-end: var(--panel-inset);
-    box-sizing: border-box;
-    padding: 9px 14px;
-    color: var(--el-text-color-primary);
-    background: var(--el-bg-color-overlay);
-    border: 1px solid var(--el-border-color-light);
-    border-radius: var(--guide-card-radius, 12px);
-    box-shadow: 0 6px 22px rgb(24 39 65 / 12%);
-    transform-origin: top right;
-  }
-
-  .mode-panel[open] {
-    width: 432px;
-    padding: 14px 18px 16px;
-  }
-
-  .mode-panel summary {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    justify-content: space-between;
-    min-height: 24px;
-    font-size: 16px;
-    font-weight: 600;
-    list-style: none;
-    cursor: pointer;
-  }
-
-  .mode-panel[open] summary {
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--el-border-color-lighter);
-  }
-
-  .mode-panel summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .mode-panel summary:focus-visible {
-    outline: 2px solid var(--el-color-primary);
-    outline-offset: 3px;
-  }
-
-  .chevron {
-    font-size: 14px;
-    color: var(--el-text-color-secondary);
-  }
-
-  .mode-panel[open] .chevron {
-    transform: rotate(180deg);
-  }
-
-  .reply-row,
-  .reply-voice {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 12px;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .reply-row {
-    padding-top: 10px;
-  }
-
-  .language-switch {
-    gap: 10px;
-  }
-
-  .language-switch :deep(.el-radio) {
-    margin: 0;
-  }
-
-  .language-switch :deep(.el-radio__label) {
-    padding-left: 4px;
-  }
-
-  .reply-voice {
-    min-height: 26px;
-  }
-
-  .voice-value {
-    display: inline-flex;
-    gap: 7px;
-    align-items: center;
-    min-width: 0;
-    max-width: 70%;
-    font-size: 13px;
-  }
-
-  .voice-value span[title] {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .voice-value .voice-symbol {
-    width: 20px;
-    height: 20px;
-  }
-
-  .unbound-voice,
-  .mode-content > p {
-    font-size: 13px;
-    line-height: 1.6;
-    color: var(--el-text-color-secondary);
-  }
-
-  .field-label {
-    font-size: var(--guide-label-size, 14px);
-    font-weight: 600;
-    line-height: 1.5;
-    color: var(--el-text-color-primary);
-  }
-
-  .mode-heading {
-    margin-block: 14px 8px;
-  }
-
-  .mode-switch {
-    --el-segmented-item-selected-bg-color: var(--el-bg-color);
-    --el-segmented-item-selected-color: var(--el-color-primary);
-    --el-border-radius-base: 8px;
-    --el-segmented-padding: 3px;
-
-    min-height: 48px;
-    font-size: 12px;
-  }
-
-  .mode-switch :deep(.el-segmented__item) {
-    padding-inline: 2px;
-  }
-
-  .mode-switch :deep(.el-segmented__item-selected) {
-    box-shadow: 0 1px 4px rgb(24 39 65 / 12%);
-  }
-
-  .mode-panel :deep(.is-focus-visible::before) {
-    outline-color: var(--el-color-primary);
-  }
-
-  .mode-label {
+  .turn-status {
     display: grid;
-    gap: 4px;
-    place-items: center;
-    line-height: 1.3;
-  }
-
-  .mode-label .el-icon {
-    font-size: 16px;
-  }
-
-  .mode-content {
-    position: relative;
-    margin-top: 12px;
-  }
-
-  /* The text form sizes the shared space even while another mode is visible. */
-  .text-entry[inert] {
-    visibility: hidden;
-  }
-
-  .mode-content > :not(.text-entry) {
-    position: absolute;
-    inset: 0;
-  }
-
-  .text-entry,
-  .recording {
-    display: grid;
-    gap: 8px;
-    min-width: 0;
-  }
-
-  .text-entry button {
-    justify-self: end;
-  }
-
-  .text-entry h3 {
-    margin: 0;
-  }
-
-  .mode-panel :deep(.el-textarea__inner) {
-    box-sizing: border-box;
-    height: 148px;
-    padding: 10px 12px 24px;
-    font-size: 14px;
-    line-height: 22px;
-  }
-
-  .recording {
-    grid-template-columns: minmax(0, 1fr);
-    place-content: center;
-    justify-items: center;
-    text-align: center;
-  }
-
-  .recording-name {
-    max-width: 100%;
-    overflow: hidden;
+    gap: 5px;
+    margin-top: 8px;
     font-size: 13px;
-    color: var(--el-text-color-regular);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
   }
 
-  .recording audio {
-    width: 100%;
-  }
-
-  .recording [role='alert'] {
-    font-size: 13px;
+  .turn-status [role='alert'] {
     color: var(--el-color-danger);
   }
 
-  .mode-content > p {
-    margin: 0;
+  .diagnostic {
+    max-width: 100%;
+    color: var(--el-text-color-secondary);
+    cursor: pointer;
+
+    p {
+      margin: 4px 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .context-note {
+    color: var(--el-text-color-secondary);
+  }
+
+  .turn-record-link {
+    color: var(--el-color-primary);
+  }
+
+  .reply-player {
+    width: 100%;
+    height: 34px;
+    margin-top: 6px;
+  }
+
+  .fallback-transcript {
+    width: min(50%, 520px);
+    padding: 14px;
+    background: var(--el-bg-color);
   }
 
   .preview-stage {
@@ -516,10 +839,30 @@
     visibility: visible;
   }
 
+  .collapsed-mic-status {
+    position: absolute;
+    inset-block-end: var(--panel-inset);
+    inset-inline: var(--panel-inset);
+    width: fit-content;
+    max-width: calc(100% - 2 * var(--panel-inset));
+    padding: 6px 12px;
+    margin: 0 auto;
+    color: var(--el-text-color-primary);
+    text-align: center;
+    pointer-events: none;
+    background: var(--el-bg-color-overlay);
+    border-radius: 8px;
+  }
+
+  .mode-panel[open] + .collapsed-mic-status {
+    display: none;
+  }
+
   .preview-status {
     position: absolute;
     inset: 0;
     display: flex;
+    flex-direction: column;
     gap: 12px;
     align-items: center;
     justify-content: center;
@@ -530,25 +873,8 @@
       padding: 10px 12px;
     }
 
-    .mode-panel[open] summary {
+    .mode-panel[open] > summary {
       padding-bottom: 6px;
-    }
-
-    .mode-heading {
-      margin-top: 8px;
-    }
-
-    .mode-switch {
-      min-height: 32px;
-    }
-
-    .mode-label {
-      display: flex;
-      justify-content: center;
-    }
-
-    .mode-label .el-icon {
-      font-size: 14px;
     }
   }
 </style>

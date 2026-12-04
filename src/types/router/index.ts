@@ -22,6 +22,10 @@
 
 import { RouteRecordRaw } from 'vue-router'
 
+export type DialogueTab = 'rules' | 'scripts'
+export type ConversationAccess = 'sessions' | 'turns'
+export type UsageStatsAccess = 'calls' | 'latency' | 'errors' | 'cost'
+
 /**
  * 路由元数据接口
  * 定义路由的各种配置属性
@@ -66,6 +70,12 @@ export interface RouteMeta extends Record<string | number | symbol, unknown> {
   authMark?: string
   /** 父级路径 */
   parentPath?: string
+  /** 当前角色可访问的对话配置标签页 */
+  dialogueTabs?: DialogueTab[]
+  /** 从已授权的会话记录、问答记录菜单合并而来。 */
+  conversationAccess?: ConversationAccess[]
+  /** 角色在 AI 使用统计中获授权的指标。 */
+  usageStatsAccess?: UsageStatsAccess[]
 }
 
 /**

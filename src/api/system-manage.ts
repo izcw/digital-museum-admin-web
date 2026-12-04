@@ -1,5 +1,6 @@
 import { apiServerRequest } from './auth'
 import type { AppRouteRecord } from '@/types/router'
+import { aiMenuEntries } from '@/router/core/ai-navigation'
 
 export async function fetchGetUserList(params: Api.SystemManage.UserSearchParams) {
   const { data } = await apiServerRequest.get<Api.SystemManage.UserList>('/users', { params })
@@ -70,29 +71,7 @@ export async function fetchUpdateRoleMenus(roleId: number, menuIds: number[]) {
 export async function fetchGetMenuList() {
   const { data } = await apiServerRequest.get<AppRouteRecord[]>('/menus/navigation')
   const ai = data.find((item) => item.path === '/ai')
-  if (ai?.children) {
-    ai.children = ai.children.flatMap((item) => {
-      if (item.name !== 'AiDigital') return [item]
-      const list = item.children?.find((child) => child.component === '/ai/digital/list')
-      if (!list) return []
-      return [
-        {
-          ...list,
-          path: '/ai/digital/list',
-          meta: { ...list.meta, title: '数字人管理', icon: item.meta.icon }
-        }
-      ]
-    })
-  }
-  const knowledge = ai?.children?.find((item) => item.name === 'AiKnowledge')
-  if (knowledge?.children && !knowledge.children.some((item) => item.name === 'AiKnowledgeTag')) {
-    knowledge.children.push({
-      path: 'tag',
-      name: 'AiKnowledgeTag',
-      component: '/ai/knowledge/tag',
-      meta: { title: '标签管理', icon: 'ri:price-tag-3-line', keepAlive: true, sort: 3 }
-    } as AppRouteRecord)
-  }
+  if (ai?.children) ai.children = aiMenuEntries(ai.children)
   return data
 }
 

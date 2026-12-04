@@ -15,6 +15,34 @@ export interface ActionGroup {
   name: string
   description: string
   videos: ActionVideo[]
+  phase?: ActionPhase
+}
+
+export const actionPhases = {
+  manual: '手动预览',
+  idle: '待机时',
+  listening: '录音时',
+  speaking: '回答时'
+} as const
+type ActionPhase = keyof typeof actionPhases
+export function actionPhase(group: ActionGroup): ActionPhase {
+  if (group.phase) return group.phase
+  if (group.id === 'idle' || /待机|呼吸/.test(group.name)) return 'idle'
+  if (group.id === 'listening' || /聆听|倾听|录音/.test(group.name)) return 'listening'
+  if (group.id === 'speaking' || /讲解|讲述|回答|播报/.test(group.name)) return 'speaking'
+  return 'manual'
+}
+export async function actionPlaylist(
+  groups: ActionGroup[],
+  resolve: (video: ActionVideo) => Promise<string> | string
+) {
+  const motion = { idle: [] as string[], listening: [] as string[], speaking: [] as string[] }
+  for (const group of groups) {
+    const phase = actionPhase(group)
+    if (phase === 'manual') continue
+    for (const video of group.videos) motion[phase].push(await resolve(video))
+  }
+  return motion
 }
 
 function initialGroups(guideId: string): ActionGroup[] {

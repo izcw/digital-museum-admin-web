@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import path from 'path'
+import { STATUS_CODES } from 'node:http'
 import { fileURLToPath } from 'url'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import viteCompression from 'vite-plugin-compression'
@@ -44,6 +45,27 @@ export default ({ mode }: { mode: string }) => {
         '/schools': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },
         '/school-admins': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },
         '/ai-models': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },
+        '/ai-debug/live-asr': {
+          target: VITE_AUTH_API_PROXY_URL,
+          changeOrigin: false,
+          ws: true,
+          configure(proxy) {
+            // The proxy forwards 101 upgrades itself, but leaves rejected handshakes open.
+            proxy.on('proxyReqWs', (upstream, _request, socket) => {
+              upstream.once('response', (response) => {
+                response.resume()
+                const status = response.statusCode || 502
+                if (!socket.destroyed)
+                  socket.end(
+                    `HTTP/1.1 ${status} ${STATUS_CODES[status] || 'Error'}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`
+                  )
+              })
+            })
+          }
+        },
+        '/ai-debug': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },
+        '/guide-runtime': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },
+        '/conversation-records': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },
         '/collections': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },
         '/api': {
           target: VITE_API_PROXY_URL,

@@ -7,9 +7,10 @@
     "pnpm": ">=8.8.0"
   },
   "scripts": {
-    "dev": "vite --open",
-    "build": "vue-tsc --noEmit && vite build",
+    "dev": "node scripts/client-preview/build.mjs && vite --open",
+    "build": "node scripts/client-preview/build.mjs && vue-tsc --noEmit && vite build",
     "serve": "vite preview",
+    "test:guide-debug": "node tests/guide-debug.browser.mjs",
     "lint": "eslint",
     "fix": "eslint --fix",
     "lint:prettier": "prettier --write \"**/*.{js,cjs,ts,json,tsx,css,less,scss,vue,html,md}\"",
@@ -52,6 +53,7 @@
     ]
   },
   "dependencies": {
+    "@aiden0z/pptx-renderer": "^1.4.0",
     "@element-plus/icons-vue": "^2.3.2",
     "@iconify/vue": "^5.0.0",
     "@milkdown/crepe": "^7.22.1",
@@ -63,6 +65,7 @@
     "@wangeditor/editor-for-vue": "next",
     "axios": "^1.12.2",
     "crypto-js": "^4.2.0",
+    "docx-preview": "^0.4.1",
     "echarts": "^6.0.0",
     "element-plus": "^2.11.2",
     "file-saver": "^2.0.5",
@@ -81,7 +84,7 @@
     "vue-i18n": "^9.14.0",
     "vue-router": "^4.5.1",
     "xgplayer": "^3.0.20",
-    "xlsx": "^0.18.5"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@commitlint/cli": "^19.4.1",

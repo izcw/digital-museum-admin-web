@@ -24,5 +24,12 @@
     }
   },
   "include": ["src/**/*", "src/**/*.ts", "src/**/*.d.ts", "src/**/*.tsx", "src/**/*.vue"],
-  "exclude": ["node_modules", "dist", "**/*.js"]
+  "exclude": [
+    "node_modules",
+    "dist",
+    "**/*.js",
+    "src/guide-sdk/GuideConversationStage.vue",
+    "src/guide-sdk/GuideMotionPlayer.vue",
+    "src/guide-sdk/stage-conversation.ts"
+  ]
 }

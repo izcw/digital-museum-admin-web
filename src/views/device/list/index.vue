@@ -327,7 +327,7 @@
       >
     </ElDialog>
 
-    <ElDrawer v-model="detailVisible" title="设备详情" size="1000px">
+    <ElDrawer v-model="detailVisible" title="设备详情" size="min(1000px, 100%)">
       <template v-if="currentDevice">
         <div class="detail-title">
           <ElAvatar shape="square" :size="64" :src="getModelImage(currentDevice.modelId)" />
@@ -339,48 +339,67 @@
             ONLINE_CONFIG[currentDevice.onlineStatus].label
           }}</ElTag>
         </div>
-        <ElDescriptions :column="1" border>
-          <ElDescriptionsItem label="所属学校">{{
-            currentDevice.schoolName || '未关联学校'
-          }}</ElDescriptionsItem>
-          <ElDescriptionsItem label="设备型号">{{
-            getModelName(currentDevice.modelId)
-          }}</ElDescriptionsItem>
-          <ElDescriptionsItem label="设备标签">{{
-            currentDevice.tags?.map((tag) => tag.name).join('、') || '未设置标签'
-          }}</ElDescriptionsItem>
-          <ElDescriptionsItem label="安装位置">{{
-            currentDevice.location || '-'
-          }}</ElDescriptionsItem>
-          <ElDescriptionsItem label="硬件序列号">{{
-            currentDevice.serialNumber || '-'
-          }}</ElDescriptionsItem>
-          <ElDescriptionsItem label="MAC 地址">{{
-            currentDevice.macAddress || '-'
-          }}</ElDescriptionsItem>
-          <ElDescriptionsItem label="IP 地址">{{
-            currentDevice.ipAddress || '-'
-          }}</ElDescriptionsItem>
-          <ElDescriptionsItem label="客户端版本">{{
-            currentDevice.clientVersion || '-'
-          }}</ElDescriptionsItem>
-          <ElDescriptionsItem label="系统版本">{{
-            currentDevice.systemVersion || '-'
-          }}</ElDescriptionsItem>
-          <ElDescriptionsItem label="电源状态">尚未上报</ElDescriptionsItem>
-          <ElDescriptionsItem label="最后心跳">{{
-            currentDevice.lastHeartbeatAt
-              ? formatDateTime(currentDevice.lastHeartbeatAt)
-              : '尚未上报'
-          }}</ElDescriptionsItem>
-          <ElDescriptionsItem label="备注">{{ currentDevice.remark || '-' }}</ElDescriptionsItem>
-        </ElDescriptions>
-        <DeviceSchoolDetails v-if="detailVisible" :device-id="currentDevice.id" />
-        <div v-if="currentDevice.id >= 1_000_000_000" class="detail-actions-panel">
-          <ElButton type="warning" plain @click="handleResetConnection(currentDevice)">
-            <ArtSvgIcon icon="ri:key-2-line" class="mr-1" />重置设备连接
-          </ElButton>
-        </div>
+        <ElTabs v-model="detailTab">
+          <ElTabPane label="设备信息" name="device">
+            <ElDescriptions :column="1" border>
+              <ElDescriptionsItem label="所属学校">{{
+                currentDevice.schoolName || '未关联学校'
+              }}</ElDescriptionsItem>
+              <ElDescriptionsItem label="设备型号">{{
+                getModelName(currentDevice.modelId)
+              }}</ElDescriptionsItem>
+              <ElDescriptionsItem label="设备标签">{{
+                currentDevice.tags?.map((tag) => tag.name).join('、') || '未设置标签'
+              }}</ElDescriptionsItem>
+              <ElDescriptionsItem label="安装位置">{{
+                currentDevice.location || '-'
+              }}</ElDescriptionsItem>
+              <ElDescriptionsItem label="硬件序列号">{{
+                currentDevice.serialNumber || '-'
+              }}</ElDescriptionsItem>
+              <ElDescriptionsItem label="MAC 地址">{{
+                currentDevice.macAddress || '-'
+              }}</ElDescriptionsItem>
+              <ElDescriptionsItem label="IP 地址">{{
+                currentDevice.ipAddress || '-'
+              }}</ElDescriptionsItem>
+              <ElDescriptionsItem label="客户端版本">{{
+                currentDevice.clientVersion || '-'
+              }}</ElDescriptionsItem>
+              <ElDescriptionsItem label="系统版本">{{
+                currentDevice.systemVersion || '-'
+              }}</ElDescriptionsItem>
+              <ElDescriptionsItem label="电源状态">尚未上报</ElDescriptionsItem>
+              <ElDescriptionsItem label="最后心跳">{{
+                currentDevice.lastHeartbeatAt
+                  ? formatDateTime(currentDevice.lastHeartbeatAt)
+                  : '尚未上报'
+              }}</ElDescriptionsItem>
+              <ElDescriptionsItem label="备注">{{
+                currentDevice.remark || '-'
+              }}</ElDescriptionsItem>
+            </ElDescriptions>
+            <DeviceSchoolDetails v-if="detailVisible" :device-id="currentDevice.id" />
+            <div v-if="currentDevice.id >= 1_000_000_000" class="detail-actions-panel">
+              <ElButton type="warning" plain @click="handleResetConnection(currentDevice)">
+                <ArtSvgIcon icon="ri:key-2-line" class="mr-1" />重置设备连接
+              </ElButton>
+            </div>
+          </ElTabPane>
+          <ElTabPane
+            v-if="canViewMemory && currentDevice.id >= 1_000_000_000"
+            label="问答记忆"
+            name="memory"
+            lazy
+          >
+            <DeviceMemory
+              v-if="detailVisible && detailTab === 'memory'"
+              :key="currentDevice.id"
+              :device-id="currentDevice.id"
+              @view-records="openDeviceRecords(currentDevice)"
+            />
+          </ElTabPane>
+        </ElTabs>
       </template>
     </ElDrawer>
 
@@ -398,6 +417,8 @@
 
 <script setup lang="ts">
   import DeviceSchoolDetails from './components/device-school-details.vue'
+  import DeviceMemory from './components/device-memory.vue'
+  import { useUserStore } from '@/store/modules/user'
   import ArtMenuRight, {
     type MenuItemType
   } from '@/components/core/others/art-menu-right/index.vue'
@@ -433,6 +454,22 @@
 
   defineOptions({ name: 'DeviceList' })
   const router = useRouter()
+  const user = useUserStore()
+  const detailTab = ref('device')
+  const canViewMemory = computed(() => {
+    const permissions = user.info.buttons ?? []
+    return (
+      permissions.includes('*') ||
+      ['menu:ai-conversation-record', 'menu:device-list'].every((key) => permissions.includes(key))
+    )
+  })
+  async function openDeviceRecords(device: Device) {
+    await router.push({
+      name: 'AiConversationRecords',
+      query: { deviceId: String(device.id), deviceCode: device.deviceCode }
+    })
+    detailVisible.value = false
+  }
   const openMonitor = (row: Device) => {
     void router.push({
       name: 'DeviceMonitorDetail',
@@ -805,6 +842,7 @@
     hideDeviceMenu()
     if (command === 'monitor') openMonitor(row)
     if (command === 'detail') {
+      detailTab.value = 'device'
       currentDevice.value = row
       detailVisible.value = true
     }

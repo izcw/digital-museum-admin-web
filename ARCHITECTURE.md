@@ -26,11 +26,25 @@ AI 中读取真实学校候选不会把本地快照自动上传到服务端。�
 
 构建 dist 后由静态服务器托管，推荐同源 HTTPS 代理。API 路径没有统一 `/api` 前缀；代理至少覆盖实际使用的 `/login`、`/currentUser`、`/users`、`/roles`、`/menus`、`/schools`、`/school-admins`、`/devices`、`/device-tags`、`/device-identities`、`/collections`、`/ota`、`/operation-logs`、`/login-logs`，以及文档 `/api`。客户端注册遥测另使用 `/device-client`。完整清单见[接口索引](../api-server/docs/api.md)。
 
-`/device-events` 配置 WebSocket Upgrade、连接超时及 Cookie/Origin 转发。上传限制至少容纳 500 MiB 文件及 multipart 开销，超时覆盖服务端解包校验；不要把 upload 目录直接公开映射。
+`/device-events` 和数字人实时转写的 `/ai-debug/live-asr` 使用 WebSocket，反代需保留浏览器 Host、Cookie、Origin，并转发 Upgrade 和 Connection。数字人调试的其他 `/ai-debug` 请求使用同一 API 的 HTTP 代理。麦克风采集使用 HTTPS 或 localhost。上传限制至少容纳 500 MiB 文件及 multipart 开销，超时覆盖服务端解包校验；不要把 upload 目录直接公开映射。
 
 当前 vite.config.ts 已代理主要业务路径及 `/device-events`，但未声明 `/device-identities` 和 `/device-client`。前者影响同源开发中的身份页面请求，后者主要由客户端直连。遇到对应接口落到 Vite 时，需在后续配置修改中补代理，或使用已配置 CORS 的直连 API 基础地址；本次仅文档调整，不修改此配置。
 
 跨来源部署设置 VITE_API_URL/VITE_AUTH_API_URL 与服务端 CORS_ORIGIN，保留凭据。后端 Cookie 为 SameSite=Lax、production 下 Secure；跨站部署不能只改 CORS 就假定登录有效。应实际验证 Cookie 与 WebSocket 鉴权，同源部署可减少此类差异。
+
+### 数字人调试播报
+
+Electron 首页和后台调试使用 `src/guide-sdk/GuideConversationStage.vue` 与 `GuideInteractionSettings.vue`。舞台复用客户端的字幕、手势、选区、引用及会话控件；采集、播放器及本轮分析也在 SDK 中维护。后台通过带登录态的接口调试草稿，Electron 主进程以设备身份加载发布目录并转发问答事件。测试方案切换由客户端宿主提供。
+
+后台预览的访客续聊码按当前账户和学校保存在本浏览器。目录只关联续聊码与调试会话 ID，恢复正文时重新调用带登录态的会话接口。结束对话会清空舞台与输入草稿，保留原续聊码供同一账户、学校和浏览器恢复。
+
+管理端构建在完整工作区编译 `client-preview`，独立签出管理端时使用随仓预编译的舞台。修改共享交互后，运行管理端构建及 `npm run test:guide-debug`，并同步客户端的 SDK 副本。发布数字人、学校范围、设备认证及问答流协议见 API 工程的 `docs/api.md`。
+
+在数字人「动作」中可将动作组设为待机、录音、回答或手动预览。后台调试直接读取草稿的播放顺序；发布时上传素材并冻结同一份顺序，终端按当前对话状态播放该角色的动作。
+
+调试面板通过同一 HTTP 请求接收已审核的回答、按顺序到达的音频段及最终轮次分析。反向代理应允许 `application/x-ndjson` 逐行传输，并遵循接口的 `X-Accel-Buffering: no`。首段到达即可播放，余段按原文接续。整轮播放完成后可以收听服务端归档。离开调试或开始下一轮会取消旧请求并释放临时音频。
+
+「本轮分析」跟随当前问答，汇总服务端记录及浏览器观察到的播放事件。未采集到的指标保持为空，完整记录通过已有的对话记录权限查看。
 
 ## 开发约定
 

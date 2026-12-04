@@ -1,10 +1,104 @@
-<template><div class="pdf-preview"><ElAlert v-if="error" :title="error" type="warning" :closable="false"/><div ref="pages" class="pages" /></div></template>
+<template>
+  <div v-loading="loading" class="pdf-preview">
+    <ElAlert v-if="error" :title="error" type="warning" :closable="false" />
+    <ElPagination
+      v-if="total > 1"
+      v-model:current-page="current"
+      layout="prev, pager, next"
+      :page-size="1"
+      :total="total"
+      :pager-count="5"
+    />
+    <div ref="pageContainer" aria-label="PDF 页面" />
+  </div>
+</template>
 <script setup lang="ts">
+  import { ref, shallowRef, watch } from 'vue'
   import * as pdfjs from 'pdfjs-dist'
   import workerUrl from 'pdfjs-dist/build/pdf.worker.mjs?url'
-  pdfjs.GlobalWorkerOptions.workerSrc=workerUrl
-  const props=defineProps<{src:string}>(); const pages=ref<HTMLElement>(); const error=ref('')
-  async function render(){if(!pages.value)return;pages.value.innerHTML='';if(!props.src){error.value='暂无可预览的 PDF 文件，替换资源后即可使用 PDF.js 查看。';return}try{const pdf=await pdfjs.getDocument({url:props.src}).promise;for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n);const viewport=page.getViewport({scale:1.25});const canvas=document.createElement('canvas');canvas.width=viewport.width;canvas.height=viewport.height;pages.value.append(canvas);await page.render({canvas,canvasContext:canvas.getContext('2d')!,viewport}).promise}}catch{error.value='PDF 加载失败，请检查文件是否完整。'}}
-  onMounted(render);watch(()=>props.src,render)
+  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
+  const props = defineProps<{ src: string }>()
+  const pageContainer = ref<HTMLElement>()
+  const documentRef = shallowRef<pdfjs.PDFDocumentProxy>()
+  const current = ref(1),
+    total = ref(0),
+    loading = ref(false),
+    error = ref('')
+  watch(
+    () => props.src,
+    async (src, _, onCleanup) => {
+      let active = true
+      const task = pdfjs.getDocument({ url: src })
+      onCleanup(() => {
+        active = false
+        void task.destroy()
+      })
+      loading.value = true
+      error.value = ''
+      current.value = 1
+      total.value = 0
+      documentRef.value = undefined
+      try {
+        const pdf = await task.promise
+        if (!active) return
+        total.value = pdf.numPages
+        documentRef.value = pdf
+      } catch {
+        if (active) {
+          error.value = 'PDF 文件无法打开，可下载原件查看。'
+          loading.value = false
+        }
+      }
+    },
+    { immediate: true }
+  )
+  watch(
+    [documentRef, current, pageContainer],
+    async ([pdf, number, container], _, onCleanup) => {
+      if (!pdf || !container) return
+      let active = true,
+        renderTask: pdfjs.RenderTask | undefined
+      onCleanup(() => {
+        active = false
+        renderTask?.cancel()
+      })
+      loading.value = true
+      error.value = ''
+      try {
+        const page = await pdf.getPage(number)
+        if (!active) return
+        const viewport = page.getViewport({ scale: 1.25 })
+        const canvas = document.createElement('canvas')
+        canvas.width = viewport.width
+        canvas.height = viewport.height
+        renderTask = page.render({ canvas, viewport })
+        await renderTask.promise
+        if (active) container.replaceChildren(canvas)
+        page.cleanup()
+      } catch {
+        if (active) error.value = '本页渲染失败，可切换页码或下载原件。'
+      } finally {
+        if (active) loading.value = false
+      }
+    },
+    { flush: 'post' }
+  )
 </script>
-<style scoped>.pages{display:grid;gap:16px;justify-content:center}.pages :deep(canvas){max-width:100%;height:auto;box-shadow:0 2px 12px rgb(0 0 0/12%)}</style>
+<style scoped>
+  .pdf-preview {
+    min-height: 280px;
+  }
+
+  .pdf-preview .el-pagination {
+    justify-content: center;
+    margin-bottom: 12px;
+  }
+
+  .pdf-preview :deep(canvas) {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto;
+    box-shadow: 0 2px 12px rgb(0 0 0 / 10%);
+  }
+</style>
