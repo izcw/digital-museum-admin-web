@@ -226,6 +226,23 @@ async function run() {
         44 + sample * 2
       )
     }
+    await page.route('**/conversation-records/records/*/*', async (route) => {
+      const [sessionId, id] = new URL(route.request().url()).pathname.split('/').slice(-2)
+      const turn = sessions.get(sessionId)?.find((item) => item.turnId === id)
+      await route.fulfill({
+        json: turn
+          ? {
+              ...turn,
+              sessionId,
+              id,
+              schoolName: '测试学校',
+              deviceCode: '调试机',
+              guideName: '阿央',
+              sessionStartedAt: ''
+            }
+          : {}
+      })
+    })
     await page.route('**/ai-debug/**', async (route) => {
       const req = route.request(),
         url = new URL(req.url())
@@ -308,9 +325,22 @@ async function run() {
       exact: 'usb-fixture'
     })
     await page.getByRole('meter', { name: '麦克风输入电平' }).waitFor()
+    const activeFlow = page.getByRole('region', { name: '整轮流程耗时' })
+    await activeFlow.getByRole('button', { name: '录音', exact: true }).waitFor()
+    const elapsedHeader = await activeFlow.locator('header').first().innerText()
+    await page.waitForFunction(
+      (previous) => document.querySelector('.flow header')?.innerText !== previous,
+      elapsedHeader
+    )
+    assert.equal(await activeFlow.locator('.zero-label').count(), 0)
     const bars = iframe.locator('.is-recording .recording-wave i')
     const scale = () =>
-      bars.nth(2).evaluate((el) => Number(getComputedStyle(el).transform.split(',')[3]))
+      bars.nth(2).evaluate((el) => el.offsetHeight / el.parentElement.offsetHeight)
+    assert.ok(
+      await bars.evaluateAll(
+        (items) => items.length === 5 && items.every((el) => el.offsetHeight >= el.offsetWidth)
+      )
+    )
     const quiet = await scale()
     await page.evaluate(() => window.fixtureVolume(0.4))
     const changed = Date.now() + 3000
@@ -328,6 +358,8 @@ async function run() {
         subtitles.map((subtitle) => verifyCaptionViewport(subtitle, text, overflowing))
       )
     }
+    await activeFlow.getByRole('button', { name: '实时转写', exact: true }).waitFor()
+    await activeFlow.getByRole('button', { name: '字幕纠正', exact: true }).waitFor()
     await iframe.getByRole('button', { name: '结束录音' }).click()
     await iframe.getByText('已核实：录音提问', { exact: true }).first().waitFor()
     assert.equal(requests[0].input.mode, 'voice')
@@ -339,6 +371,14 @@ async function run() {
     assert.equal(requests[0].input.liveAsrReceipt, 'fixture-ticket')
     assert.equal(socketStart.turnId, requests[0].input.turnId)
     assert.equal(socketStart.sessionId, requests[0].input.sessionId)
+    await activeFlow.locator('.zero-label').waitFor()
+    await page.waitForFunction(() => document.querySelector('audio[aria-label="回答语音"]')?.ended)
+    await page.waitForFunction(
+      () => !document.querySelector('.flow header')?.textContent.includes('进行中')
+    )
+    const finalElapsed = await activeFlow.locator('header').first().innerText()
+    await page.waitForTimeout(250)
+    assert.equal(await activeFlow.locator('header').first().innerText(), finalElapsed)
     const session = requests[0].input.sessionId
     await page.getByText('文本问答', { exact: true }).click()
     await page.getByRole('radio', { name: '英语', exact: true }).check()
@@ -352,12 +392,10 @@ async function run() {
         .at(-1)
         .input.knowledge.some((k) => k.name === '空白测试知识库' && k.documents.length === 0)
     )
-    const archiveLink = new URL(
-      await page.getByRole('link', { name: '查看本轮记录' }).getAttribute('href'),
-      origin
-    )
-    assert.equal(archiveLink.searchParams.get('sessionId'), session)
-    assert.equal(archiveLink.searchParams.get('turnId'), requests.at(-1).input.turnId)
+    assert.equal(await page.getByRole('link', { name: '查看本轮记录' }).count(), 0)
+    const settingsHeight = () =>
+      page.locator('.question-settings').evaluate((el) => el.offsetHeight)
+    const textModeHeight = await settingsHeight()
     assert.ok(
       requests
         .at(-1)
@@ -366,11 +404,13 @@ async function run() {
         )
     )
     await page.getByText('合成讲解', { exact: true }).click()
+    assert.equal(await settingsHeight(), textModeHeight)
     await page.getByRole('textbox', { name: '讲解稿' }).fill('欢迎参观。')
     await page.getByRole('button', { name: '生成讲解' }).click()
     await iframe.getByText('已核实：欢迎参观。', { exact: true }).first().waitFor()
     assert.equal(requests.at(-1).input.mode, 'narration')
     await page.getByText('上传录音', { exact: true }).click()
+    assert.equal(await settingsHeight(), textModeHeight)
     await page
       .locator('input[type=file]')
       .setInputFiles({ name: '录音.wav', mimeType: 'audio/wav', buffer: wav })
@@ -496,6 +536,8 @@ async function run() {
       trace: {
         inputMode: 'text',
         analytics: {
+          timelineOriginAt: 1000,
+          stageRanges: { understanding: { start: 1010, end: 1050 } },
           speechError: '余文合成失败。',
           firstSound: 368,
           answerTextParts: [
@@ -510,7 +552,16 @@ async function run() {
         }
       }
     }
-    savedTurns.push(partialSpeech)
+    const recordedSpeech = {
+      ...partialSpeech,
+      turnId: 'voice-release-timeline',
+      trace: {
+        ...partialSpeech.trace,
+        inputMode: 'voice',
+        analytics: { ...partialSpeech.trace.analytics, audioMs: 2000 }
+      }
+    }
+    savedTurns.push(recordedSpeech, partialSpeech)
     savedTurns.push({
       turnId: 'old-recognition-failure',
       sessionId: activeSession,
@@ -542,39 +593,169 @@ async function run() {
     assert.equal(await iframe.getByText(historicalNotice, { exact: true }).count(), 0)
     await page.getByLabel('本次调试记录').selectOption(savedTurns.at(-1).turnId)
     await page.getByRole('alert').filter({ hasText: historicalNotice }).waitFor()
-    const analysis = page.locator('.turn-analysis')
-    assert.ok(await analysis.evaluate((details) => details.open), 'turn analysis starts expanded')
-    await analysis.getByText('此轮暂无分析数据。').waitFor()
-    await analysis.locator('summary').click()
-    assert.ok(!(await analysis.evaluate((details) => details.open)))
-    await analysis.locator('summary').click()
+    const analysis = page.getByRole('region', { name: '本轮问答详情' })
+    const tabs = analysis.getByRole('tab')
+    assert.deepEqual(await tabs.allTextContents(), [
+      '本轮分析',
+      '问答与引用',
+      '录音转写',
+      '调用链路'
+    ])
+    await page.getByLabel('本次调试记录').selectOption(recordedSpeech.turnId)
+    await analysis.locator('.release').waitFor()
+    assert.equal(await analysis.locator('.zero-label').innerText(), '0 s')
+    const grouped = await page.evaluate(async () => {
+      const { turnTimeline } = await import('/src/guide-sdk/turnTimeline.ts')
+      const step = (stage, time) => ({
+        stage,
+        startedAt: new Date(time).toISOString(),
+        durationMs: 3
+      })
+      return turnTimeline({
+        startedAt: new Date(1020).toISOString(),
+        steps: [step('读取对话配置', 1030), step('保存提问记录', 1090)],
+        analytics: {
+          timelineOriginAt: 1000,
+          firstSound: 120,
+          answerTextParts: [
+            { kind: 'opening', readyMs: 35 },
+            { kind: 'remainder', readyMs: 88 }
+          ],
+          playSegment1StartMs: 120,
+          playSegment1EndMs: 180,
+          playSegment2StartMs: 180,
+          playSegment2EndMs: 230
+        }
+      }).rows.map((row) => [row.label, row.spans[0].start])
+    })
+    assert.deepEqual(grouped, [
+      ['读取对话配置', 30],
+      ['首段文字', 55],
+      ['其余文字', 108],
+      ['保存提问记录', 90],
+      ['播放 · 第1段', 120],
+      ['播放 · 第2段', 180]
+    ])
+    const currentCode = await page.locator('.visit-controls output').innerText()
+    assert.match(currentCode, /^[A-Z0-9]{12}$/)
+    await analysis.locator('.session-info').getByText(currentCode, { exact: true }).waitFor()
+    await analysis.locator('.session-info').getByText(activeSession, { exact: true }).waitFor()
+    const voiceStage = analysis.getByRole('button', { name: '首次出声', exact: true })
+    await voiceStage.hover()
+    await page.mouse.wheel(0, -240)
+    await voiceStage.click()
+    const stagePanel = page.getByRole('dialog', { name: '首次出声详情' })
+    await stagePanel.getByText(/发生于 368 毫秒/).waitFor()
+    await stagePanel.getByRole('button', { name: '关闭阶段详情' }).click()
+    assert.equal(await analysis.getByRole('button', { name: '显示全部' }).count(), 0)
     await page.getByLabel('本次调试记录').selectOption(partialSpeech.turnId)
+    const activeTab = analysis.getByRole('tab', { selected: true })
+    assert.equal(await activeTab.innerText(), '本轮分析')
+    await analysis.getByRole('tab', { name: '问答与引用' }).click()
+    await analysis.getByText(partialSpeech.question, { exact: true }).waitFor()
+    await analysis.getByRole('tab', { name: '录音转写' }).click()
+    await analysis.getByRole('heading', { name: '原始录音' }).waitFor()
+    await analysis.getByRole('tab', { name: '调用链路' }).click()
+    await analysis.getByRole('tab', { name: '本轮分析' }).click()
     assert.equal(
-      await analysis
-        .locator('.key-metrics div')
-        .filter({ hasText: '首次出声' })
-        .locator('dd')
-        .innerText(),
+      await analysis.locator('.kpis div').filter({ hasText: '首次出声' }).locator('dd').innerText(),
       '368 ms'
     )
-    const timing = (label) =>
-      analysis.locator('.timings div').filter({ hasText: label }).locator('dd').innerText()
-    assert.equal(await timing('录音识别'), '不适用')
-    assert.equal(await timing('完整音频就绪'), '—')
-    await analysis.getByRole('row', { name: /首段.*4.*50 ms.*200 ms.*已完成/ }).waitFor()
-    await analysis.getByRole('row', { name: /余文.*4.*180 ms.*—.*失败/ }).waitFor()
-    assert.equal(await analysis.locator('.usage dd').innerText(), '0')
-    const fullAnalysisUrl = new URL(
-      await analysis.getByRole('link', { name: '查看完整分析' }).getAttribute('href'),
-      origin
+    const timeline = analysis.getByRole('region', { name: '整轮流程耗时' })
+    const stageRows = timeline.locator('.stage-row')
+    assert.deepEqual(await stageRows.locator('.stage-label').allTextContents(), [
+      '模型响应',
+      '首段文字',
+      '其余文字',
+      '首次出声'
+    ])
+    assert.equal(await stageRows.locator('.stage-label svg').count(), 4)
+    assert.ok(
+      await stageRows.evaluateAll((rows) => {
+        const colors = rows.map((row) => getComputedStyle(row.querySelector('.stage-label')).color)
+        return (
+          new Set(colors).size === rows.length &&
+          rows.every((row, i) => {
+            const bar = getComputedStyle(row.querySelector('.track button'))
+            return (
+              bar.borderRadius === '0px' &&
+              bar.transform === 'none' &&
+              bar.backgroundColor === colors[i]
+            )
+          })
+        )
+      })
     )
-    assert.equal(fullAnalysisUrl.searchParams.get('turnId'), partialSpeech.turnId)
-    assert.equal(fullAnalysisUrl.searchParams.get('view'), 'analysis')
+    const modelSpan = timeline.getByRole('button', { name: /模型响应.*耗时 40 毫秒/ })
+    await modelSpan.hover()
+    {
+      const tip = page.getByRole('tooltip')
+      await tip.filter({ hasText: '10 毫秒 → 50 毫秒，耗时 40 毫秒' }).waitFor()
+      const plot = timeline.locator('.plot')
+      const area = await plot.boundingBox(),
+        box = await tip.boundingBox()
+      assert.ok(
+        box.x + box.width <= area.x ||
+          box.x >= area.x + area.width ||
+          box.y + box.height <= area.y ||
+          box.y >= area.y + area.height
+      )
+      await timeline.locator('.cursor').waitFor()
+      const horizontal = timeline.locator('.cursor-horizontal')
+      await horizontal.waitFor()
+      const barBounds = await modelSpan.boundingBox()
+      const lineBounds = await horizontal.boundingBox()
+      assert.ok(Math.abs(lineBounds.y - (barBounds.y + barBounds.height / 2)) <= 2)
+      await modelSpan.focus()
+      await modelSpan.press('Escape')
+      await tip.waitFor({ state: 'hidden' })
+      await horizontal.waitFor({ state: 'hidden' })
+      const ticks = timeline.locator('.axis i')
+      const full = await ticks.allTextContents()
+      await page.mouse.wheel(0, -240)
+      await timeline.getByRole('button', { name: '显示全部' }).waitFor()
+      const zoom = await ticks.allTextContents()
+      assert.notDeepEqual(zoom, full)
+      const tickValue = (text) => Number(text.replace(/[^0-9.]/g, ''))
+      await page.keyboard.down('Control')
+      await page.mouse.wheel(0, 100)
+      await page.keyboard.up('Control')
+      await page.waitForFunction(
+        (v) => document.querySelector('.debug-turn-detail .axis i')?.textContent !== v,
+        zoom[0]
+      )
+      const pan = await ticks.allTextContents()
+      assert.ok(tickValue(pan[0]) > tickValue(zoom[0]))
+      assert.ok(
+        Math.abs(tickValue(pan[2]) - tickValue(pan[0]) - tickValue(zoom[2]) + tickValue(zoom[0])) <=
+          1
+      )
+      const laneBounds = await timeline.locator('.lanes').first().boundingBox()
+      const x = laneBounds.x + laneBounds.width / 2,
+        y = laneBounds.y + laneBounds.height / 2
+      await page.mouse.move(x, y)
+      await page.mouse.down({ button: 'right' })
+      await tip.waitFor({ state: 'hidden' })
+      await page.mouse.move(x + laneBounds.width / 5, y, { steps: 4 })
+      await page.mouse.up({ button: 'right' })
+      const dragged = await ticks.allTextContents()
+      assert.ok(
+        tickValue(dragged[0]) < tickValue(pan[0]),
+        'right drag pans opposite pointer motion'
+      )
+      await timeline.getByRole('button', { name: '显示全部' }).click()
+      assert.deepEqual(await ticks.allTextContents(), full)
+    }
     await page.getByRole('button', { name: '重新合成' }).waitFor()
     await page
       .getByRole('alert')
       .filter({ hasText: partialSpeech.trace.analytics.speechError })
       .waitFor()
+    await page.waitForFunction(() => {
+      const bounds = document.querySelector('.preview-stage').getBoundingClientRect()
+      const panel = document.querySelector('.mode-panel').getBoundingClientRect()
+      return Math.abs(panel.top - bounds.top - (bounds.bottom - panel.bottom)) <= 1
+    })
     await page.locator('#app').evaluate((host) => {
       host.style.width = '540px'
       host.style.height = '304px'
@@ -584,10 +765,10 @@ async function run() {
       const panel = document.querySelector('.mode-panel').getBoundingClientRect()
       const question = document.querySelector('.question-settings').getBoundingClientRect()
       const details = document.querySelector('.session-analysis').getBoundingClientRect()
-      const analysis = document.querySelector('.turn-analysis')
+      const analysis = document.querySelector('.debug-turn-detail')
       return (
         panel.left >= bounds.left &&
-        panel.bottom <= bounds.bottom + 1 &&
+        Math.abs(panel.top - bounds.top - (bounds.bottom - panel.bottom)) <= 1 &&
         question.right < details.left &&
         analysis.scrollWidth <= analysis.clientWidth + 1
       )
@@ -728,6 +909,10 @@ async function verifyEarlyPlayback(page, wav, reports) {
       1000,
       'the two half-second WAV segments must report their combined duration'
     )
+    const flow = page.getByRole('region', { name: '整轮流程耗时' })
+    for (const n of [1, 2])
+      await flow.getByRole('button', { name: '播放 · 第' + n + '段', exact: true }).waitFor()
+    assert.equal(await flow.locator('.stage-label').filter({ hasText: '首次出声' }).count(), 0)
     console.log('Verified ordered playback before the remaining audio was available.')
   } finally {
     releaseTail()
@@ -936,6 +1121,9 @@ async function verifySpeechProvider(page, origin, file, benchmarkRun) {
   )
   await frame.locator('.answer-rich-text').filter({ hasText: turn.answer }).waitFor()
   if (benchmarkRun) {
+    await page.waitForFunction(() => Boolean(window.speechReleaseMetrics.ended), undefined, {
+      timeout: 120000
+    })
     const m = await page.evaluate(() => window.speechReleaseMetrics)
     const firstVisible = m.visible.find(({ text }) => text && turn.answer.startsWith(text))
     assert.ok(
@@ -953,6 +1141,7 @@ async function verifySpeechProvider(page, origin, file, benchmarkRun) {
           answerLength: [...turn.answer].length,
           firstVisibleMs: ms(firstVisible.time),
           firstPlayingMs: ms(m.playing),
+          playbackStalls: m.stalls.length,
           readyMs: ms(m.canplay),
           postMs: ms(m.post),
           finalAsrMs: ms(m.asrFinal),
@@ -960,6 +1149,10 @@ async function verifySpeechProvider(page, origin, file, benchmarkRun) {
           textFrames: textFrames.length,
           wire: m.wire.map((e) => ({ ...e, time: ms(e.time) })),
           providerFirstTextMs: analytics.providerFirstTextMs,
+          inputReviewed: analytics.inputReviewEndMs,
+          candidateMs: analytics.openingCandidateMs,
+          approvedMs: analytics.openingApprovedMs,
+          fullReviewEndMs: analytics.fullReviewEndMs,
           speechQueueMs: analytics.speechQueueMs,
           firstSynthesisMs: analytics.synthesisParts?.[0]?.durationMs
         })

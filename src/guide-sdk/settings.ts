@@ -1,5 +1,7 @@
 import type { GuideAnalysisTurn } from './analysis'
 
+import type { LiveTurnClock } from './turnTimeline'
+
 export type GuideMode = 'voice' | 'text' | 'narration' | 'upload'
 
 export interface GuideSettingsState {
@@ -22,6 +24,7 @@ export interface GuideSettingsState {
   canCancel?: boolean
   retryLabel?: string
   replayLabel?: string
+  liveClock?: LiveTurnClock
   analysisTurn?: GuideAnalysisTurn
 }
 

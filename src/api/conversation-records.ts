@@ -95,6 +95,7 @@ export interface TurnStep {
 }
 
 export interface TurnTrace {
+  startedAt?: string
   source?: string
   policy?: {
     event?: string
@@ -226,10 +227,15 @@ export async function getTurnFilterOptions(keyword?: string) {
   return data
 }
 
-export async function getTurnRecord(sessionId: string, id: string, keyword?: string) {
+export async function getTurnRecord(
+  sessionId: string,
+  id: string,
+  keyword?: string,
+  signal?: AbortSignal
+) {
   const { data } = await apiServerRequest.get<TurnDetailRecord>(
     `/conversation-records/records/${encodeURIComponent(sessionId)}/${encodeURIComponent(id)}`,
-    { params: { keyword } }
+    { params: { keyword }, signal }
   )
   return data
 }

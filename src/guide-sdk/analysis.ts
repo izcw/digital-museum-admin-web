@@ -17,11 +17,18 @@ export interface ClockRange {
   segments?: ClockRange[]
 }
 export interface TurnAnalytics {
+  [key: `playSegment${number}${'Start' | 'End'}Ms`]: number | undefined
+  inputReviewEndMs?: number
+  openingCandidateMs?: number
+  openingApprovedMs?: number
+  fullReviewEndMs?: number
   recognition?: number
   understanding?: number
   answerTextGeneration?: number
   synthesis?: number
   firstSound?: number
+  timelineOriginAt?: number
+  playbackEndMs?: number
   playbackMs?: number
   replyAudioMs?: number
   ready?: number
@@ -70,9 +77,13 @@ export interface TurnAnalytics {
   synthesisParts?: {
     kind: string
     durationMs?: number
+    startedAt?: number
+    endedAt?: number
     audioDurationMs?: number
     textChars?: number
     status?: string
+    dispatched?: boolean
+    queueMs?: number
     discarded?: boolean
   }[]
   resultWarning?: string
@@ -82,10 +93,19 @@ export interface GuideAnalysisTurn {
   number?: number | null
   status?: string
   trace?: {
+    startedAt?: string
     inputMode?: string
     analytics?: TurnAnalytics
     audio?: { durationMs?: number }
-    steps?: { stage: string; durationMs?: number; inputTokens?: number; outputTokens?: number }[]
+    steps?: {
+      stage: string
+      startedAt?: string
+      model?: string
+      status?: string
+      durationMs?: number
+      inputTokens?: number
+      outputTokens?: number
+    }[]
   } | null
 }
 

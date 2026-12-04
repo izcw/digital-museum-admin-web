@@ -21,8 +21,16 @@
             >{{ record.deviceCode || '设备未记录' }}</span
           >
         </p>
+        <p class="location session-info">
+          <span v-if="resumeCode"
+            >续聊码 <code>{{ resumeCode }}</code></span
+          >
+          <span v-if="record.sessionId"
+            >会话 ID <code>{{ record.sessionId }}</code></span
+          >
+        </p>
       </div>
-      <div class="turn-time">
+      <div v-if="record.askedAt || record.sessionStartedAt" class="turn-time">
         <span>{{ record.askedAt ? '提问时间' : '会话开始时间' }}</span>
         <time :datetime="record.askedAt || record.sessionStartedAt">
           {{ formatDateTime(record.askedAt || record.sessionStartedAt, unknown) }}
@@ -30,6 +38,9 @@
       </div>
     </header>
     <ElTabs v-model="tab" aria-label="问答详情视图">
+      <ElTabPane label="本轮分析" name="analysis" lazy
+        ><TurnAnalysis :live="live" :record="record"
+      /></ElTabPane>
       <ElTabPane label="问答与引用" name="answer">
         <details v-if="record.trace?.feedback?.length" class="visitor-feedback">
           <summary>访客反馈（{{ record.trace.feedback.length }}）</summary>
@@ -82,7 +93,7 @@
           @deleted="emit('deleted')"
         />
       </ElTabPane>
-      <ElTabPane label="录音与转写" name="input">
+      <ElTabPane label="录音转写" name="input">
         <section class="input-section" aria-label="原始录音">
           <h3>原始录音</h3>
           <dl class="audio-facts">
@@ -150,12 +161,12 @@
       <ElTabPane label="调用链路" name="pipeline">
         <TurnPipeline :record="record" />
       </ElTabPane>
-      <ElTabPane label="本轮分析" name="analysis" lazy><TurnAnalysis :record="record" /></ElTabPane>
     </ElTabs>
   </div>
 </template>
 
 <script setup lang="ts">
+  import type { LiveTurnClock } from '@/guide-sdk/turnTimeline'
   import { computed, ref } from 'vue'
   import { Monitor, School } from '@element-plus/icons-vue'
   import type { TurnDetailRecord, MemoryReference } from '@/api/conversation-records'
@@ -169,13 +180,15 @@
 
   const props = defineProps<{
     record: TurnDetailRecord
+    live?: LiveTurnClock
+    resumeCode?: string
     keyword?: string
     canBrowse?: boolean
     example?: boolean
     initialTab?: 'answer' | 'analysis'
   }>()
   const emit = defineEmits<{ 'open-source': [source: MemoryReference]; updated: []; deleted: [] }>()
-  const tab = ref<string>(props.initialTab || 'answer')
+  const tab = ref<string>(props.initialTab || 'analysis')
   const audioFailed = ref(false)
   const replyFailed = ref(false)
   const inputPlayer = ref<HTMLAudioElement>()
@@ -327,6 +340,11 @@
   .location {
     gap: 3px 14px;
     margin-top: 4px;
+  }
+
+  .session-info code {
+    overflow-wrap: anywhere;
+    user-select: all;
   }
 
   .location .el-icon {

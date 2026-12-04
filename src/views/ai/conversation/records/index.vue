@@ -217,13 +217,14 @@
         v-else-if="detail"
         :key="JSON.stringify([detail.sessionId, detail.id])"
         :record="detail"
+        :resume-code="detailResumeCode"
         :keyword="selection?.keyword"
         :can-browse="canBrowse"
         :example="selection?.example"
         :initial-tab="
-          route.query.turnId === detail.id && route.query.view === 'analysis'
-            ? 'analysis'
-            : 'answer'
+          selection?.keyword || previousTurns.length || route.query.view === 'answer'
+            ? 'answer'
+            : 'analysis'
         "
         @open-source="openSource"
         @updated="refreshTurn"
@@ -234,6 +235,8 @@
 </template>
 
 <script setup lang="ts">
+  import { debugVisits, debugVisitScope } from '../../digital/detail/debug-visit-directory'
+  import { useUserStore } from '@/store/modules/user'
   import { computed, onDeactivated, reactive, ref, shallowRef, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { ArrowLeft, ArrowRight, Search, Refresh } from '@element-plus/icons-vue'
@@ -365,6 +368,14 @@
   const detailLoading = ref(false)
   const detailError = ref(false)
   const detail = shallowRef<TurnDetailRecord>()
+
+  const user = useUserStore()
+  const detailResumeCode = computed(() => {
+    const record = detail.value
+    if (record?.trace?.source !== 'admin-debug') return undefined
+    const scope = debugVisitScope(user.info.userId ?? user.info.userName, user.info.schoolId)
+    return Array.from(debugVisits(scope)).find(([, id]) => id === record.sessionId)?.[0]
+  })
 
   function clearFilters() {
     deviceNumber.value = undefined

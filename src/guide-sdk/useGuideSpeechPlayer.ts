@@ -1,9 +1,15 @@
 import { nextTick, ref, shallowRef } from 'vue'
 import { indexSpeechWords, measureVoicing, spokenAt, type SpokenRange } from './speech-readalong'
 export interface GuidePlaybackMetrics {
+  [key: `playSegment${number}${'Start' | 'End'}Ms`]: number | undefined
+  openingGapMs?: number
+  bridgeGapMs?: number
+  firstAudioPacket?: number
+  packetToFirstSound?: number
   firstAnswerText?: number
   firstSoundMs?: number
   readyMs?: number
+  playbackEndMs?: number
   playbackMs?: number
   durationMs?: number
 }
@@ -33,17 +39,134 @@ export function useGuideSpeechPlayer(
   const durations = new Map<number, number>()
   let index = -1
   let waiting = false
+  let lastEndedAt: number | undefined
   let finished = false
   let complete = false
   let replayUrl = ''
   let measuring = false
   let automaticStart = true
   let durationReported = false
+  let packetAt: number | undefined
   let started = false
   let ready = false
   let playedMs = 0
   let playingSince: number | undefined
   let generation = 0
+  let stream: MediaSource | undefined
+  let streamUrl = ''
+  let buffer: SourceBuffer | undefined
+  let bufferedClips = 0
+  let appending = false
+  const streamClips: Blob[] = []
+  const segmentForChunk: number[] = []
+  let openingBytes = 0
+
+  let tracking: AbortController | undefined
+  let activeSegment = -1
+  const seenSegments = new Set<number>()
+  function markSegment(segment: number, at: number) {
+    if (!measuring || !started || segment === activeSegment) return
+    const values: GuidePlaybackMetrics = {}
+    if (activeSegment >= 0) values[`playSegment${activeSegment + 1}EndMs`] = at
+    activeSegment = segment
+    if (segment >= 0 && !seenSegments.has(segment)) {
+      seenSegments.add(segment)
+      values[`playSegment${segment + 1}StartMs`] = at
+    }
+    if (Object.keys(values).length) report(values)
+  }
+  let joined = 0
+  const gaps = [0, 0]
+  function trackJoins(el: HTMLAudioElement) {
+    if (!measuring || tracking || !stream) return
+    tracking = new AbortController()
+    const options = { signal: tracking.signal }
+    let waitingAt = 0,
+      boundary = -1
+    el.addEventListener(
+      'waiting',
+      () => {
+        if (!started || waitingAt) return
+        let end = 0
+        for (let i = 0; i < Math.min(clips.length, 2); i++) {
+          const duration = durations.get(i)
+          if (!duration) break
+          end += duration
+          if (Math.abs(el.currentTime - end) < 0.12) {
+            if (activeSegment === i) markSegment(-1, elapsed())
+            waitingAt = performance.now()
+            boundary = i
+            break
+          }
+        }
+      },
+      options
+    )
+    el.addEventListener(
+      'playing',
+      () => {
+        if (boundary >= 0) gaps[boundary] += performance.now() - waitingAt
+        waitingAt = 0
+        boundary = -1
+      },
+      options
+    )
+    for (const event of ['seeking', 'pause', 'ratechange'])
+      el.addEventListener(event, () => tracking?.abort(), options)
+  }
+  async function pumpStream() {
+    const target = buffer
+    const media = stream
+    if (!target || !media || appending || media.readyState !== 'open') return
+    const clip = streamClips[bufferedClips]
+    if (!clip) {
+      if (finished) media.endOfStream()
+      return
+    }
+    appending = true
+    try {
+      const bytes = await clip.arrayBuffer()
+      if (target === buffer) target.appendBuffer(bytes)
+    } catch {
+      if (target === buffer) playbackError()
+    }
+  }
+  function startStream() {
+    const media = new MediaSource()
+    stream = media
+    media.addEventListener(
+      'sourceopen',
+      () => {
+        if (media !== stream || buffer) return
+        try {
+          const target = media.addSourceBuffer('audio/mpeg')
+          buffer = target
+          target.mode = 'sequence'
+          target.addEventListener('error', () => {
+            if (target === buffer) playbackError()
+          })
+          target.addEventListener('updateend', () => {
+            if (target !== buffer) return
+            const segment = segmentForChunk[bufferedClips++]
+            if (target.buffered.length) {
+              const end = target.buffered.end(target.buffered.length - 1)
+              let prior = 0
+              for (let i = 0; i < segment; i++) prior += durations.get(i) || 0
+              durations.set(segment, end - prior)
+            }
+            appending = false
+            readyAudio()
+            void pumpStream()
+          })
+          void pumpStream()
+        } catch {
+          playbackError()
+        }
+      },
+      { once: true }
+    )
+    streamUrl = URL.createObjectURL(media)
+  }
 
   function stopHighlight() {
     if (animation !== undefined) cancelAnimationFrame(animation)
@@ -63,6 +186,30 @@ export function useGuideSpeechPlayer(
     let alignment = alignments[index]
     let position = el.currentTime
     let duration = el.duration
+    if (stream && index >= 0) {
+      for (let i = 0; i < durations.size; i++) {
+        const length = durations.get(i)!
+        if (position < length || i === durations.size - 1) {
+          if (measuring && tracking && !tracking.signal.aborted && i > joined && i <= 2) {
+            joined = i
+            report(
+              i === 1 ? { openingGapMs: Math.round(gaps[0]) } : { bridgeGapMs: Math.round(gaps[1]) }
+            )
+          }
+          // A waiting event can close the previous segment before the media cursor advances.
+          if (
+            !el.seeking &&
+            !tracking?.signal.aborted &&
+            (activeSegment >= 0 || !seenSegments.has(i))
+          )
+            markSegment(i, elapsed())
+          alignment = alignments[i]
+          duration = length
+          break
+        }
+        position -= length
+      }
+    }
     if (index < 0 && archiveAlignment) {
       alignment = archiveAlignment
       // After continuous playback the archive contains the same ordered clips.
@@ -81,7 +228,11 @@ export function useGuideSpeechPlayer(
         }
       }
     }
-    if (!alignment?.text) return stopHighlight()
+    if (!alignment?.text) {
+      spoken.value = undefined
+      if (stream && measuring) animation = requestAnimationFrame(updateHighlight)
+      return
+    }
     if (
       !el.seeking &&
       el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
@@ -132,6 +283,8 @@ export function useGuideSpeechPlayer(
     if (measuring) report({ playbackMs: Math.round(playedMs) })
   }
   function discardClips() {
+    markSegment(-1, elapsed())
+    seenSegments.clear()
     generation++
     stopHighlight()
     alignments.length = 0
@@ -139,10 +292,22 @@ export function useGuideSpeechPlayer(
     archiveAlignment = undefined
     stopClock()
     player.value?.pause()
+    tracking?.abort()
+    tracking = undefined
+    joined = gaps[0] = gaps[1] = 0
+    stream = buffer = undefined
+    if (streamUrl) URL.revokeObjectURL(streamUrl)
+    streamUrl = ''
+    bufferedClips = 0
+    appending = false
+    streamClips.length = 0
+    segmentForChunk.length = 0
+    openingBytes = 0
     audioUrl.value = ''
     for (const url of clips.splice(0)) URL.revokeObjectURL(url)
     durations.clear()
     index = -1
+    lastEndedAt = undefined
     waiting = finished = ready = false
     complete = false
     automaticStart = true
@@ -151,6 +316,7 @@ export function useGuideSpeechPlayer(
   }
   function release() {
     discardClips()
+    packetAt = undefined
     measuring = started = false
     playedMs = 0
   }
@@ -167,10 +333,11 @@ export function useGuideSpeechPlayer(
     const currentGeneration = generation
     waiting = false
     index = position
-    const url = (audioUrl.value = clips[position])
+    const url = (audioUrl.value = streamUrl || clips[position])
     await nextTick()
     if (currentGeneration !== generation || audioUrl.value !== url) return
     try {
+      if (player.value) trackJoins(player.value)
       await player.value?.play()
     } catch (e) {
       if (currentGeneration !== generation || audioUrl.value !== url) return
@@ -181,21 +348,42 @@ export function useGuideSpeechPlayer(
       } else if (!(e instanceof DOMException && e.name === 'AbortError')) playbackError()
     }
   }
-  function append(clip: Blob, text?: string) {
+  function append(clip: Blob, text?: string, packet = false) {
     if (finished) return
-    alignments.push({
-      text: nextOffset === undefined ? '' : text || '',
-      offset: nextOffset ?? 0,
-      blob: clip
-    })
-    nextOffset = nextOffset === undefined || !text ? undefined : nextOffset + text.length
-    clips.push(URL.createObjectURL(clip))
+    const canStream =
+      clip.type === 'audio/mpeg' &&
+      typeof MediaSource !== 'undefined' &&
+      MediaSource.isTypeSupported('audio/mpeg')
+    if (packet && !canStream) return
+    if (measuring && !started && packetAt === undefined) packetAt = elapsed()
+    const segment = clips.length
+    if (!segment && !stream && canStream) startStream()
+    if (!packet && openingBytes > clip.size) return playbackError()
+    if (!openingBytes) {
+      alignments.push({ text: nextOffset === undefined ? '' : text || '', offset: nextOffset ?? 0 })
+    }
+    let bytes = clip
+    if (packet) {
+      openingBytes += clip.size
+    } else {
+      if (openingBytes) bytes = clip.slice(openingBytes)
+      openingBytes = 0
+      alignments[segment].blob = clip
+      nextOffset = nextOffset === undefined || !text ? undefined : nextOffset + text.length
+      clips.push(URL.createObjectURL(clip))
+    }
+    if (stream && bytes.size) {
+      streamClips.push(bytes)
+      segmentForChunk.push(segment)
+      void pumpStream()
+    }
     if (index < 0 || waiting) void playClip(index + 1)
   }
   function readyAudio() {
     const el = activeElement()
     if (index < 0 || !el || el.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return
-    if (Number.isFinite(el.duration) && el.duration > 0) durations.set(index, el.duration)
+    if (!stream && Number.isFinite(el.duration) && el.duration > 0)
+      durations.set(index, el.duration)
     if (!measuring) return
     if (!finished || !complete) return
     if (!ready) {
@@ -212,13 +400,21 @@ export function useGuideSpeechPlayer(
     if (animation === undefined) animation = requestAnimationFrame(updateHighlight)
     state('playing')
     if (!measuring) return
+    const at = elapsed()
     if (!started && automaticStart) {
-      report({ firstSoundMs: elapsed() })
+      report({
+        firstSoundMs: at,
+        firstAudioPacket: packetAt,
+        packetToFirstSound: packetAt === undefined ? undefined : at - packetAt
+      })
       started = true
     }
+    if (!stream || !seenSegments.size) markSegment(index, at)
     playingSince ??= performance.now()
   }
   function endPlaylist() {
+    if (measuring && started && complete && lastEndedAt !== undefined)
+      report({ playbackEndMs: lastEndedAt })
     waiting = false
     measuring = false
     state('idle')
@@ -237,13 +433,16 @@ export function useGuideSpeechPlayer(
   }
   function pauseAudio(ended = false) {
     if (!activeElement()) return
+    if (ended) markSegment(-1, elapsed())
     stopHighlight()
     stopClock()
     if (!ended) {
       state('idle')
       return
     }
-    if (index >= 0 && index + 1 < clips.length) void playClip(index + 1)
+    lastEndedAt = elapsed()
+    if (stream) endPlaylist()
+    else if (index >= 0 && index + 1 < clips.length) void playClip(index + 1)
     else if (finished) endPlaylist()
     else {
       waiting = true
@@ -254,6 +453,7 @@ export function useGuideSpeechPlayer(
     finished = true
     complete = archived
     replayUrl = archiveUrl
+    if (stream) void pumpStream()
     if (complete) readyAudio()
     if (waiting || !clips.length) endPlaylist()
   }

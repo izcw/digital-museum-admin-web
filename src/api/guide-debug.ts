@@ -41,6 +41,7 @@ export interface DebugRequest {
   liveAsrReceipt?: string
 }
 export interface DebugTurn {
+  deviceNumber?: number
   turnId: string
   sessionId: string
   guideId?: string
@@ -71,7 +72,7 @@ export function cachedDebugSpeechUrl(id: string) {
 export interface SpeechStreamListener {
   onText?(text: string, question?: string): void
   onTurn(turn: DebugTurn): void
-  onAudio(clip: Blob, text?: string): void
+  onAudio(clip: Blob, text?: string, packet?: boolean): void
   onAudioReset(): void
 }
 function normalizeTurn(turn: DebugTurn): DebugTurn {
@@ -114,11 +115,12 @@ async function readSpeechStream(
       }
       return
     }
-    const text = sequence.audio(event)
+    const packet = event.type === 'opening-packet'
+    const text = packet ? sequence.packet(event) : sequence.audio(event)
     const data = atob(event.audio)
     const bytes = new Uint8Array(data.length)
     for (let i = 0; i < data.length; i++) bytes[i] = data.charCodeAt(i)
-    listener.onAudio(new Blob([bytes], { type: event.mime }), text)
+    listener.onAudio(new Blob([bytes], { type: event.mime }), text, packet)
   }
   try {
     for (;;) {
@@ -225,7 +227,12 @@ export function reportDebugPlayback(
   metrics: {
     firstAnswerText?: number
     readyMs?: number
+    firstAudioPacket?: number
+    packetToFirstSound?: number
+    openingGapMs?: number
+    bridgeGapMs?: number
     firstSoundMs?: number
+    playbackEndMs?: number
     playbackMs?: number
     durationMs?: number
   }

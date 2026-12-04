@@ -25,12 +25,15 @@
             v-model="search.keyword"
             clearable
             :prefix-icon="Search"
-            :placeholder="kind === 'prompt' ? '搜索规则名称或内容' : '搜索话术名称或文本'"
+            placeholder="搜索名称、标签或正文"
             :aria-label="kind === 'prompt' ? '搜索回答规则' : '搜索场景话术'"
           />
           <ElSelect v-model="search.status" clearable placeholder="全部状态" aria-label="筛选状态">
             <ElOption label="启用" value="enabled" />
             <ElOption label="停用" value="disabled" />
+          </ElSelect>
+          <ElSelect v-model="search.tag" clearable placeholder="全部标签" aria-label="筛选对话标签">
+            <ElOption v-for="tag in dialogueTags" :key="tag" :label="tag" :value="tag" />
           </ElSelect>
           <ElButton
             v-if="policy.canImport.value"
@@ -1246,6 +1249,32 @@
     }
   ]
   const activeSearch = computed(() => (isDialogue.value ? search.value : applied.value))
+  function dialogueTag(row: Row) {
+    if (kind.value === 'prompt')
+      return row.scene === '安全审核' ? '内容审核' : row.scene || '通用回答'
+    switch (row.event) {
+      case 'modernPolitics':
+      case 'modernWar':
+      case 'nationalSecurity':
+        return '时政与安全'
+      case 'violence':
+      case 'graphic':
+      case 'abuse':
+      case 'sensitive':
+        return '内容审核'
+      case 'serviceError':
+      case 'offline':
+      case 'timeout':
+        return '服务异常'
+      case 'recordingTooShort':
+        return '语音输入'
+      case 'noAnswer':
+        return '提问澄清'
+      default:
+        return '访客互动'
+    }
+  }
+  const dialogueTags = computed(() => [...new Set(rows.value.map(dialogueTag))])
   const filtered = computed(() => {
     const { keyword, status } = activeSearch.value
     const term = String(keyword || '')
@@ -1253,8 +1282,10 @@
       .toLowerCase()
     return rows.value.filter((r) => {
       if (status && r.status !== status) return false
+      if (isDialogue.value && search.value.tag && dialogueTag(r) !== search.value.tag) return false
       if (!term) return true
       const fields = [r.name, r.content, r.theme, r.scene, r.category]
+      if (isDialogue.value) fields.push(dialogueTag(r))
       if (kind.value === 'script')
         fields.push(r.spokenContent, scriptScopeName(r), scriptEventName(r))
       return fields.some((field) =>
@@ -1270,8 +1301,10 @@
       pagination.current * pagination.size
     )
   )
-  const hasSearch = computed(() => Boolean(activeSearch.value.keyword || activeSearch.value.status))
-  watch([() => search.value.keyword, () => search.value.status], () => {
+  const hasSearch = computed(() =>
+    Boolean(activeSearch.value.keyword || activeSearch.value.status || activeSearch.value.tag)
+  )
+  watch([() => search.value.keyword, () => search.value.status, () => search.value.tag], () => {
     if (isDialogue.value) pagination.current = 1
   })
   watch(
@@ -1380,22 +1413,33 @@
         { prop: 'welcome', label: '欢迎话术', minWidth: 150 },
         { prop: 'sessions', label: '累计会话', width: 100 }
       )
-    c.push({
-      prop: 'references',
-      label: '使用情况',
-      minWidth: 130,
-      formatter: (r: Row) =>
-        h(
-          ElButton,
-          {
-            link: true,
-            type: 'primary',
-            onClick: () =>
-              ElMessageBox.alert(references(kind.value, r.id).join('、') || '暂无引用', '引用对象')
-          },
-          () => `${references(kind.value, r.id).length} 个引用`
-        )
-    })
+    if (isDialogue.value)
+      c.push({
+        prop: 'dialogueTag',
+        label: '标签',
+        width: 120,
+        formatter: (r: Row) => h(ElTag, { type: 'info' }, () => dialogueTag(r))
+      })
+    else
+      c.push({
+        prop: 'references',
+        label: '使用情况',
+        minWidth: 130,
+        formatter: (r: Row) =>
+          h(
+            ElButton,
+            {
+              link: true,
+              type: 'primary',
+              onClick: () =>
+                ElMessageBox.alert(
+                  references(kind.value, r.id).join('、') || '暂无引用',
+                  '引用对象'
+                )
+            },
+            () => `${references(kind.value, r.id).length} 个引用`
+          )
+      })
     return [
       ...c,
       statusCol,

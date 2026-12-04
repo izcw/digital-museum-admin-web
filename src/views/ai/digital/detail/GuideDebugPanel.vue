@@ -24,7 +24,10 @@
       :visit-version="visitVersion"
       ref="settingsPanel"
       :state="settings"
-      :style="{ transform: 'scale(' + panelScale + ')' }"
+      :style="{
+        '--debug-scale': panelScale,
+        '--debug-height': available.height.value / panelScale + 'px'
+      }"
       @action="settingsAction"
     >
       <div
@@ -51,17 +54,6 @@
           :resume="restoreVisit"
         />
       </template>
-      <template #turn-actions>
-        <RouterLink
-          v-if="current && canViewRecords"
-          class="turn-record-link"
-          :to="{
-            name: 'AiConversationRecords',
-            query: { sessionId: current.sessionId, turnId: current.turnId }
-          }"
-          >查看本轮记录</RouterLink
-        >
-      </template>
       <audio
         v-if="audioUrl"
         ref="player"
@@ -77,17 +69,15 @@
         @ended="pauseAudio(true)"
         @error="playbackError"
       />
-      <template #analysis-link>
-        <RouterLink
-          v-if="current && canViewRecords"
-          class="analysis-link"
-          :to="{
-            name: 'AiConversationRecords',
-            query: { sessionId: current.sessionId, turnId: current.turnId, view: 'analysis' }
-          }"
-        >
-          查看完整分析
-        </RouterLink>
+      <template #turn-detail>
+        <DebugTurnDetail
+          :live-metrics="liveMetrics"
+          :live="liveClock"
+          :resume-code="current?.sessionId === sessionId ? resumeCode : undefined"
+          :turn="current"
+          :can-browse="canViewRecords"
+          :pending="locked"
+        />
       </template>
     </GuideInteractionSettings>
     <p
@@ -100,6 +90,9 @@
 </template>
 
 <script setup lang="ts">
+  import { debugVisitScope } from './debug-visit-directory'
+  import { noteCaption, type LiveTurnClock } from '@/guide-sdk/turnTimeline'
+  import DebugTurnDetail from './DebugTurnDetail.vue'
   import GuideInteractionSettings from '@/guide-sdk/GuideInteractionSettings.vue'
   import type { GuideSettingsAction, GuideSettingsState } from '@/guide-sdk/settings'
   import { sendGuideFeedback } from '@/api/guide-debug'
@@ -128,14 +121,11 @@
     const access = router.resolve({ name: 'AiConversationRecords' }).meta.conversationAccess
     return Array.isArray(access) && access.includes('sessions')
   })
-  const visitKey = () => {
-    const owner = user.info.userId ?? user.info.userName
-    return owner != null && owner !== ''
-      ? 'guide-debug-visit:' + owner + ':' + (user.info.schoolId ?? 'all')
-      : ''
-  }
+  const visitKey = () => debugVisitScope(user.info.userId ?? user.info.userName, user.info.schoolId)
   const {
+    sessionId,
     resumeCode,
+    liveMetrics,
     canResume,
     visitVersion,
     turns,
@@ -172,16 +162,19 @@
   const controls = computed<HTMLDetailsElement | undefined>(() => settingsPanel.value?.$el)
   const available = useElementSize(stage)
   const panel = useElementSize(controls, undefined, { box: 'border-box' })
-  const panelScale = computed(() =>
-    Math.max(
-      0,
-      Math.min(
-        1,
-        (available.width.value - 4) / (panel.width.value || 1),
-        (available.height.value - 4) / (panel.height.value || 1)
-      )
-    )
+  const questionCard = useElementSize(
+    computed(() => controls.value?.querySelector<HTMLElement>('.question-settings')),
+    undefined,
+    { box: 'border-box' }
   )
+  const panelScale = computed(() => {
+    const { width, height } = available
+    if (!width.value || !height.value) return 1
+    // The stage content box already excludes the equal top and bottom insets.
+    const sideBySide = width.value <= 840
+    const minimumHeight = 80 + questionCard.height.value + (sideBySide ? 0 : 200)
+    return Math.min(1, width.value / (panel.width.value || 1), height.value / minimumHeight)
+  })
   const mode = ref<DebugMode>('voice')
   const guide = computed(() => sceneState.identities.find((item) => item.id === props.guideId))
   const config = computed(() => guideConfiguration(props.guideId))
@@ -211,6 +204,14 @@
   )
   const capture = shallowRef<ReturnType<typeof captureDebugVoice>>(),
     recording = ref(false)
+  const liveClock = ref<LiveTurnClock>()
+  function freezeClock() {
+    if (liveClock.value && liveClock.value.finished === undefined)
+      liveClock.value.finished = performance.now()
+  }
+  watch([phase, streaming, capture], () => {
+    if (!capture.value && !streaming.value && phase.value === 'idle') freezeClock()
+  })
   const finalizingVoice = ref(false),
     liveText = ref(''),
     liveNotice = ref(''),
@@ -327,6 +328,7 @@
   ) {
     const character = guide.value
     if (!character || busy.value) return
+    if (!voice) liveClock.value = undefined
     localError.value = ''
     limited.value = false
     unavailable.value = []
@@ -470,6 +472,7 @@
   function startRecording() {
     if (mode.value !== 'voice' || locked.value) return
     reset()
+    liveClock.value = { started: performance.now() }
     current.value = undefined
     localError.value = ''
     limited.value = false
@@ -494,12 +497,18 @@
         if (!connected) {
           connected = true
           try {
+            if (liveClock.value) liveClock.value.asrStart = performance.now()
             live = openDebugAsr(
               request,
               (text) => {
-                if (capture.value === operation) liveText.value = text
+                if (capture.value === operation) {
+                  noteCaption(liveClock.value, liveText.value, text)
+                  liveText.value = text
+                }
               },
               (reason) => {
+                if (capture.value === operation && liveClock.value)
+                  liveClock.value.asrEnd = performance.now()
                 if (capture.value === operation)
                   liveNotice.value = reason + '。停止后将使用录音转写。'
               }
@@ -512,10 +521,12 @@
       },
       async onFinish(file, duration, releasedAt) {
         if (capture.value !== operation) return
+        if (liveClock.value) liveClock.value.released = releasedAt
         recording.value = false
         finalizingVoice.value = true
         const result = await live?.finish()
         if (capture.value !== operation) return
+        if (liveClock.value) liveClock.value.asrEnd ??= performance.now()
         const caption = result?.text || liveText.value
         releaseCapture()
         void send('voice', '', file, duration, {
@@ -540,6 +551,7 @@
         return
       }
       microphoneHint.value = ''
+      if (liveClock.value) liveClock.value.micReady = performance.now()
       recording.value = true
     })
   }
@@ -550,17 +562,22 @@
   }
   function finishRecording() {
     if (!capture.value || finalizingVoice.value) return
-    if (recording.value) capture.value?.stop()
-    else {
+    if (recording.value) {
+      if (liveClock.value && liveClock.value.released === undefined)
+        liveClock.value.released = performance.now()
+      capture.value?.stop()
+    } else {
       releasedWhileOpening = true
       microphoneHint.value = '已松开语音键，等待麦克风就绪。'
     }
   }
   function viewSavedTurn(id: string) {
     localError.value = microphoneHint.value = ''
+    liveClock.value = undefined
     selectTurn(id)
   }
   async function repeatFailedTurn() {
+    liveClock.value = undefined
     if (!previousAsrFailure.value) return retry()
     mode.value = 'voice'
     await nextTick()
@@ -571,6 +588,7 @@
     void cancel()
   }
   function clearDrafts() {
+    liveClock.value = undefined
     releaseCapture()
     localError.value = ''
     limited.value = false
@@ -792,10 +810,6 @@
 
   .context-note {
     color: var(--el-text-color-secondary);
-  }
-
-  .turn-record-link {
-    color: var(--el-color-primary);
   }
 
   .reply-player {

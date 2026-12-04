@@ -5,6 +5,10 @@ const transient = new Map<string, string>()
 
 // Only the opaque session ID is kept locally. All questions and answers are read
 // through the authenticated, school-scoped debug endpoint.
+export function debugVisitScope(owner?: string | number | null, school?: string | number | null) {
+  return owner != null && owner !== '' ? 'guide-debug-visit:' + owner + ':' + (school ?? 'all') : ''
+}
+
 export function debugVisits(scope: string) {
   const records = new Map<string, string>()
   if (!scope) return records

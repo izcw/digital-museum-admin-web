@@ -11,6 +11,11 @@ interface Snapshot {
   rows: ConfigRow[]
   inherited: boolean
 }
+function validateSnapshot(data: Snapshot) {
+  if (!data || !Array.isArray(data.rows) || typeof data.revision !== 'string')
+    throw new Error('对话配置接口返回了无效数据')
+  return data
+}
 export function useDialoguePolicy(kind: Ref<Kind>) {
   const user = useUserStore()
   const scope = computed(() =>
@@ -35,6 +40,7 @@ export function useDialoguePolicy(kind: Ref<Kind>) {
     try {
       const { data } = await apiServerRequest.get<Snapshot>('/dialogue-policy/' + section.value)
       if (request === token) {
+        validateSnapshot(data)
         rows.value = data.rows
         revision.value = data.revision
       }
@@ -55,6 +61,7 @@ export function useDialoguePolicy(kind: Ref<Kind>) {
         rows: next
       })
       if (request !== token) return false
+      validateSnapshot(data)
       rows.value = data.rows
       revision.value = data.revision
       return true

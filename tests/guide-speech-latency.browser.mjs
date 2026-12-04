@@ -3,13 +3,15 @@
 export function measureSpeechRelease() {
   const now = () => performance.timeOrigin + performance.now()
   if (window === window.top) {
-    const metrics = (window.speechReleaseMetrics = { visible: [], wire: [] })
-    for (const event of ['canplay', 'playing']) {
+    const metrics = (window.speechReleaseMetrics = { visible: [], wire: [], stalls: [] })
+    for (const event of ['canplay', 'playing', 'waiting', 'ended']) {
       document.addEventListener(
         event,
         ({ target }) => {
-          if (metrics.release && target.matches?.('audio[aria-label="回答语音"]'))
+          if (metrics.release && target.matches?.('audio[aria-label="回答语音"]')) {
+            if (event === 'waiting' && metrics.playing && !metrics.ended) metrics.stalls.push(now())
             metrics[event] ??= now()
+          }
         },
         true
       )

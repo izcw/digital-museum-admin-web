@@ -83,6 +83,7 @@ export function useDebugDialogue(storageKey: () => string) {
   const canRetry = computed(() => !!lastInput.value)
   let activeId = ''
   let requestOrigin = 0
+  const liveMetrics = shallowRef<TurnAnalytics>({})
   let playbackMetrics: TurnAnalytics = {}
   let pendingMetrics: Parameters<typeof reportDebugPlayback>[1] = {}
   const elapsed = () => Math.max(0, Math.round(performance.now() - requestOrigin))
@@ -147,10 +148,26 @@ export function useDebugDialogue(storageKey: () => string) {
     if (!activeId) return
     if (values.firstAnswerText !== undefined)
       playbackMetrics.firstAnswerText = values.firstAnswerText
+    if (values.openingGapMs !== undefined) playbackMetrics.splitHandoffGapMs = values.openingGapMs
+    if (values.bridgeGapMs !== undefined) playbackMetrics.bridgeHandoffGapMs = values.bridgeGapMs
+    if (values.firstAudioPacket !== undefined)
+      playbackMetrics.firstAudioPacket = values.firstAudioPacket
+    if (values.packetToFirstSound !== undefined)
+      playbackMetrics.packetToFirstSound = values.packetToFirstSound
     if (values.firstSoundMs !== undefined) playbackMetrics.firstSound = values.firstSoundMs
     if (values.readyMs !== undefined) playbackMetrics.ready = values.readyMs
+    if (values.playbackEndMs !== undefined) playbackMetrics.playbackEndMs = values.playbackEndMs
     if (values.playbackMs !== undefined) playbackMetrics.playbackMs = values.playbackMs
     if (values.durationMs !== undefined) playbackMetrics.replyAudioMs = values.durationMs
+    Object.assign(
+      playbackMetrics,
+      Object.fromEntries(
+        Object.entries(values).filter(([key]) =>
+          /^playSegment[1-9]\d{0,2}(?:Start|End)Ms$/.test(key)
+        )
+      )
+    )
+    liveMetrics.value = { ...playbackMetrics }
     Object.assign(pendingMetrics, values)
     if (current.value?.turnId === activeId) remember(current.value)
   }
@@ -159,6 +176,7 @@ export function useDebugDialogue(storageKey: () => string) {
     controller = undefined
     clearTimeout(monitor)
     playback.release()
+    liveMetrics.value = {}
     playbackMetrics = {}
     pendingMetrics = {}
     streaming.value = false
@@ -258,9 +276,9 @@ export function useDebugDialogue(storageKey: () => string) {
         onTurn(t) {
           if (!active.signal.aborted) remember(t)
         },
-        onAudio(blob, text) {
+        onAudio(blob, text, packet) {
           if (!active.signal.aborted)
-            playback.append(blob, text ?? (turn.audioReady ? turn.answer : undefined))
+            playback.append(blob, text ?? (turn.audioReady ? turn.answer : undefined), packet)
         },
         onAudioReset() {
           if (!active.signal.aborted) playback.discardClips()
@@ -341,6 +359,7 @@ export function useDebugDialogue(storageKey: () => string) {
     if (busy.value) return
     controller?.abort()
     playback.begin(true)
+    liveMetrics.value = {}
     playbackMetrics = {}
     pendingMetrics = {}
     streaming.value = false
@@ -382,8 +401,8 @@ export function useDebugDialogue(storageKey: () => string) {
                 metric({ firstAnswerText: elapsed() })
             } else if (t.status !== 'processing') playback.release()
           },
-          onAudio(clip, text) {
-            if (!active.signal.aborted) playback.append(clip, text)
+          onAudio(clip, text, packet) {
+            if (!active.signal.aborted) playback.append(clip, text, packet)
           },
           onAudioReset() {
             if (active.signal.aborted) return
@@ -446,6 +465,7 @@ export function useDebugDialogue(storageKey: () => string) {
     reset()
   })
   return {
+    liveMetrics,
     spoken: playback.spoken,
     sessionId,
     resumeCode,

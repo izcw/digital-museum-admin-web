@@ -15,7 +15,8 @@
         >
       </div>
     </dl>
-    <div v-if="bars.length" class="stages">
+    <GuideTurnTimeline :live="live" :key="record.id" :trace="record.trace" />
+    <div v-if="bars.length && !timeline.rows.length" class="stages">
       <h4>阶段耗时对比</h4>
       <div v-for="stage in bars" :key="stage.label" class="bar-row">
         <span>{{ stage.label }}</span
@@ -93,8 +94,11 @@
   </section>
 </template>
 <script setup lang="ts">
+  import type { LiveTurnClock } from '@/guide-sdk/turnTimeline'
   import { computed } from 'vue'
   import type { TurnAnalytics, TurnDetailRecord } from '@/api/conversation-records'
+  import GuideTurnTimeline from '@/guide-sdk/GuideTurnTimeline.vue'
+  import { turnTimeline } from '@/guide-sdk/turnTimeline'
   import MetricBreakdown from './MetricBreakdown.vue'
   import {
     count,
@@ -109,7 +113,8 @@
     usageBreakdown,
     usageTokens
   } from './analytics'
-  const props = defineProps<{ record: TurnDetailRecord }>()
+  const props = defineProps<{ record: TurnDetailRecord; live?: LiveTurnClock }>()
+  const timeline = computed(() => turnTimeline(props.record.trace))
   const data = computed(() => turnAnalysis(props.record))
   const breakdown = computed(() => usageBreakdown(data.value))
   const clock = (time?: number) =>

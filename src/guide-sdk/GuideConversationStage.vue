@@ -146,16 +146,7 @@
 </script>
 
 <template>
-  <section
-    class="digital-human-stage"
-    :aria-label="tr('数字人展示区域')"
-    :style="
-      volume === undefined
-        ? undefined
-        : { '--mic-scale': 0.12 + 0.88 * Math.max(0, Math.min(1, volume)) }
-    "
-    :class="{ 'has-mic-level': volume !== undefined }"
-  >
+  <section class="digital-human-stage" :aria-label="tr('数字人展示区域')">
     <TranscriptPanel
       v-if="question || rendered.length"
       :key="turnId || question"
@@ -186,6 +177,7 @@
     <VoiceControl
       v-if="voiceMode && (guide || $slots.figure)"
       :is-recording="recording"
+      :volume="volume"
       :is-answer-outputting="outputting"
       :transcript="transcript"
       :transcript-interval-ms="transcriptIntervalMs"
@@ -255,12 +247,6 @@
     font-size: 32px;
     color: #384e5d;
     text-align: center;
-  }
-
-  .has-mic-level :deep(.voice-record-button.is-recording .recording-wave i) {
-    transition: transform 65ms linear;
-    transform: scaleY(var(--mic-scale));
-    animation: none;
   }
 
   .selection-feedback,

@@ -23,7 +23,25 @@
           <dt>{{ label }}</dt>
           <dd>{{ isApplicable(key) ? duration(metrics[key]) : '不适用' }}</dd>
         </div>
+        <div v-if="known(metrics.openingCandidateMs) && known(metrics.openingApprovedMs)">
+          <dt>首句审核</dt
+          ><dd>{{ duration(metrics.openingApprovedMs! - metrics.openingCandidateMs!) }}</dd>
+        </div>
+        <div v-if="known(metrics.packetToFirstSound)"
+          ><dt>首包至播放</dt><dd>{{ duration(metrics.packetToFirstSound) }}</dd></div
+        >
+        <div v-if="known(metrics.splitHandoffGapMs)"
+          ><dt>首段接播停顿</dt><dd>{{ duration(metrics.splitHandoffGapMs) }}</dd></div
+        >
+        <div v-if="known(metrics.bridgeHandoffGapMs)"
+          ><dt>衔接段接播停顿</dt><dd>{{ duration(metrics.bridgeHandoffGapMs) }}</dd></div
+        >
       </dl>
+      <GuideTurnTimeline
+        :live="live"
+        :key="turn.trace?.startedAt ?? turn.number ?? undefined"
+        :trace="turn.trace"
+      />
       <table v-if="speechRows.length" class="speech-parts">
         <caption>分段播报</caption>
         <thead>
@@ -55,13 +73,16 @@
         </div>
       </dl>
     </template>
+    <GuideTurnTimeline v-else-if="live" :live="live" :trace="turn?.trace" />
     <p v-else class="analysis-empty" role="status">{{ emptyMessage }}</p>
     <slot />
   </details>
 </template>
 
 <script setup lang="ts">
+  import GuideTurnTimeline from './GuideTurnTimeline.vue'
   import { computed } from 'vue'
+  import type { LiveTurnClock } from './turnTimeline'
   import type { GuideAnalysisTurn } from './analysis'
   import {
     count,
@@ -75,7 +96,7 @@
     usageBreakdown
   } from './analysis'
 
-  const props = defineProps<{ turn?: GuideAnalysisTurn; pending?: boolean }>()
+  const props = defineProps<{ turn?: GuideAnalysisTurn; live?: LiveTurnClock; pending?: boolean }>()
   const detailStages = stages.filter(([key]) => key !== 'firstSound')
   const metrics = computed(() => turnAnalysis({ trace: props.turn?.trace ?? null }))
   const breakdown = computed(() => usageBreakdown(metrics.value))
@@ -107,6 +128,8 @@
   })
   const hasMetrics = computed(
     () =>
+      !!props.turn?.trace?.steps?.some((s) => s.startedAt) ||
+      !!metrics.value.stageRanges ||
       known(metrics.value.firstAnswerText) ||
       stages.some(([key]) => known(metrics.value[key])) ||
       speechRows.value.length > 0 ||

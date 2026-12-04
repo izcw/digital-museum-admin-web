@@ -51,10 +51,11 @@ export async function verifyGuideVisitors(browser, origin) {
     await page.goto(origin + '/debug-test', { waitUntil: 'domcontentloaded' })
     const frame = page.frameLocator('iframe[title="一体机数字人交互预览"]')
     const button = (name) => page.getByRole('button', { name, exact: true })
-    const controls = page.locator('details.visit-controls')
+    const controls = page.locator('.visit-controls')
     const guest = async () => {
       await controls.waitFor()
-      if ((await controls.getAttribute('open')) === null) await controls.locator('summary').click()
+      if ((await controls.locator('details').getAttribute('open')) === null)
+        await controls.locator('summary').click()
     }
     await button('文本问答').click()
     const q = '续聊验证专用问题'
@@ -66,10 +67,10 @@ export async function verifyGuideVisitors(browser, origin) {
       .getByText('这是一条供回归核验的回答。', { exact: true })
       .last()
       .waitFor()
-    await guest()
-    await button('查看本次续聊码').click()
+    await controls.locator('output').waitFor()
     const code = await controls.locator('output').innerText()
     assert.match(code, /^[A-Z\d]{12}$/)
+    await guest()
     await draft.fill('原访客未提交的草稿')
     await button('结束本次对话').click()
     await page.waitForFunction(

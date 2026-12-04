@@ -106,7 +106,12 @@
 </script>
 
 <template>
-  <details ref="panel" class="mode-panel" :open="initiallyOpen !== false">
+  <details
+    ref="panel"
+    class="mode-panel"
+    :class="{ 'split-cards': !!$slots['turn-detail'] }"
+    :open="initiallyOpen !== false"
+  >
     <summary class="panel-title"><strong>调试设置</strong></summary>
     <div class="settings-body">
       <div class="question-settings">
@@ -219,7 +224,11 @@
           </div>
         </section>
 
-        <div class="visit-tools">
+        <section class="visit-tools" aria-label="当前对话">
+          <div class="session-heading"
+            ><strong>当前对话</strong>
+            <button type="button" :disabled="state.busy" @click="newVisit">新对话</button>
+          </div>
           <div class="turn-tools">
             <select
               v-if="state.turns?.length"
@@ -235,44 +244,47 @@
             >
               <option v-for="t in state.turns" :key="t.id" :value="t.id">{{ t.label }}</option>
             </select>
-            <strong v-else>本次调试</strong>
-            <button type="button" :disabled="state.busy" @click="newVisit">新对话</button>
+            <div class="turn-buttons">
+              <button
+                v-if="state.canReplay"
+                type="button"
+                :disabled="state.busy"
+                @click="emit('action', { type: 'replay' })"
+                >{{ state.replayLabel || '播放回答' }}</button
+              >
+              <button
+                v-if="state.canRetry"
+                type="button"
+                :disabled="state.busy"
+                @click="emit('action', { type: 'retry' })"
+                >{{ state.retryLabel || '重试本轮' }}</button
+              >
+              <button
+                v-if="state.canCancel || state.busy || state.recording"
+                type="button"
+                @click="emit('action', { type: 'cancel' })"
+                >取消</button
+              >
+              <slot name="turn-actions" />
+            </div>
           </div>
-          <div class="turn-buttons">
-            <button
-              v-if="state.canReplay"
-              type="button"
-              :disabled="state.busy"
-              @click="emit('action', { type: 'replay' })"
-              >{{ state.replayLabel || '播放回答' }}</button
-            >
-            <button
-              v-if="state.canRetry"
-              type="button"
-              :disabled="state.busy"
-              @click="emit('action', { type: 'retry' })"
-              >{{ state.retryLabel || '重试本轮' }}</button
-            >
-            <button
-              v-if="state.canCancel || state.busy || state.recording"
-              type="button"
-              @click="emit('action', { type: 'cancel' })"
-              >取消</button
-            >
-            <slot name="turn-actions" />
-          </div>
+          <slot name="visitor" />
           <p v-if="state.status" class="status" role="status">{{ state.status }}</p>
           <p v-if="state.error" class="status" role="alert">{{ state.error }}</p>
           <slot />
-        </div>
+        </section>
       </div>
 
       <div class="session-analysis">
-        <slot name="visitor" />
-
-        <GuideTurnAnalysis :turn="state.analysisTurn" :pending="state.busy || state.recording">
-          <slot name="analysis-link" />
-        </GuideTurnAnalysis>
+        <slot name="turn-detail">
+          <GuideTurnAnalysis
+            :live="state.liveClock"
+            :turn="state.analysisTurn"
+            :pending="state.busy || state.recording"
+          >
+            <slot name="analysis-link" />
+          </GuideTurnAnalysis>
+        </slot>
       </div>
     </div>
   </details>
@@ -311,7 +323,7 @@
   }
 
   .mode-panel[open] {
-    width: 432px;
+    width: 480px;
     padding: 14px 18px;
   }
 
@@ -360,6 +372,81 @@
 
   .settings-body {
     padding-top: 12px;
+  }
+
+  .split-cards[open] {
+    display: flex;
+    flex-direction: column;
+    width: 580px;
+    height: var(--debug-height);
+    background: var(--panel-fill);
+    transform: scale(var(--debug-scale, 1));
+  }
+
+  .split-cards .question-settings,
+  .split-cards .session-analysis {
+    padding: 12px;
+    background: var(--panel-surface);
+    border: 1px solid var(--panel-line);
+    border-radius: 10px;
+  }
+
+  .split-cards[open]::details-content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .split-cards .settings-body {
+    flex: 1;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 10px;
+    align-content: stretch;
+    min-height: 0;
+  }
+
+  .split-cards .question-settings {
+    box-sizing: border-box;
+    gap: 14px;
+    align-self: start;
+    height: 416px;
+    padding: 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  .split-cards .reply-config {
+    padding: 10px 12px;
+    background: var(--panel-fill);
+    border-radius: 8px;
+  }
+
+  .split-cards .languages {
+    background: var(--panel-surface);
+  }
+
+  .split-cards .turn-buttons:empty {
+    display: none;
+  }
+
+  .split-cards .session-analysis {
+    grid-template-rows: minmax(0, 1fr);
+    align-content: stretch;
+    min-height: 0;
+  }
+
+  @container kiosk-stage (max-width: 840px) {
+    .mode-panel.split-cards[open] {
+      width: 840px;
+      max-width: none;
+    }
+
+    .split-cards .settings-body {
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    }
   }
 
   .settings-body strong {
@@ -579,15 +666,16 @@
   }
 
   .visit-tools {
-    padding-top: 14px;
-    border-top: 1px solid var(--panel-line);
+    padding: 12px;
+    border: 1px solid var(--panel-line);
+    border-radius: 9px;
   }
 
   .settings-body :slotted(.visit-controls) {
     box-sizing: border-box;
-    padding: 12px 14px;
-    background: var(--panel-fill);
-    border-radius: 9px;
+    padding-top: 8px;
+    margin-top: 10px;
+    border-top: 1px solid var(--panel-line);
   }
 
   .turn-tools select {
@@ -598,7 +686,19 @@
     text-overflow: ellipsis;
   }
 
-  .turn-tools button {
+  .session-heading {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .turn-tools:has(select),
+  .turn-tools:has(button) {
+    margin-top: 8px;
+  }
+
+  .session-heading button {
     flex-shrink: 0;
     color: var(--panel-accent);
     background: var(--panel-accent-fill);
@@ -612,8 +712,8 @@
     align-items: center;
   }
 
-  .turn-buttons:not(:empty) {
-    margin-top: 7px;
+  .turn-buttons:empty {
+    display: none;
   }
 
   .turn-buttons :slotted(a) {
@@ -646,7 +746,7 @@
   /* Use the width of short landscape previews before scaling their text down. */
   @container kiosk-stage (max-width: 840px) {
     .mode-panel[open]:has(.turn-analysis[open] .timings) {
-      width: 552px;
+      width: 584px;
       max-width: none;
     }
 

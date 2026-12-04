@@ -64,6 +64,7 @@ export default ({ mode }: { mode: string }) => {
           }
         },
         '/ai-debug': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },
+        '/dialogue-policy': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },
         '/guide-runtime': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },
         '/conversation-records': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },
         '/collections': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },

@@ -11,13 +11,11 @@
   }>()
   const tr = (text: string) => props.translate?.(text) ?? text
   const code = ref('')
-  const showCode = ref(false)
   const pending = ref(false)
   const error = ref('')
 
   function onToggle(event: Event) {
     if ((event.currentTarget as HTMLDetailsElement).open) return
-    showCode.value = false
     code.value = ''
     error.value = ''
   }
@@ -30,7 +28,6 @@
       if (restore) await props.resume(code.value.trim())
       else await props.lock()
       code.value = ''
-      showCode.value = false
     } catch (e) {
       error.value = e instanceof Error ? e.message : tr('操作未完成，请重试。')
     } finally {
@@ -40,32 +37,36 @@
 </script>
 
 <template>
-  <details v-if="resumeCode || canResume" class="visit-controls" @toggle="onToggle">
-    <summary>{{ tr('访客会话') }}</summary>
-    <div class="visit-content">
-      <div v-if="resumeCode" class="visit-actions">
-        <button type="button" :aria-expanded="showCode" @click="showCode = !showCode">
-          {{ tr(showCode ? '隐藏续聊码' : '查看本次续聊码') }}
-        </button>
-        <button type="button" :disabled="disabled || pending" @click="changeVisit(false)">
-          {{ tr('结束本次对话') }}
-        </button>
+  <div v-if="resumeCode || canResume" class="visit-controls">
+    <p v-if="resumeCode" class="current-code"
+      >{{ tr('续聊码') }} <output>{{ resumeCode }}</output></p
+    >
+    <details @toggle="onToggle">
+      <summary>
+        {{ tr('续聊与结束') }}
+      </summary>
+      <div class="visit-content">
+        <small>{{ tr('结束当前对话后，可在本机输入续聊码继续之前的对话。') }}</small>
+        <div v-if="resumeCode" class="visit-actions">
+          <button type="button" :disabled="disabled || pending" @click="changeVisit(false)">
+            {{ tr('结束本次对话') }}
+          </button>
+        </div>
+        <form v-if="canResume" @submit.prevent="changeVisit(true)">
+          <input
+            v-model.trim="code"
+            type="password"
+            :aria-label="tr('续聊码')"
+            autocomplete="off"
+            maxlength="32"
+            :placeholder="tr('输入本机续聊码')"
+          />
+          <button :disabled="!code || disabled || pending">{{ tr('继续对话') }}</button>
+        </form>
+        <p v-if="error" role="alert">{{ error }}</p>
       </div>
-      <output v-if="showCode && resumeCode">{{ resumeCode }}</output>
-      <form v-if="canResume" @submit.prevent="changeVisit(true)">
-        <input
-          v-model.trim="code"
-          type="password"
-          :aria-label="tr('续聊码')"
-          autocomplete="off"
-          maxlength="32"
-          :placeholder="tr('输入本机续聊码')"
-        />
-        <button :disabled="!code || disabled || pending">{{ tr('继续对话') }}</button>
-      </form>
-      <p v-if="error" role="alert">{{ error }}</p>
-    </div>
-  </details>
+    </details>
+  </div>
 </template>
 
 <style scoped>
@@ -78,6 +79,10 @@
   summary {
     width: fit-content;
     cursor: pointer;
+  }
+
+  .current-code {
+    margin: 0 0 6px;
   }
 
   .visit-content {
@@ -123,7 +128,7 @@
     letter-spacing: 0.12em;
   }
 
-  p {
+  p[role='alert'] {
     margin: 0;
     color: #b42318;
   }
