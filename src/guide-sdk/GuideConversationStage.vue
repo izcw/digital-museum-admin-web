@@ -4,6 +4,7 @@
   import { tr } from '@kiosk/services/ui-language'
   import TranscriptPanel from '@kiosk/features/digital-human/TranscriptPanel.vue'
   import VoiceControl from '@kiosk/features/digital-human/VoiceControl.vue'
+  import { answerGesture } from './answer-gesture'
   import GuideMotionPlayer from './GuideMotionPlayer.vue'
   import {
     citedAnswer,
@@ -21,13 +22,22 @@
       guideName?: string
       question?: string
       answer: AnswerContentBlock[]
+      mediaUrl?: (path: string) => string
       evidence?: StageEvidence[]
+      keyPoints?: (string | { text: string; color: string })[]
       speechLanguage?: string
+      recordedReplay?: boolean
+      replayReady?: boolean
       spoken?: SpokenRange
       textIntervalMs?: number
       session?: StageConversation
       recording: boolean
       outputting: boolean
+      motionPlan?: {
+        start: number
+        group: 'idle' | 'speaking' | 'greeting' | 'pointing' | 'emphasis' | 'farewell'
+      }[]
+      speechMotion?: 'auto' | 'idle' | 'speaking'
       speaking: boolean
       transcript?: string
       transcriptIntervalMs?: number
@@ -41,6 +51,7 @@
     start: []
     stop: [number, reason?: 'pointercancel']
     cancel: []
+    replay: [selection?: { start: number; end: number }]
     compose: [text: string]
     outputChange: [boolean]
   }>()
@@ -52,13 +63,7 @@
       (!guide.video && !Object.values(guide.motion || {}).some((group) => group?.length))
     )
       return ''
-    return JSON.stringify([
-      guide.id || guide.name,
-      guide.video,
-      guide.motion?.idle,
-      guide.motion?.listening,
-      guide.motion?.speaking
-    ])
+    return JSON.stringify([guide.id || guide.name, guide.video, guide.motion])
   })
 
   // Appending a new span leaves already visible text nodes and their highlights/selection intact.
@@ -74,16 +79,60 @@
       ? block.content.map((s) => s.text).join('')
       : undefined
   })
+  const motionGroup = computed(() => {
+    if (props.recording) return 'listening'
+    if (!props.speaking) return props.outputting ? 'thinking' : 'idle'
+    if (props.speechMotion && props.speechMotion !== 'auto') return props.speechMotion
+    if (
+      props.guide?.id !== 'zhi-jin' &&
+      !['pointing', 'greeting', 'emphasis', 'farewell'].some(
+        (key) =>
+          props.guide?.motion?.[key as 'pointing' | 'greeting' | 'emphasis' | 'farewell']?.length
+      )
+    )
+      return 'speaking'
+    const text =
+      plain.value ??
+      props.answer
+        .flatMap((block) =>
+          block.type === 'text' ? block.content.map((segment) => segment.text) : []
+        )
+        .join('')
+    return answerGesture(text, props.spoken?.start ?? 0)
+  })
+  // Estimate the read-along position at the next clip boundary. A short lead
+  // lets a pointing gesture start just before the phrase it introduces.
+  const plannedGroup = computed(() => {
+    const cues = props.motionPlan
+    if (
+      !cues?.length ||
+      props.recording ||
+      !props.speaking ||
+      (props.speechMotion && props.speechMotion !== 'auto')
+    )
+      return undefined
+    const cursor = props.spoken?.start ?? 0
+    const charsPerSecond = /^en/i.test(props.speechLanguage ?? '') ? 13 : 5
+    return (remaining: number) => {
+      const horizon = cursor + (remaining + 0.7) * charsPerSecond
+      let group: 'idle' | 'speaking' | 'greeting' | 'pointing' | 'emphasis' | 'farewell' = 'idle'
+      for (const cue of cues) {
+        if (cue.start > horizon) break
+        group = cue.group
+      }
+      return group
+    }
+  })
   watch(
     () => [props.turnId, props.question, plain.value, props.answer, props.evidence] as const,
     () => {
       const value = plain.value
-      const cited = props.evidence?.some(
-        (item) => item.cited && item.answerQuote && value?.includes(item.answerQuote)
-      )
+      const cited = props.evidence?.some((item) => item.cited)
       if (value === undefined || cited) {
         rendered.value =
-          value !== undefined && cited ? citedAnswer(value, props.evidence) : props.answer
+          value !== undefined && cited
+            ? citedAnswer(value, props.evidence, props.mediaUrl)
+            : props.answer
         previous = ''
         chunks = []
       } else {
@@ -153,7 +202,11 @@
       :guide-name="guideName || guide?.name || ''"
       :question="question || ''"
       :answer="rendered"
+      :key-points="keyPoints"
       :speech-language="speechLanguage"
+      :recorded-replay="recordedReplay"
+      :replay-ready="replayReady"
+      @replay="(selection) => emit('replay', selection)"
       :spoken="spoken"
       :text-interval-ms="textIntervalMs"
       @answer-output-change="emit('outputChange', $event)"
@@ -164,7 +217,8 @@
         v-if="guide && motionKey"
         :key="motionKey"
         :guide="guide"
-        :group="recording ? 'listening' : speaking ? 'speaking' : 'idle'"
+        :group="motionGroup"
+        :planned-group="plannedGroup"
       />
       <img
         v-else-if="guide?.avatar"
@@ -174,6 +228,7 @@
       />
       <p v-else class="guide-empty" role="status">{{ notice || tr('暂无可用数字人') }}</p>
     </slot>
+    <slot name="mouth-overlay" />
     <VoiceControl
       v-if="voiceMode && (guide || $slots.figure)"
       :is-recording="recording"

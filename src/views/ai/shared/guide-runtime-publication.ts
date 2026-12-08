@@ -7,7 +7,6 @@ import {
   type GuideRelease
 } from './scene-store'
 import { accessActionGroups, actionPlaylist, actionVideoUrl } from '../digital/detail/action-groups'
-import { debugKnowledge } from '../digital/detail/debug-knowledge'
 
 type PublishedGuide = {
   id: string
@@ -64,16 +63,13 @@ export async function publishRuntimeGuide(release: GuideRelease) {
   const welcomeLanguage = locale === 'en-US' ? 'en' : locale === 'yue-HK' ? 'yue' : 'zh'
   const translation = welcome?.translations?.[welcomeLanguage]
   const groups = await accessActionGroups(profile.id)
-  const [avatar, face, motion, knowledge] = await Promise.all([
+  const [avatar, face, motion] = await Promise.all([
     mediaAsset(profile.avatar),
     mediaAsset(profile.faceCloseup),
     actionPlaylist(groups, (item) =>
       mediaAsset(typeof item.source === 'string' ? actionVideoUrl(item) : item.source)
-    ),
-    debugKnowledge(home?.knowledgeIds || [], '', new AbortController().signal)
+    )
   ])
-  if (knowledge.unavailable.length)
-    throw new Error('无法读取知识文档：' + knowledge.unavailable.join('、'))
   const publicationId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
     n.toString(16).padStart(2, '0')
   ).join('')
@@ -110,7 +106,9 @@ export async function publishRuntimeGuide(release: GuideRelease) {
     voices: guideReplyLanguages.map((l) => ({
       language: l.locale,
       voiceId: byLanguage[l.value]?.voiceId || '',
-      voiceName: byLanguage[l.value]?.voiceName || ''
+      voiceName: byLanguage[l.value]?.voiceName || '',
+      age: byLanguage[l.value]?.age,
+      gender: byLanguage[l.value]?.gender
     })),
     chatModel: brain?.model,
     chatEndpoint: brain?.credentialToken ? brain.baseUrl : '',
@@ -118,7 +116,6 @@ export async function publishRuntimeGuide(release: GuideRelease) {
     speechModel: speech?.model,
     speechEndpoint: speech?.credentialToken ? speech.baseUrl : '',
     speechCredential: speech?.credentialToken || '',
-    knowledge: knowledge.libraries,
     publicationId
   }
   const schools = release.scope === 'all' ? [null] : release.schools.map((s) => Number(s.id))
@@ -137,7 +134,7 @@ export async function publishRuntimeGuide(release: GuideRelease) {
   if (!catalog.defaultGuideId || profile.id === sceneState.defaultGuideId)
     catalog.defaultGuideId = profile.id
   await store(catalog)
-  return { publicationId, limited: knowledge.limited }
+  return { publicationId }
 }
 export async function withdrawRuntimeGuide(release: GuideRelease) {
   if (!release.publicationId) return

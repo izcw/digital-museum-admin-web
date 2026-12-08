@@ -62,6 +62,7 @@ export interface MemoryReference {
 }
 
 export interface TurnEvidence {
+  sourceScope?: string
   libraryId?: string | number
   knowledgeBaseId?: string | number
   resourceId?: string | number
@@ -72,6 +73,8 @@ export interface TurnEvidence {
   version?: string
   locator?: string
   excerpt?: string
+  sourceType?: 'collection' | 'knowledge' | 'theme-clip'
+  media?: { type: 'image' | 'video'; src: string; title: string }[]
   answerQuote?: string
   cited?: boolean
   score?: number
@@ -95,6 +98,10 @@ export interface TurnStep {
 }
 
 export interface TurnTrace {
+  motionPlan?: {
+    start: number
+    group: 'idle' | 'speaking' | 'greeting' | 'pointing' | 'emphasis' | 'farewell'
+  }[]
   startedAt?: string
   source?: string
   policy?: {
@@ -112,12 +119,18 @@ export interface TurnTrace {
   transcript?: string
   normalizedQuestion?: string
   retrievalQuery?: string
+  answerMode?: 'direct' | 'generated'
+  historyMethod?: string
+  calendar?: string
+  calculations?: string[]
+  collectionStatistics?: { scope?: string; total: number }
   retrievalMethod?: string
   topK?: number
   contextRounds?: number
   audio?: { url?: string; durationMs?: number; format?: string }
   knowledgeBases?: string[]
   knowledgeBaseRefs?: { id: string | number; name: string }[]
+  keyPoints?: (string | { text: string; color: string })[]
   evidence?: TurnEvidence[]
   feedback?: { text: string; comment: string; at?: string }[]
   steps?: TurnStep[]
@@ -138,7 +151,14 @@ export interface UsageTurn {
   cost?: number | null
   status?: string
 }
+export interface TokenDay {
+  day: string
+  tokens: number
+  tokenTurns: number
+  turns: number
+}
 export interface UsageSummary {
+  tokenHistory?: { asOf: string; days: TokenDay[] }
   days?: { day: string; turns?: number | null; meanMs?: number | null }[]
   total: number
   totals?: {

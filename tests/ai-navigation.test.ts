@@ -251,3 +251,10 @@ test('each stats grant permits only its dimension and original bookmark, includi
     assert.equal(router.currentRoute.value.fullPath, '/ai/stats?school=3#details')
   }
 })
+test('platform model managers see the embedding model beside the chat model', () => {
+  const chat = { ...entry('LLM', '/ai/llm'), component: '/ai/llm' }
+  const model = { ...entry('AiModel', '/ai/model'), children: [chat] }
+  assert.equal(aiMenuEntries([model], true)[0].children?.[1]?.path, '/ai/model/embedding')
+  assert.deepEqual(aiMenuEntries([model], false)[0].children, [chat])
+  assert.deepEqual(aiMenuEntries([{ ...model, children: [] }], true)[0].children, [])
+})

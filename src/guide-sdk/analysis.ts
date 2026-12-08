@@ -26,6 +26,10 @@ export interface TurnAnalytics {
   understanding?: number
   answerTextGeneration?: number
   synthesis?: number
+  mouthDriveStart?: number
+  mouthFrameReady?: number
+  voiceOnset?: number
+  mouthFirstOpen?: number
   firstSound?: number
   timelineOriginAt?: number
   playbackEndMs?: number
@@ -156,6 +160,13 @@ export const stages = [
   ],
   ['synthesis', '语音合成', '各段合成请求的累计处理时间，并行请求分别计时'],
   ['firstSound', '首次出声', '实时语音从结束录音起计，其他模式从提交起计，直到播放器首次播放正文'],
+  [
+    'voiceOnset',
+    '语音首次发声',
+    '浏览器实际输出音轨的首个有声窗口；使用 512 个采样点检测，未采集时留空'
+  ],
+  ['mouthFrameReady', '口型首帧返回', '从本轮计时起点到收到第一帧口型数据，可能为闭口帧'],
+  ['mouthFirstOpen', '口型首次开口', '从本轮计时起点到首张已开口画面绘入预览的浏览器帧'],
   ['ready', '完整音频就绪', '实时语音从结束录音起计，其他模式从提交起计，直到完整回答音频可播放']
 ] as const
 export const speechPartNames: Record<string, string> = {

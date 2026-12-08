@@ -130,6 +130,7 @@
                 :value="type.value"
               />
             </ElSelect>
+            <VectorStatusFilter v-model="vectorFilter" show-changed />
             <div class="view-switch" role="group" aria-label="视图">
               <button
                 type="button"
@@ -148,6 +149,8 @@
                 ><ElIcon><List /></ElIcon
               ></button>
             </div>
+            <ContentIndexProgress kind="knowledge" />
+            <ElButton :loading="vectorBusy" @click="vectorize">一键向量</ElButton>
             <ElButton :icon="Plus" type="primary" @click="createInCategory">新建知识库</ElButton>
             <ElDropdown v-if="isLibraryRoute" trigger="click" placement="bottom-end">
               <ElButton :icon="MoreFilled">更多</ElButton>
@@ -166,7 +169,12 @@
           class="library-items"
           :class="{ 'list-view': view === 'list' }"
         >
-          <article v-for="row in filteredRows" :key="row.id" class="library-card">
+          <article
+            v-for="row in filteredRows"
+            :key="row.id"
+            class="library-card"
+            :class="{ dormant: row.status !== 'enabled' }"
+          >
             <button type="button" class="card-open" @click="emit('open', row)">
               <span class="card-symbol"
                 ><ElIcon><FolderOpened /></ElIcon
@@ -182,15 +190,15 @@
                 <span v-if="themeOf(row) === artifactTheme && row.artifactEra"
                   ><ElIcon><Clock /></ElIcon>{{ row.artifactEra }}</span
                 >
-                <span
+              </span>
+              <span class="card-summary">
+                <span class="file-count"
                   ><ElIcon><Document /></ElIcon>{{ fileCount(row) }} 个文件</span
                 >
+                <VectorStateBadge :state="vectorState(row)" />
               </span>
             </button>
             <div class="card-actions">
-              <span class="card-status" :class="{ enabled: row.status === 'enabled' }">{{
-                row.status === 'enabled' ? '已启用' : '已停用'
-              }}</span>
               <ElDropdown trigger="click" @command="onCommand(row, $event)">
                 <button type="button" class="more-button" :aria-label="row.name + '的操作'"
                   ><ElIcon><MoreFilled /></ElIcon
@@ -200,6 +208,7 @@
                     <ElDropdownItem command="open">查看资源</ElDropdownItem>
                     <ElDropdownItem command="edit">编辑知识库</ElDropdownItem>
                     <ElDropdownItem command="references">查看引用</ElDropdownItem>
+                    <ElDropdownItem command="verify">验证问答来源</ElDropdownItem>
                     <ElDropdownItem divided command="remove">删除知识库</ElDropdownItem>
                   </ElDropdownMenu></template
                 >
@@ -287,6 +296,11 @@
     type ConfigRow,
     type KnowledgeResource
   } from '../../shared/ai-store'
+  import { useLibraryVectors } from '../useLibraryVectors'
+  const { state: vectorState, busy: vectorBusy, vectorize } = useLibraryVectors()
+  import VectorStateBadge from '../../shared/VectorStateBadge.vue'
+  import VectorStatusFilter from '../../shared/VectorStatusFilter.vue'
+  import ContentIndexProgress from '../../shared/ContentIndexProgress.vue'
   import KnowledgeFaqView from './KnowledgeFaqView.vue'
   import KnowledgeCategoryList from './KnowledgeCategoryList.vue'
   import KnowledgeTagManager from '../tag/index.vue'
@@ -455,6 +469,7 @@
   )
   const view = ref<'grid' | 'list'>('grid')
   const fileType = ref('all')
+  const vectorFilter = ref('all')
   const status = ref<'all' | ConfigRow['status']>('all')
   const keyword = ref('')
   const categoryDialogOpen = ref(false)
@@ -462,7 +477,11 @@
   const categoryError = ref('')
   const categoryInput = ref<InputInstance>()
   const hasFilters = computed(
-    () => Boolean(keyword.value.trim()) || fileType.value !== 'all' || status.value !== 'all'
+    () =>
+      Boolean(keyword.value.trim()) ||
+      fileType.value !== 'all' ||
+      status.value !== 'all' ||
+      vectorFilter.value !== 'all'
   )
   const catalogMatches = computed(() => {
     const term = keyword.value.trim().toLocaleLowerCase()
@@ -471,7 +490,8 @@
         (category.value !== null && parentOf(row) !== category.value) ||
         (selectedSubcategory.value &&
           !matchesSubcategory(row, category.value, selectedSubcategory.value)) ||
-        (status.value !== 'all' && row.status !== status.value)
+        (status.value !== 'all' && row.status !== status.value) ||
+        (vectorFilter.value !== 'all' && vectorState(row).status !== vectorFilter.value)
       )
         return []
       const matchesLibrary =
@@ -518,6 +538,7 @@
     clearFilters()
   }
   function clearFilters() {
+    vectorFilter.value = 'all'
     keyword.value = ''
     status.value = 'all'
     fileType.value = 'all'
@@ -538,7 +559,24 @@
       categoryError.value = error instanceof Error ? error.message : '目录创建失败'
     }
   }
-  function onCommand(row: ConfigRow, command: string) {
+  async function onCommand(row: ConfigRow, command: string) {
+    if (command === 'verify') {
+      try {
+        const { apiServerRequest } = await import('@/api/auth')
+        const { data } = await apiServerRequest.get(
+          `/content-vectors/libraries/${row.id}/answer-source/current`
+        )
+        void ElMessageBox.alert(
+          data.revision
+            ? `当前可检索 · 版本 ${data.revision}\n《${data.title}》\n${data.excerpt}`
+            : '服务端当前没有可供问答检索的片段。',
+          '验证问答来源'
+        ).catch(() => {})
+      } catch {
+        ElMessage.error('读取服务端索引失败，请重试。')
+      }
+      return
+    }
     if (command === 'references') {
       void ElMessageBox.alert(
         references('knowledge', row.id).join('、') || '暂无引用',
@@ -830,9 +868,9 @@
     position: relative;
     min-width: 0;
     overflow: hidden;
-    background: var(--el-fill-color-lighter);
-    border: 1px solid var(--el-border-color-lighter);
-    border-radius: 9px;
+    background: var(--el-bg-color);
+    border: 1px solid var(--el-border-color-light);
+    border-radius: 10px;
     transition:
       border-color 0.16s,
       background-color 0.16s;
@@ -917,6 +955,10 @@
     gap: 7px;
     height: 28px;
     pointer-events: none;
+
+    .el-tag {
+      pointer-events: auto;
+    }
   }
 
   .more-button {
@@ -936,21 +978,57 @@
     }
   }
 
-  .card-status {
-    gap: 5px;
-    font-size: 12px;
-    color: var(--el-text-color-secondary);
+  .card-summary,
+  .file-count {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
 
-    &::before {
-      width: 5px;
-      height: 5px;
-      content: '';
-      background: var(--el-text-color-placeholder);
-      border-radius: 50%;
+  .card-summary {
+    justify-content: space-between;
+    padding-top: 10px;
+    font-size: 12px;
+    color: var(--el-text-color-regular);
+    border-top: 1px solid var(--el-border-color-lighter);
+  }
+
+  .dormant {
+    background: var(--el-fill-color-lighter);
+  }
+
+  .dormant .card-symbol {
+    color: var(--el-text-color-secondary);
+    background: var(--el-fill-color);
+  }
+
+  .library-items:not(.list-view) {
+    .card-open {
+      grid-template-columns: 32px minmax(0, 1fr);
+      gap: 9px;
+      align-content: start;
+      align-items: center;
     }
 
-    &.enabled::before {
-      background: var(--el-color-success);
+    .card-title {
+      padding-right: 24px;
+      overflow-wrap: anywhere;
+      white-space: normal;
+    }
+
+    .card-description,
+    .card-meta,
+    .card-summary {
+      grid-column: 1 / -1;
+    }
+
+    .card-description {
+      display: -webkit-box;
+      min-height: 3em;
+      color: var(--el-text-color-regular);
+      white-space: normal;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
     }
   }
 
@@ -959,10 +1037,18 @@
     gap: 6px;
 
     .card-open {
-      grid-template-columns: 30px minmax(90px, 1fr) minmax(90px, 1fr) minmax(125px, 0.7fr);
+      grid-template-columns: 30px minmax(90px, 1fr) minmax(90px, 1fr) minmax(125px, 0.7fr) minmax(
+          145px,
+          auto
+        );
       gap: 12px;
       align-items: center;
-      padding: 11px 118px 11px 14px;
+      padding: 11px 52px 11px 14px;
+    }
+
+    .card-summary {
+      padding: 0;
+      border: 0;
     }
 
     .card-meta {
@@ -977,7 +1063,7 @@
 
   @media (width <= 1050px) {
     .list-view .card-open {
-      grid-template-columns: 30px minmax(0, 1fr) minmax(120px, 0.7fr);
+      grid-template-columns: 30px minmax(0, 1fr) minmax(120px, 0.7fr) minmax(145px, auto);
     }
 
     .list-view .card-description {
@@ -1021,7 +1107,8 @@
       grid-template-columns: 30px minmax(0, 1fr);
     }
 
-    .list-view .card-meta {
+    .list-view .card-meta,
+    .list-view .card-summary {
       grid-column: 2;
     }
   }

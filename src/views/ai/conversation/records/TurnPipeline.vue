@@ -6,6 +6,7 @@
   >
     <header class="pipeline-heading">
       <h3>处理步骤</h3>
+      <span v-if="record.trace?.retrievalMethod">{{ record.trace.retrievalMethod }}</span>
       <span
         >总耗时 <strong>{{ duration(record.trace?.totalMs) }}</strong></span
       >
@@ -61,6 +62,7 @@
   const statusNames: Record<string, string> = {
     success: '成功',
     failed: '失败',
+    partial: '部分完成',
     skipped: '已跳过',
     timeout: '超时',
     cancelled: '已取消'

@@ -11,24 +11,9 @@
         <ElOption v-for="model in models" :key="model.id" :value="model.id" :label="model.name" />
       </ElSelect>
     </ElFormItem>
-    <ElFormItem label="知识库">
-      <ElSelect
-        :model-value="current.knowledgeIds"
-        multiple
-        filterable
-        placeholder="选择知识库"
-        aria-label="知识库"
-        @update:model-value="setKnowledge"
-      >
-        <ElOption
-          v-for="base in knowledgeBases"
-          :key="base.id"
-          :value="base.id"
-          :label="base.name"
-        />
-      </ElSelect>
-    </ElFormItem>
-    <p class="save-hint">修改自动保存到该数字人的所有场景，发布后生效。</p>
+    <p class="save-hint"
+      >模型设置自动保存，发布后生效。所有数字人共享已向量化的资料，包括已启用的知识库和已发布的藏品。</p
+    >
   </ElForm>
 </template>
 
@@ -45,15 +30,8 @@
   const models = computed(() =>
     aiState.models.filter((model) => model.status === 'enabled' && model.purpose === 'chat')
   )
-  const knowledgeBases = computed(() =>
-    aiState.knowledge.filter((base) => base.status === 'enabled')
-  )
-
   function setModel(id: number) {
     for (const scene of scenes.value) scene.modelId = id
-  }
-  function setKnowledge(ids: number[]) {
-    for (const scene of scenes.value) scene.knowledgeIds = [...ids]
   }
 </script>
 

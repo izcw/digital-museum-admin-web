@@ -7,6 +7,8 @@
           <p>统一维护藏品资料、展示图片与三维模型</p>
         </div>
         <div class="toolbar-actions">
+          <ContentIndexProgress kind="collections" />
+          <ElButton :loading="vectorSubmitting" @click="vectorizePublished">一键向量</ElButton>
           <ElButton @click="importVisible = true">
             <ArtSvgIcon icon="ri:upload-cloud-2-line" />导入资料包
           </ElButton>
@@ -66,6 +68,7 @@
             <ElOption label="包含 3D" value="3d" />
             <ElOption label="仅图片" value="image" />
           </ElSelect>
+          <VectorStatusFilter v-model="vectorFilter" />
           <ElSelect
             v-model="sortMode"
             aria-label="藏品排序"
@@ -193,6 +196,7 @@
               ><ElTag v-if="item.printable" type="success" size="small"
                 ><ArtSvgIcon icon="ri:printer-line" />可打印</ElTag
               ><span>{{ item.level }}</span>
+              <VectorStateBadge :state="collectionState(item)" />
               <button
                 class="collection-drag-handle"
                 type="button"
@@ -223,6 +227,12 @@
           {{ activeCollection.published ? '已发布 · 客户端可见' : '未发布 · 客户端不可见' }}
         </ElTag>
 
+        <section class="detail-block">
+          <ElButton @click="verifySource(activeCollection.id)">验证问答来源</ElButton>
+          <p v-if="sourceCheck?.id === activeCollection.id" style="white-space: pre-wrap">{{
+            sourceCheck.text
+          }}</p>
+        </section>
         <section class="detail-block">
           <div class="detail-title"
             ><h3>3D 资源</h3><span>{{ activeCollection.modelName || '暂无模型' }}</span></div
@@ -397,6 +407,11 @@
 </template>
 
 <script setup lang="ts">
+  import { apiServerRequest } from '@/api/auth'
+  import VectorStateBadge from '../../ai/shared/VectorStateBadge.vue'
+  import VectorStatusFilter from '../../ai/shared/VectorStatusFilter.vue'
+  import { isAxiosError } from 'axios'
+  import ContentIndexProgress from '../../ai/shared/ContentIndexProgress.vue'
   import { VueDraggable } from 'vue-draggable-plus'
   import { mergeCollectionOrder } from './collection-order'
   import { ElMessage, ElMessageBox, type UploadFile } from 'element-plus'
@@ -406,6 +421,7 @@
   import {
     deleteCollectionRequest,
     fetchCollections,
+    verifyAnswerSource,
     importCollectionPackage,
     updateCollection,
     reorderCollections
@@ -469,8 +485,23 @@
   const periodFilter = ref('')
   const museumFilter = ref('')
   const modelFilter = ref<'all' | '3d' | 'image'>('all')
+  const vectorFilter = ref('all')
   const detailVisible = ref(false)
   const activeCollection = ref<CollectionItem>()
+  const sourceCheck = ref<{ id: string; text: string }>()
+  async function verifySource(id: string) {
+    try {
+      const data = await verifyAnswerSource(id)
+      sourceCheck.value = {
+        id,
+        text: data.published
+          ? `当前可引用 · 版本 ${data.revision}\n${data.excerpt}`
+          : '当前未发布，数字人无法引用该藏品。'
+      }
+    } catch {
+      sourceCheck.value = { id, text: '读取失败，请重试。' }
+    }
+  }
   const importVisible = ref(false)
   const importUploadKey = ref(0)
   const selectedPackage = ref<File>()
@@ -506,6 +537,7 @@
         ]
         return (
           item.published === (publishStatusTab.value === 'published') &&
+          (vectorFilter.value === 'all' || collectionState(item).status === vectorFilter.value) &&
           (activeCategory.value === '全部' || item.category === activeCategory.value) &&
           (!periodFilter.value || item.period === periodFilter.value) &&
           (!museumFilter.value || item.museum === museumFilter.value) &&
@@ -544,7 +576,100 @@
     ]
   })
 
+  type VectorProgress = { id: string; ready: number; total: number; failure?: string }
+  const progress = shallowRef<Map<string, VectorProgress>>()
+  const modelConfigured = ref(false)
+  const progressFailed = ref(false)
+  let request = 0
+  let progressTimer: ReturnType<typeof setInterval> | undefined
+  const vectorSubmitting = ref(false)
+  async function vectorizePublished() {
+    if (vectorSubmitting.value) return
+    vectorSubmitting.value = true
+    try {
+      const { data } = await apiServerRequest.post<{ pending: number }>(
+        '/content-vectors/collections/vectorize'
+      )
+      if (data.pending) ElMessage.success(`已提交 ${data.pending} 件已发布藏品，进度会自动更新`)
+      else ElMessage.info('当前没有需要向量化的已发布藏品')
+      await refreshProgress()
+    } catch (error) {
+      ElMessage.error(
+        isAxiosError(error) && typeof error.response?.data?.message === 'string'
+          ? error.response.data.message
+          : '提交向量化失败，请重试'
+      )
+    } finally {
+      vectorSubmitting.value = false
+    }
+  }
+  async function refreshProgress() {
+    const version = ++request
+    try {
+      const { data } = await apiServerRequest.get<{ rows: VectorProgress[]; configured: boolean }>(
+        '/content-vectors/progress/collections'
+      )
+      if (version !== request) return
+      progress.value = new Map(data.rows.map((row) => [row.id, row]))
+      modelConfigured.value = data.configured
+      progressFailed.value = false
+    } catch {
+      if (version === request) progressFailed.value = true
+    }
+  }
+  function collectionState(item: CollectionItem) {
+    if (!item.published)
+      return { status: 'skipped' as const, label: '未发布 · 跳过', type: 'info' as const }
+    if (progressFailed.value)
+      return { status: 'unavailable' as const, label: '状态读取失败', type: 'danger' as const }
+    if (!progress.value)
+      return { status: 'loading' as const, label: '读取状态中', type: 'info' as const }
+    const row = progress.value.get(item.id)
+    if (!modelConfigured.value)
+      return {
+        status: 'pending' as const,
+        label: '未向量化',
+        type: 'info' as const,
+        detail: '请先配置向量模型'
+      }
+    if (row?.failure)
+      return {
+        status: 'failed' as const,
+        label: '向量化失败',
+        type: 'danger' as const,
+        detail: row.failure
+      }
+    if (row?.total && row.ready === row.total)
+      return {
+        status: 'ready' as const,
+        label: '已向量化',
+        type: 'success' as const,
+        detail: row.ready + ' 个片段已就绪'
+      }
+    if (row?.ready)
+      return {
+        status: 'processing' as const,
+        label: '向量化中 ' + row.ready + '/' + row.total,
+        type: 'warning' as const
+      }
+    return { status: 'pending' as const, label: '等待向量化', type: 'warning' as const }
+  }
+  function startProgress() {
+    progressTimer ??= setInterval(() => {
+      if (!document.hidden) void refreshProgress()
+    }, 5000)
+  }
+  function stopProgress() {
+    clearInterval(progressTimer)
+    progressTimer = undefined
+    ++request
+  }
+  onMounted(startProgress)
+  onActivated(startProgress)
+  onDeactivated(stopProgress)
+  onBeforeUnmount(stopProgress)
   async function loadCollections() {
+    void refreshProgress()
     loading.value = true
     try {
       collections.value = await fetchCollections()
@@ -575,6 +700,7 @@
     periodFilter.value = ''
     museumFilter.value = ''
     modelFilter.value = 'all'
+    vectorFilter.value = 'all'
   }
 
   function openDetail(item: CollectionItem) {
@@ -848,7 +974,7 @@
 
   .filters {
     display: grid;
-    grid-template-columns: minmax(210px, 1.5fr) repeat(4, minmax(130px, 1fr));
+    grid-template-columns: minmax(180px, 1.5fr) repeat(5, minmax(110px, 1fr));
     gap: 10px;
     width: min(980px, 64vw);
   }

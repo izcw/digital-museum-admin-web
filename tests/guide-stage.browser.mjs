@@ -168,27 +168,90 @@ export async function verifyGuideStage(browser, origin) {
     const citation = frame.getByRole('button', { name: '灯体中空', exact: true })
     await citation.click()
     assert.equal(await frame.locator('.text-selection-mark--blue').innerText(), '灯体中空')
-    await frame
-      .locator('.text-citation-popover')
-      .getByText(/宫灯资料.md/)
-      .waitFor()
     const popover = frame.locator('.text-citation-popover')
-    assert.match(await popover.innerText(), /馆藏图录.pdf/)
-    assert.ok(
-      await popover.evaluate((el) => {
-        const bounds = el.getBoundingClientRect()
-        return bounds.bottom <= innerHeight && bounds.left >= 0 && bounds.right <= innerWidth
-      }),
-      'all citations stay inside the preview'
+    assert.deepEqual(await popover.locator('.media-source').allTextContents(), [
+      '引用来源：「知识库」 · 《金属类》',
+      '引用来源：「知识库」 · 《博物馆图录》'
+    ])
+    const picture = '/collections/published/lamp/assets/gallery/cover.png'
+    const video = '/guide-runtime/assets/' + 'a'.repeat(64)
+    await page.route('**' + picture, (route) =>
+      route.fulfill({
+        contentType: 'image/gif',
+        body: Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64')
+      })
     )
-    await popover.evaluate((el) => {
-      el.scrollTop = el.scrollHeight
-    })
-    await page.waitForTimeout(50)
-    assert.ok(
-      await popover.evaluate((el) => el.scrollTop > 0),
-      'visitors can read the rest of a long citation'
+    await page.route('**' + video, (route) =>
+      route.fulfill({
+        path: 'public/digital-human/actions/a-yang-idle-01.webm',
+        contentType: 'video/webm'
+      })
     )
+    state.turn.instant = true
+    const originalReply = state.turn.reply
+    const introduction = '呢件清釉下花鸟纹瓷尊，系一件清代嘅瓷器。'
+    const technique = '你可以留意花鸟纹的绘制工艺。'
+    state.turn.reply = [introduction, technique, '还想了解什么？'].join('\n\n')
+    state.turn.sources = [
+      {
+        cited: true,
+        sourceType: 'collection',
+        document: '清釉下花鸟纹瓷尊',
+        answerQuote: introduction,
+        media: [
+          { type: 'image', src: picture, title: '宫灯正面' },
+          { type: 'image', src: picture.replace('cover', 'detail'), title: '局部图' }
+        ]
+      },
+      {
+        cited: true,
+        sourceType: 'theme-clip',
+        document: '工艺资料',
+        answerQuote: technique,
+        media: [{ type: 'video', src: video, title: '工艺演示' }]
+      },
+      {
+        cited: false,
+        document: '未采用的资料',
+        media: [{ type: 'image', src: picture, title: '跳过' }]
+      }
+    ]
+    await sync()
+    await frame.getByRole('button', { name: '清釉下花鸟纹瓷尊', exact: true }).click()
+    assert.equal(await popover.innerText(), '引用来源：「藏品」 · 《清釉下花鸟纹瓷尊》')
+    assert.equal(
+      (await frame.locator('.answer-rich-text').allTextContents()).join(''),
+      state.turn.reply
+    )
+    assert.deepEqual(
+      await frame
+        .locator('.answer-content > :is(.answer-text,.answer-image,.answer-video)')
+        .evaluateAll((els) => els.map((el) => el.className)),
+      ['answer-text', 'answer-image', 'answer-text', 'answer-video', 'answer-text']
+    )
+    await frame.locator('.answer-image img[alt="宫灯正面"]').waitFor()
+    assert.equal(await frame.locator('.answer-image').count(), 1)
+    assert.equal(
+      await frame
+        .locator('.answer-image img[alt="宫灯正面"]')
+        .evaluate((el) => getComputedStyle(el).objectFit),
+      'contain'
+    )
+    assert.equal(await frame.locator('.answer-video video').getAttribute('src'), origin + video)
+    assert.equal(
+      await frame.locator('.answer-image .media-source').innerText(),
+      '引用来源：「藏品」 · 《清釉下花鸟纹瓷尊》'
+    )
+    assert.equal(
+      await frame.locator('.answer-video .media-source').innerText(),
+      '引用来源：「主题片段」 · 《工艺资料》'
+    )
+    await frame.locator('.answer-image button').click()
+    await frame.getByRole('button', { name: '关闭弹窗' }).click()
+    await frame.locator('.answer-video button.answer-media-trigger').click()
+    await frame.locator('dialog video').waitFor()
+    await frame.getByRole('button', { name: '关闭弹窗' }).click()
+    state.turn.reply = originalReply
     // Read from the answer itself, including when the growing reply exceeds its viewport.
     state.turn.sources = []
     state.turn.instant = true

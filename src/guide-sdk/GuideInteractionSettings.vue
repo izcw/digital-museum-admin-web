@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import { computed, nextTick, onBeforeUnmount, reactive, ref, useId, watch } from 'vue'
+  import VoiceAvatar from './VoiceAvatar.vue'
   import GuideMicrophoneInput from './GuideMicrophoneInput.vue'
   import GuideTurnAnalysis from './GuideTurnAnalysis.vue'
   import type { GuideMode, GuideSettingsAction, GuideSettingsState } from './settings'
@@ -41,13 +42,6 @@
     editor.value?.focus({ preventScroll: true })
   }
   defineExpose({ compose })
-  const voiceHue = computed(() => {
-    let hue = 205
-    for (const character of props.state.voiceName || '') {
-      hue = (hue * 31 + character.codePointAt(0)!) % 360
-    }
-    return hue
-  })
   watch(
     () => props.state.transcript,
     () => {
@@ -133,9 +127,10 @@
           </div>
           <div class="reply-row">
             <strong>回复音色</strong>
-            <span class="voice-name" :style="{ '--voice-hue': voiceHue }">{{
-              state.voiceName || '服务端默认音色'
-            }}</span>
+            <span class="voice-name">
+              <VoiceAvatar :age="state.voiceAge" :gender="state.voiceGender" aria-hidden="true" />
+              {{ state.voiceName || '服务端默认音色' }}
+            </span>
           </div>
         </div>
 
@@ -516,16 +511,9 @@
     overflow-wrap: anywhere;
   }
 
-  .voice-name::before {
-    flex: 0 0 17px;
+  .voice-name .voice-symbol {
+    width: 17px;
     height: 17px;
-    content: '';
-    background: linear-gradient(
-      135deg,
-      hsl(var(--voice-hue) 86% 75%),
-      hsl(calc(var(--voice-hue) + 36) 73% 57%)
-    );
-    border-radius: 50%;
   }
 
   .heading {

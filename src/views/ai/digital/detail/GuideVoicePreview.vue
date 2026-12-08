@@ -190,7 +190,7 @@
     type ModelVoice,
     type VoiceCatalog
   } from '@/api/ai-models'
-  import VoiceAvatar from '../../shared/VoiceAvatar.vue'
+  import VoiceAvatar from '@/guide-sdk/VoiceAvatar.vue'
   import VoiceList from '../../llm/components/voice-list.vue'
 
   const props = withDefaults(

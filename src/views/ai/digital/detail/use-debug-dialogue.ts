@@ -60,7 +60,10 @@ function newDebugId() {
     hex.slice(20)
   ].join('-')
 }
-export function useDebugDialogue(storageKey: () => string) {
+export function useDebugDialogue(
+  storageKey: () => string,
+  mouth?: import('./use-ayang-mouth').AyangAnimation
+) {
   const sessionId = ref('')
   const resumeCode = ref('')
   const canResume = ref(false)
@@ -76,6 +79,7 @@ export function useDebugDialogue(storageKey: () => string) {
       (streaming.value && !current.value)
   )
   const pendingQuestion = ref('')
+  const motionPlan = shallowRef<NonNullable<DebugTurn['trace']>['motionPlan']>()
   const streamingAnswer = ref('')
   const streamingId = ref('')
   let controller: AbortController | undefined
@@ -95,7 +99,8 @@ export function useDebugDialogue(storageKey: () => string) {
     },
     (message) => {
       error.value = message
-    }
+    },
+    mouth
   )
   const { audioUrl, player, readyAudio, playing, pauseAudio, playbackError } = playback
   let monitor = 0
@@ -146,6 +151,13 @@ export function useDebugDialogue(storageKey: () => string) {
   }
   function metric(values: Parameters<typeof reportDebugPlayback>[1]) {
     if (!activeId) return
+    for (const key of [
+      'mouthDriveStart',
+      'mouthFrameReady',
+      'voiceOnset',
+      'mouthFirstOpen'
+    ] as const)
+      if (values[key] !== undefined) playbackMetrics[key] = values[key]
     if (values.firstAnswerText !== undefined)
       playbackMetrics.firstAnswerText = values.firstAnswerText
     if (values.openingGapMs !== undefined) playbackMetrics.splitHandoffGapMs = values.openingGapMs
@@ -366,6 +378,7 @@ export function useDebugDialogue(storageKey: () => string) {
     const active = new AbortController()
     controller = active
     if (!retry) activeId = input.turnId || nextTurn().turnId
+    motionPlan.value = undefined
     streamingId.value = activeId
     streamingAnswer.value = ''
     lastInput.value = input
@@ -384,6 +397,13 @@ export function useDebugDialogue(storageKey: () => string) {
         input.file,
         active.signal,
         {
+          mouthMotion: mouth?.motion(),
+          onMouth(event) {
+            if (!active.signal.aborted) mouth?.receive(event)
+          },
+          onMotionPlan(cues) {
+            if (!active.signal.aborted) motionPlan.value = cues
+          },
           onText(text, question) {
             if (active.signal.aborted) return
             streamingAnswer.value = text
@@ -406,6 +426,7 @@ export function useDebugDialogue(storageKey: () => string) {
           },
           onAudioReset() {
             if (active.signal.aborted) return
+            motionPlan.value = undefined
             playback.discardClips()
             streamingAnswer.value = ''
             phase.value = 'asking'
@@ -466,6 +487,14 @@ export function useDebugDialogue(storageKey: () => string) {
   })
   return {
     liveMetrics,
+    noteMouth(
+      key: 'mouthDriveStart' | 'mouthFrameReady' | 'voiceOnset' | 'mouthFirstOpen',
+      at: number
+    ) {
+      if (playbackMetrics[key] === undefined)
+        metric({ [key]: Math.max(0, Math.round(at - requestOrigin)) })
+    },
+    recordingClock: playback.recordingClock,
     spoken: playback.spoken,
     sessionId,
     resumeCode,
@@ -479,6 +508,7 @@ export function useDebugDialogue(storageKey: () => string) {
     audioUrl,
     player,
     pendingQuestion,
+    motionPlan,
     streamingAnswer,
     streaming,
     streamingId,

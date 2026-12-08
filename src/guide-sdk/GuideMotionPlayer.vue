@@ -3,7 +3,11 @@
   import { createVideoTransport } from '@kiosk/features/digital-human/video-transport'
   import type { StageGuide, MotionGroup } from './stage-conversation'
 
-  const props = defineProps<{ guide: StageGuide; group: MotionGroup }>()
+  const props = defineProps<{
+    guide: StageGuide
+    group: MotionGroup
+    plannedGroup?: (remaining: number) => MotionGroup
+  }>()
   const first = ref<HTMLVideoElement>()
   const second = ref<HTMLVideoElement>()
   const visible = ref(false)
@@ -11,6 +15,7 @@
     const motion = props.guide.motion
     const idle = motion?.idle?.filter(Boolean) || []
     return {
+      ...motion,
       idle: idle.length ? idle : props.guide.video ? [props.guide.video] : [],
       listening: motion?.listening?.filter(Boolean) || [],
       speaking: motion?.speaking?.filter(Boolean) || []
@@ -21,10 +26,18 @@
   let active: { group: MotionGroup; index: number; source: string } | undefined
 
   function next(advance: boolean) {
-    const desired = props.group
-    const groups: MotionGroup[] = desired === 'idle' ? ['idle'] : [desired, 'idle']
+    const video = [first.value, second.value].find((el) => el?.dataset.current === 'true')
+    const remaining =
+      video && Number.isFinite(video.duration) ? Math.max(0, video.duration - video.currentTime) : 0
+    const desired = props.plannedGroup?.(remaining) ?? props.group
+    const groups: MotionGroup[] =
+      desired === 'idle'
+        ? ['idle']
+        : ['greeting', 'pointing', 'emphasis', 'farewell'].includes(desired)
+          ? [desired, 'speaking', 'idle']
+          : [desired, 'idle']
     for (const group of groups) {
-      const sources = clips.value[group]
+      const sources = clips.value[group] ?? []
       const start = active?.group === group ? active.index + Number(advance) : 0
       for (let offset = 0; offset < sources.length; offset++) {
         const index = (start + offset) % sources.length
@@ -48,17 +61,21 @@
       transport.play(item.source)
     }
   }
-  watch(
-    () => props.group,
-    () => play()
-  )
+  function prepareFollowing() {
+    const current = [first.value, second.value].find((el) => el?.dataset.current === 'true')
+    const following = next(true)
+    if (!current || !following) return
+    current.loop = following.source === active?.source
+    if (!current.loop) transport?.preload(following.source)
+  }
+  watch(clips, prepareFollowing)
+  watch([() => props.group, () => props.plannedGroup], () => (active ? prepareFollowing() : play()))
   onMounted(() => {
     if (!first.value || !second.value) return
     transport = createVideoTransport([first.value, second.value], {
       ready() {
         visible.value = true
-        const following = next(true)
-        if (following) transport?.preload(following.source)
+        prepareFollowing()
       },
       ended: () => play(true),
       error() {

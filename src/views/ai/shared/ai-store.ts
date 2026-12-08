@@ -1057,10 +1057,6 @@ export function digitalIssues(digital: Record<string, any>): string[] {
     )
   )
     issues.push('选择已启用的对话模型')
-  if (!digital.knowledgeIds?.length) issues.push('至少绑定一个知识库')
-  for (const id of digital.knowledgeIds || [])
-    if (!aiState.knowledge.some((k) => k.id === id && k.status === 'enabled'))
-      issues.push('绑定的知识库不存在或已停用')
   if (
     !aiState.prompt.some((p) => p.id === digital.promptId && p.status === 'enabled') ||
     !promptRelease(digital.promptId, digital.promptVersion)
@@ -1136,11 +1132,9 @@ export function references(kind: string, id: number): string[] {
     const matches = configs.some((c) =>
       kind === 'model'
         ? c.modelId === id
-        : kind === 'knowledge'
-          ? c.knowledgeIds?.includes(id)
-          : kind === 'prompt'
-            ? c.promptId === id
-            : Object.values(c.scripts || {}).includes(id)
+        : kind === 'prompt'
+          ? c.promptId === id
+          : kind === 'script' && Object.values(c.scripts || {}).includes(id)
     )
     const inherited =
       kind === 'script' &&

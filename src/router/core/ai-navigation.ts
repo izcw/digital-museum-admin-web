@@ -143,8 +143,35 @@ export function usageStatsRedirects(access: UsageStatsAccess[] = []) {
     .map(({ path, name }) => ({ path, name, redirect: { name: 'AiUsageStats' } }))
 }
 
-export function aiMenuEntries(children: AppRouteRecord[]): AppRouteRecord[] {
+export function aiMenuEntries(
+  children: AppRouteRecord[],
+  platformModels = false
+): AppRouteRecord[] {
   const entries = children.flatMap((item) => {
+    if (platformModels && item.name === 'AiModel') {
+      const chat = item.children?.find((child) => child.component === '/ai/llm')
+      if (chat && !item.children?.some((child) => child.name === 'AiEmbeddingModel')) {
+        return [
+          {
+            ...item,
+            children: [
+              ...item.children!,
+              {
+                name: 'AiEmbeddingModel',
+                path: '/ai/model/embedding',
+                component: '/ai/model/embedding',
+                meta: {
+                  ...chat.meta,
+                  title: '向量模型',
+                  icon: 'ri:share-line',
+                  keepAlive: false
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
     if (item.name === 'AiKnowledge') return knowledgeMenuEntries(item)
     if (item.name === 'AiConversation') return conversationMenuEntries(item)
     if (item.name === 'AiStats') return statsMenuEntries(item)

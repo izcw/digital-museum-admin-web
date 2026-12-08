@@ -1,11 +1,5 @@
 <template>
-  <section class="usage-page" aria-labelledby="usage-title">
-    <header class="head"
-      ><div><h2 id="usage-title">AI 使用统计</h2><p>按问答归档统计模型用量和响应表现</p></div>
-      <ElButton v-if="access.length" :icon="Refresh" :loading="loading" @click="attempt++"
-        >刷新</ElButton
-      >
-    </header>
+  <section class="usage-page" aria-label="AI 使用统计">
     <form v-if="access.length" class="filters" @submit.prevent="applyFilters">
       <label v-for="item in fields" :key="item.key"
         >{{ item.label }}
@@ -17,8 +11,18 @@
           :aria-label="'筛选' + item.label"
         />
       </label>
-      <ElButton type="primary" native-type="submit">筛选</ElButton
-      ><ElButton text @click="reset">重置</ElButton>
+      <div class="filter-actions">
+        <ElButton type="primary" native-type="submit">筛选</ElButton>
+        <ElButton text native-type="button" @click="reset">重置</ElButton>
+      </div>
+      <ElButton
+        class="refresh"
+        native-type="button"
+        :icon="Refresh"
+        :loading="loading"
+        @click="attempt++"
+        >刷新</ElButton
+      >
     </form>
     <ElEmpty v-if="!access.length" description="暂无统计查看权限" />
     <ElSkeleton v-else-if="loading" :rows="7" animated />
@@ -41,6 +45,10 @@
               ><small
                 >{{ count(stats.totals.tokenTurns) }} / {{ count(stats.total) }} 轮有用量记录</small
               ></div
+            >
+            <div class="metric"
+              ><span>平均每条 Token</span><strong>{{ averageTokens }}</strong
+              ><small>按有 Token 记录的问答轮次计算</small></div
             >
             <div class="metric"
               ><span>预估总费用</span><strong>{{ money(stats.totals.cost) }}</strong
@@ -77,6 +85,11 @@
           />
         </div>
       </article>
+      <TokenHistory
+        v-if="can('cost') && stats.tokenHistory && stats.totals"
+        :history="stats.tokenHistory"
+        :total="stats.totals.tokens"
+      />
       <article v-if="can('latency') && stats.timings" class="panel">
         <div class="section-head"
           ><h3>回答耗时</h3
@@ -197,6 +210,7 @@
   import { computed, reactive, ref, shallowRef, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { Refresh } from '@element-plus/icons-vue'
+  import TokenHistory from './TokenHistory.vue'
   import UsageTrend from './UsageTrend.vue'
   import { formatDateTime } from '@/utils/date'
   import { getUsageSummary, type UsageSummary, type UsageTurn } from '@/api/conversation-records'
@@ -278,6 +292,12 @@
     },
     { immediate: true }
   )
+  const averageTokens = computed(() => {
+    const totals = stats.value?.totals
+    return totals && totals.tokenTurns > 0 && known(totals.tokens)
+      ? (totals.tokens / totals.tokenTurns).toLocaleString('zh-CN', { maximumFractionDigits: 1 })
+      : '—'
+  })
   const averageCost = computed(() => {
     const t = stats.value?.totals
     return t?.costTurns && known(t.cost) ? t.cost / t.costTurns : null
@@ -369,12 +389,12 @@
 <style scoped>
   .usage-page {
     display: grid;
-    gap: 14px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
     min-width: 0;
     color: var(--el-text-color-primary);
   }
 
-  h2,
   h3,
   p,
   dl,
@@ -383,15 +403,10 @@
     margin: 0;
   }
 
-  h2 {
-    font-size: 21px;
-  }
-
   h3 {
     font-size: 16px;
   }
 
-  .head,
   .filters,
   .panel {
     padding: 18px;
@@ -400,7 +415,6 @@
     border-radius: 12px;
   }
 
-  .head,
   .section-head,
   .filters {
     display: flex;
@@ -409,12 +423,11 @@
     align-items: center;
   }
 
-  .head,
   .section-head {
     justify-content: space-between;
+    margin-bottom: 14px;
   }
 
-  .head p,
   .section-head small,
   .metric small,
   .muted,
@@ -423,13 +436,9 @@
     color: var(--el-text-color-regular);
   }
 
-  .head p,
   .method p {
     margin-top: 6px;
-  }
-
-  .section-head {
-    margin-bottom: 14px;
+    line-height: 1.7;
   }
 
   .filters label {
@@ -442,6 +451,15 @@
 
   .filters .el-input {
     max-width: 170px;
+  }
+
+  .filter-actions {
+    display: flex;
+    gap: 6px;
+  }
+
+  .filters .refresh {
+    margin-inline-start: auto;
   }
 
   .filters .el-button + .el-button {
@@ -463,7 +481,7 @@
   .metric {
     display: grid;
     gap: 6px;
-    align-content: center;
+    align-content: start;
     min-height: 80px;
     padding: 12px 14px;
     background: var(--el-fill-color-lighter);
@@ -500,7 +518,9 @@
   }
 
   .latencies div {
-    padding: 8px;
+    padding: 10px 12px;
+    background: var(--el-fill-color-lighter);
+    border-radius: 8px;
   }
 
   .latencies dd {
@@ -522,10 +542,6 @@
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
-  }
-
-  .method p {
-    line-height: 1.7;
   }
 
   .table-wrap,
@@ -557,7 +573,9 @@
 
   @media (width <= 640px) {
     .filters label {
+      display: grid;
       flex: 1 1 100%;
+      grid-template-columns: 3em minmax(0, 1fr);
     }
 
     .filters .el-input {
@@ -576,6 +594,7 @@
       font-size: 17px;
     }
 
+    .filters,
     .panel {
       padding: 12px;
     }

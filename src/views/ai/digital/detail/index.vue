@@ -25,11 +25,10 @@
         <div v-else class="panel">
           <section class="info">
             <h2>{{ section.label }}</h2>
-            <GuideIdentityFields
-              v-if="section.key === 'appearance'"
-              :key="guide.id"
-              :guide-id="guide.id"
-            />
+            <template v-if="section.key === 'appearance'">
+              <GuideIdentityFields :key="guide.id" :guide-id="guide.id" />
+              <GuideMouthTraining :key="guide.id" :guide-id="guide.id" />
+            </template>
             <GuideVoicePreview
               v-else-if="section.key === 'voice'"
               :key="guide.id"
@@ -43,11 +42,14 @@
               :key="guide.id"
               :guide-id="guide.id"
               :avatar="guide.avatar || defaultAvatar"
-              :active-video-id="activeAction?.id"
+              :active-video-id="playbackFailed ? undefined : activeAction?.id"
+              :pending-video-id="pendingAction?.video.id"
+              :player="player"
               :active-group-id="playingGroup?.id"
-              @preview="previewClip"
+              v-model:loop="loopGroup"
+              @stop="stopAction"
               @sequence="previewGroup"
-              @refresh-sequence="playingGroup = $event"
+              @refresh-sequence="refreshGroups"
             />
             <GuideConfigurationPanel
               v-else-if="section.key === 'brain'"
@@ -63,9 +65,15 @@
                 ref="player"
                 :src="activeAction.url"
                 :aria-label="activeAction.name"
-                controls
+                muted
+                :loop="
+                  loopGroup &&
+                  !pendingAction &&
+                  playingGroup?.videos.length === 1 &&
+                  playingGroup.videos[0].revision === activeAction.revision
+                "
                 playsinline
-                @error="playbackFailed = true"
+                @error="onActionError"
                 @ended="advanceSequence"
               />
               <div class="stage-toolbar">
@@ -121,6 +129,7 @@
   import { actionVideoUrl, type ActionGroup, type ActionVideo } from './action-groups'
   import GuideVoicePreview from './GuideVoicePreview.vue'
 
+  import GuideMouthTraining from './GuideMouthTraining.vue'
   import GuideIdentityFields from './GuideIdentityFields.vue'
   import GuideConfigurationPanel from './GuideConfigurationPanel.vue'
   import GuideSectionIcon from './GuideSectionIcon.vue'
@@ -151,13 +160,44 @@
     if (guide.value && typeof value === 'number' && Number.isFinite(value)) guide.value.rate = value
   }
   const previewOpen = ref(false)
-  const activeAction = ref<{ id: string; name: string; url: string } | null>(null)
+  const activeAction = ref<{ id: string; name: string; url: string; revision?: string } | null>(
+    null
+  )
   const player = ref<HTMLVideoElement>()
   const playbackFailed = ref(false)
   const playingGroup = shallowRef<ActionGroup | null>(null)
   const clipIndex = computed(
     () => playingGroup.value?.videos.findIndex((video) => video.id === activeAction.value?.id) ?? -1
   )
+  type PreviewRequest = { group: ActionGroup; video: ActionVideo; whole: boolean }
+  const pendingAction = shallowRef<PreviewRequest>()
+  function refreshGroups(groups: ActionGroup[]) {
+    const pending = pendingAction.value
+    if (pending) {
+      const group = groups.find((item) => item.id === pending.group.id)
+      const video = group?.videos.find((item) => item.id === pending.video.id)
+      pendingAction.value = group && video ? { ...pending, group, video } : undefined
+    }
+    if (!playingGroup.value) return
+    const group = groups.find((item) => item.id === playingGroup.value?.id)
+    const current = group?.videos.find((item) => item.id === activeAction.value?.id)
+    if (!group || !current) {
+      if (pendingAction.value) startPreview(pendingAction.value)
+      else stopAction()
+      return
+    }
+    playingGroup.value = group
+    if (activeAction.value) activeAction.value.name = current.name
+    if (current.revision !== activeAction.value?.revision && !pendingAction.value) {
+      const request = { group, video: current, whole: playWholeGroup }
+      if (playbackFailed.value || player.value?.ended) startPreview(request)
+      else pendingAction.value = request
+    }
+  }
+  function onActionError() {
+    playbackFailed.value = true
+    if (pendingAction.value) startPreview(pendingAction.value)
+  }
   function releaseClip() {
     player.value?.pause()
     const url = activeAction.value?.url
@@ -166,29 +206,60 @@
     playbackFailed.value = false
   }
   function stopAction() {
+    pendingAction.value = undefined
     playingGroup.value = null
     releaseClip()
   }
-  function previewClip(video: ActionVideo | null) {
-    playingGroup.value = null
-    void playAction(video)
-  }
-  function previewGroup(group: ActionGroup) {
+  const loopGroup = ref(true)
+  let playWholeGroup = false
+  function previewGroup(group: ActionGroup, selected?: ActionVideo) {
     if (!group.videos.length) return
-    playingGroup.value = group
-    void playAction(group.videos[0])
+    const request = { group, video: selected ?? group.videos[0], whole: !selected }
+    if (activeAction.value && !playbackFailed.value && !player.value?.ended) {
+      if (
+        activeAction.value.id === request.video.id &&
+        activeAction.value.revision === request.video.revision
+      ) {
+        pendingAction.value = undefined
+        playWholeGroup = request.whole
+      } else pendingAction.value = request
+      return
+    }
+    startPreview(request)
+  }
+  function startPreview(request: PreviewRequest) {
+    pendingAction.value = undefined
+    playingGroup.value = request.group
+    playWholeGroup = request.whole
+    void playAction(request.video)
   }
   function advanceSequence() {
-    if (!playingGroup.value || clipIndex.value < 0) return
-    const next = playingGroup.value.videos[clipIndex.value + 1]
-    if (next) void playAction(next)
-    else playingGroup.value = null
+    if (pendingAction.value) return startPreview(pendingAction.value)
+    const group = playingGroup.value
+    if (!group || clipIndex.value < 0) return
+    if (playWholeGroup || loopGroup.value) {
+      const next = group.videos[clipIndex.value + 1] ?? (loopGroup.value && group.videos[0])
+      if (next) {
+        void playAction(next)
+        return
+      }
+    }
+    stopAction()
   }
   async function playAction(video: ActionVideo | null) {
     if (!video) return stopAction()
-    if (activeAction.value?.id !== video.id || playbackFailed.value) {
+    if (
+      activeAction.value?.id !== video.id ||
+      activeAction.value?.revision !== video.revision ||
+      playbackFailed.value
+    ) {
       releaseClip()
-      activeAction.value = { id: video.id, name: video.name, url: actionVideoUrl(video) }
+      activeAction.value = {
+        id: video.id,
+        name: video.name,
+        revision: video.revision,
+        url: actionVideoUrl(video)
+      }
     }
     await nextTick()
     const element = player.value
@@ -200,7 +271,6 @@
     try {
       await element.play()
     } catch {
-      // Native controls allow a manual start if autoplay is restricted.
       if (player.value === element && element.error) playbackFailed.value = true
     }
   }

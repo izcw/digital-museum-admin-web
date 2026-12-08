@@ -1,130 +1,114 @@
-import type { DebugLibrary } from '@/api/guide-debug'
-import { readResourceDocument } from '../../knowledge/knowledge-documents'
+import { apiServerRequest } from '@/api/auth'
 import { aiState, type KnowledgeResource } from '../../shared/ai-store'
+import { readResourceBlob, readResourceDocument } from '../../knowledge/knowledge-documents'
 
-const cache = new WeakMap<KnowledgeResource, { version: string; parts: Promise<string[]> }>()
-function readParts(file: KnowledgeResource): Promise<string[]> {
-  if (!file.assetKey && file.segments?.length) return Promise.resolve(file.segments)
-  const version = [file.assetKey, file.parsedAt, file.updatedAt].join('/')
-  const saved = cache.get(file)
-  if (saved?.version === version) return saved.parts
-  const parts = readResourceDocument(file).then((doc) =>
-    doc.segments.length
-      ? doc.segments
-      : doc.faqEntries.map((item) => item.question + '\n' + item.answer)
-  )
-  cache.set(file, { version, parts })
-  void parts.catch(() => cache.delete(file))
-  return parts
+export async function libraryRevision(id: number, signal?: AbortSignal) {
+  return (
+    await apiServerRequest.get<{ revision: string }>('/content-vectors/libraries/' + id, { signal })
+  ).data.revision
 }
 
-function keywords(input: string) {
-  const latin = input.toLowerCase().match(/[a-z0-9]{2,}/g) || []
-  const chinese = (input.match(/[\u3400-\u9fff]+/g) || []).flatMap((word) =>
-    Array.from({ length: Math.max(word.length - 1, 0) }, (_, i) => word.slice(i, i + 2))
+type Media = { src: string; type: 'image' | 'video'; title: string }
+const digestUrls = new Map<string, string>()
+const uploaded = new Set<string>()
+
+async function uploadMedia(file: KnowledgeResource, signal?: AbortSignal) {
+  const form = new FormData()
+  form.set('file', await readResourceBlob(file), file.originalName || file.name)
+  const { data } = await apiServerRequest.post<{ url: string }>(
+    '/content-vectors/libraries/media',
+    form,
+    {
+      signal,
+      timeout: 120000
+    }
   )
-  return Array.from(new Set([...latin, ...chinese])).slice(0, 64)
+  uploaded.add(data.url)
+  return data.url
 }
-export async function debugKnowledge(ids: number[], text: string, signal: AbortSignal) {
-  const terms = keywords(text)
-  const score = (value: string) => {
-    const normalized = value.toLowerCase()
-    return terms.reduce((sum, term) => sum + Number(normalized.includes(term)), 0)
+
+async function resourceMedia(file: KnowledgeResource, signal?: AbortSignal): Promise<Media> {
+  const key = file.assetKey || JSON.stringify([file.preview, file.id, file.updatedAt])
+  let src = digestUrls.get(key)
+  if (!src) {
+    if (crypto.subtle) {
+      const blob = await readResourceBlob(file)
+      const hash = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())
+      src =
+        '/guide-runtime/assets/' +
+        Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, '0')).join('')
+    } else src = await uploadMedia(file, signal)
+    digestUrls.set(key, src)
   }
-  const enabled = aiState.knowledge.filter(
-    (base) => ids.includes(base.id) && base.status === 'enabled'
-  )
-  let limited = enabled.length > 16
-  const libraries: DebugLibrary[] = enabled.slice(0, 16).map((base) => ({
-    id: String(base.id),
-    name: base.name,
-    documents: []
-  }))
-  const queues = libraries.map((library) =>
-    (aiState.resourcesByBase[Number(library.id)] || [])
-      .filter((file) => file.status !== 'disabled' && file.parseStatus === '已完成')
-      .map((file) => ({ file, rank: score(file.name) }))
-      .sort((a, b) => b.rank - a.rank)
-  )
-  const queued: { library: DebugLibrary; file: KnowledgeResource }[] = []
-  for (let i = 0; queues.some((queue) => i < queue.length); i++) {
-    for (let j = 0; j < queues.length; j++) {
-      const item = queues[j][i]
-      if (!item) continue
-      if (queued.length >= 160) {
-        limited = true
-        break
-      }
-      queued.push({ library: libraries[j], file: item.file })
-    }
-    if (queued.length >= 160) {
-      limited ||= queues.reduce((n, q) => n + q.length, 0) > 160
-      break
-    }
-  }
-  const ranked: {
-    library: DebugLibrary
-    file: KnowledgeResource
-    index: number
-    text: string
-    score: number
-  }[] = []
-  const unavailable: string[] = []
-  // Bound simultaneous IndexedDB reads while resolving immutable file revisions.
-  for (let offset = 0; offset < queued.length; offset += 6) {
-    signal.throwIfAborted()
-    await Promise.all(
-      queued.slice(offset, offset + 6).map(async ({ library, file }) => {
-        let parts: string[]
-        try {
-          parts = await readParts(file)
-        } catch {
-          unavailable.push(file.name)
-          return
-        }
-        const titleScore = score(file.name)
-        const candidates = parts
-          .map((part, index) => ({
-            library,
-            file,
-            index,
-            text: part.trim(),
-            score: score(part) + titleScore
-          }))
-          .filter((item) => item.text)
-          .sort((a, b) => b.score - a.score || a.index - b.index)
-        limited ||= candidates.length > 32
-        ranked.push(...candidates.slice(0, 32))
-      })
-    )
-  }
-  signal.throwIfAborted()
-  let remaining = 120000
-  const documents = new Map<KnowledgeResource, { index: number; text: string }[]>()
-  for (const item of ranked.sort(
-    (a, b) => b.score - a.score || a.index - b.index || a.file.id - b.file.id
-  )) {
-    if (!remaining) {
-      limited = true
-      break
-    }
-    const part = item.text.slice(0, Math.min(remaining, 2000))
-    limited ||= part.length !== item.text.length
-    const parts = documents.get(item.file) || []
-    parts.push({ index: item.index, text: part })
-    documents.set(item.file, parts)
-    remaining -= part.length
-  }
-  for (const { library, file } of queued) {
-    const parts = documents.get(file)?.sort((a, b) => a.index - b.index)
-    if (!parts?.length) continue
-    library.documents.push({
+  return { src, type: file.type === 'video' ? 'video' : 'image', title: file.name }
+}
+
+export async function librarySnapshot(id: number, signal?: AbortSignal) {
+  const base = aiState.knowledge.find((item) => item.id === id)
+  const documents = []
+  const files = base?.status === 'enabled' ? aiState.resourcesByBase[id] || [] : []
+  const related = new Map<string, Media[]>()
+  for (const file of files) {
+    if (!file.allowDisplay || file.status === 'disabled' || !['image', 'video'].includes(file.type))
+      continue
+    const media = await resourceMedia(file, signal)
+    const subject = file.relatedObject?.trim()
+    if (subject) related.set(subject, [...(related.get(subject) || []), media])
+    documents.push({
       id: String(file.id),
       name: file.name,
-      path: file.preview?.startsWith('/knowledge-packs/') ? file.preview : undefined,
-      segments: parts.map((part) => part.text),
-      segmentNumbers: parts.map((part) => part.index + 1)
+      media: [media],
+      segments: [[file.name, subject, file.fileDescription, file.tags].filter(Boolean).join(' · ')]
     })
   }
-  return { libraries, limited, unavailable }
+  for (const file of files) {
+    if (file.status === 'disabled' || file.parseStatus !== '已完成') continue
+    signal?.throwIfAborted()
+    const doc = await readResourceDocument(file)
+    const segments = [
+      ...new Set([
+        ...doc.segments,
+        ...doc.faqEntries.map((faq) =>
+          [faq.question, ...(faq.similarQuestions || []), faq.answer].join('\n')
+        )
+      ])
+    ]
+    documents.push({
+      id: String(file.id),
+      name: file.name,
+      segments,
+      ...(file.relatedObject &&
+        related.has(file.relatedObject.trim()) && {
+          media: related.get(file.relatedObject.trim())!.slice(0, 8)
+        }),
+      path: file.preview?.startsWith('/knowledge-packs/') ? file.preview : undefined
+    })
+  }
+  return { name: base?.name || '', documents }
+}
+
+export async function syncLibrary(
+  id: number,
+  expected: string,
+  signal?: AbortSignal,
+  snapshot?: Awaited<ReturnType<typeof librarySnapshot>>
+) {
+  const source = snapshot ?? (await librarySnapshot(id, signal))
+  for (const doc of source.documents) {
+    const media = doc.media?.[0]
+    if (!media || uploaded.has(media.src)) continue
+    const file = aiState.resourcesByBase[id]?.find((f) => String(f.id) === doc.id)
+    if (file?.allowDisplay && ['image', 'video'].includes(file.type)) {
+      if ((await uploadMedia(file, signal)) !== media.src)
+        throw new Error('媒体已变更，请重新同步。')
+    }
+  }
+  const body = new FormData()
+  body.append('snapshot', new Blob([JSON.stringify({ ...source, expected })]), 'library.json')
+  return (
+    await apiServerRequest.put<{ revision: string }>('/content-vectors/libraries/' + id, body, {
+      signal,
+      timeout: 60000
+    })
+  ).data.revision
 }

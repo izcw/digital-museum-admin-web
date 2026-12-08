@@ -21,6 +21,7 @@
       @pointerleave="clearSelection"
       @keydown.esc="clearSelection"
     >
+      <div class="time-grid" aria-hidden="true" :style="gridStyle" />
       <div
         v-if="chart.zero > 0 && chart.zero >= start && chart.zero <= end"
         class="crosshair release"
@@ -40,9 +41,12 @@
       <div class="row axis"
         ><span>阶段</span
         ><div ref="axis"
-          ><i v-for="tick in ticks" :key="tick" :style="{ left: pos(tick) }">{{
-            tickLabel(tick)
-          }}</i
+          ><i
+            v-for="tick in ticks"
+            :key="tick"
+            :class="{ first: tick === start, last: tick === end }"
+            :style="{ left: pos(tick) }"
+            >{{ tickLabel(tick) }}</i
           ><b v-if="showZero" class="zero-label" :style="{ left: pos(chart.zero) }">0 s</b></div
         ></div
       >
@@ -71,7 +75,6 @@
           >{{ row.label }}</button
         >
         <div class="lanes">
-          <i v-for="tick in ticks" :key="tick" class="gridline" :style="{ left: pos(tick) }" />
           <div v-for="(lane, i) in lanes(row.spans)" :key="i" class="track">
             <button
               v-for="s in lane.filter(visible)"
@@ -193,15 +196,26 @@
   const tipX = ref(0),
     tipY = ref(0)
   const pointer = ref({ x: 0, y: 0 })
-  const windowMs = ref<number>()
+  const defaultWindow = 10_000
+  const windowMs = ref<number | undefined>(defaultWindow)
+  const followLive = ref(true)
   const offset = ref(0)
   // Leave room for a live bar to grow before expanding the time axis.
   const axisEnd = computed(() =>
-    running.value ? Math.max(1000, Math.ceil(chart.value.total / 1000) * 1000) : chart.value.total
+    Math.max(
+      defaultWindow,
+      running.value ? Math.ceil(chart.value.total / 1000) * 1000 : chart.value.total
+    )
   )
   const spanMs = computed(() => Math.min(axisEnd.value, windowMs.value ?? axisEnd.value))
   const zoomed = computed(() => spanMs.value < axisEnd.value)
-  const start = computed(() => clamp(offset.value, 0, axisEnd.value - spanMs.value))
+  const start = computed(() =>
+    clamp(
+      followLive.value && props.live ? chart.value.total - spanMs.value : offset.value,
+      0,
+      axisEnd.value - spanMs.value
+    )
+  )
   const end = computed(() => start.value + spanMs.value)
   function clamp(n: number, min: number, max: number) {
     return Math.max(min, Math.min(max, n))
@@ -212,24 +226,36 @@
   const showZero = computed(
     () => chart.value.zero > 0 && chart.value.zero >= start.value && chart.value.zero <= end.value
   )
-  const ticks = computed(() =>
-    [start.value, start.value + spanMs.value / 2, end.value].filter(
-      (t, i, a) =>
-        (!i || t !== a[i - 1]) &&
-        (!showZero.value || Math.abs(t - chart.value.zero) > spanMs.value * 0.08)
-    )
+  const gridStep = computed(() =>
+    spanMs.value >= 1000 ? 1000 : 10 ** Math.floor(Math.log10(spanMs.value / 2))
   )
+  const gridStyle = computed(() => {
+    const step = gridStep.value
+    const origin = (((chart.value.zero - start.value) % step) + step) % step
+    return { '--grid-step': percent(step), '--grid-offset': percent(origin) }
+  })
+  const ticks = computed(() => {
+    const step = Math.max(
+      gridStep.value,
+      Math.ceil(spanMs.value / (6 * gridStep.value)) * gridStep.value
+    )
+    const first = Math.ceil((start.value - chart.value.zero) / step)
+    const labels = []
+    for (let t = chart.value.zero + first * step; t <= end.value; t += step) {
+      if (t !== chart.value.zero || !showZero.value) labels.push(t)
+    }
+    return labels
+  })
   const tickLabel = (position: number) => {
     const ms = position - chart.value.zero
-    return zoomed.value || axisEnd.value < 1000
-      ? Math.round(ms).toLocaleString() + ' ms'
-      : +(ms / 1000).toFixed(2) + ' s'
+    return spanMs.value < 1000 ? Math.round(ms) + ' ms' : +(ms / 1000).toFixed(2) + ' s'
   }
   function clearSelection() {
     selected.value = undefined
     cursor.value = undefined
   }
   function reset() {
+    followLive.value = false
     windowMs.value = undefined
     offset.value = 0
     clearSelection()
@@ -296,6 +322,8 @@
     const width = axis.value?.getBoundingClientRect().width
     if (e.button !== 2 || !zoomed.value || !width || !plot.value) return
     e.preventDefault()
+    offset.value = start.value
+    followLive.value = false
     drag.value = { id: e.pointerId, x: e.clientX, from: start.value, width, time: spanMs.value }
     plot.value.setPointerCapture(e.pointerId)
     clearSelection()
@@ -329,6 +357,8 @@
       (e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? rect.width : 1)
     const ratio = clamp((e.clientX - rect.left) / rect.width, 0, 1)
     const width = spanMs.value
+    offset.value = start.value
+    followLive.value = false
     if (e.ctrlKey)
       offset.value = clamp(start.value + (delta / rect.width) * width, 0, axisEnd.value - width)
     else {
@@ -430,6 +460,10 @@
     其余文字: { color: '#636196', icon: 'M3 4h18v13H9l-5 4v-4H3z M7 8h10m-10 4h7' },
     首段文字: { color: '#486c99', icon: 'M3 4h18v13H9l-5 4v-4H3z M7 8h10m-10 4h7' },
     音频首包: { color: '#996421', icon: 'M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5m-9 5v10' },
+    口型驱动: { color: '#885d93', icon: 'M3 12q9-10 18 0-9 10-18 0z M4 12h16' },
+    口型首帧: { color: '#7861a0', icon: 'M3 5h18v14H3z M8 12h8' },
+    语音发声: { color: '#397a74', icon: 'M3 10v4m4-7v10m5-14v18m5-14v10m4-7v4' },
+    首次开口: { color: '#ac5268', icon: 'M3 12q9-12 18 0-9 12-18 0z' },
     首次出声: {
       color: '#237d67',
       icon: 'M3 9h4l5-5v16l-5-5H3z M16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12'
@@ -515,6 +549,13 @@
     margin-right: 5px;
   }
 
+  .row.axis {
+    position: sticky;
+    top: var(--timeline-axis-top, 0);
+    z-index: 3;
+    background: var(--el-bg-color, var(--panel-surface, white));
+  }
+
   .axis > div {
     position: relative;
     height: 20px;
@@ -537,18 +578,17 @@
     transform: translateX(-50%);
   }
 
-  .axis i:first-child {
+  .axis i.first {
     transform: none;
   }
 
-  .axis i:last-of-type {
+  .axis i.last {
     transform: translateX(-100%);
   }
 
   .lanes {
     position: relative;
     overflow: hidden;
-    border-right: 1px solid #dce2eb;
   }
 
   .cursor {
@@ -619,11 +659,26 @@
     outline-offset: 1px;
   }
 
-  .gridline {
+  .time-grid {
     position: absolute;
-    inset-block: 0;
+    inset: 20px 5px 0 calc(8em + 8px);
+    overflow: hidden;
     pointer-events: none;
-    border-left: 1px solid #dce2eb;
+    box-shadow:
+      inset 1px 0 #c7d0dc,
+      inset -1px 0 #c7d0dc;
+  }
+
+  .time-grid::before {
+    position: absolute;
+    inset: 0;
+    content: '';
+    background: repeating-linear-gradient(
+      to right,
+      #cdd5e1 var(--grid-offset) calc(var(--grid-offset) + 1px),
+      transparent calc(var(--grid-offset) + 1px) calc(var(--grid-offset) + var(--grid-step))
+    );
+    mask-image: repeating-linear-gradient(to bottom, black 0 3px, transparent 3px 6px);
   }
 
   .crosshair {

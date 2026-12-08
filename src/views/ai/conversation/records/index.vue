@@ -140,12 +140,15 @@
                 <small>{{ row.deviceCode || '设备未记录' }}</small>
               </td>
               <td class="turn-usage">
-                <span
-                  >{{ modeNames[row.inputMode || ''] || row.inputMode || '—'
-                  }}<template v-if="row.status">
-                    · {{ statusNames[row.status] || row.status }}</template
-                  ></span
-                >
+                <span v-if="row.inputMode || row.status">
+                  <template v-if="row.inputMode">{{
+                    modeNames[row.inputMode] || row.inputMode
+                  }}</template>
+                  <template v-if="row.inputMode && row.status"> · </template>
+                  <span v-if="row.status" :data-status="row.status">{{
+                    statusNames[row.status] || row.status
+                  }}</span>
+                </span>
                 <small v-if="known(row.readyMs)">音频就绪 {{ duration(row.readyMs) }}</small>
                 <small v-if="known(row.totalTokens) || known(row.estimatedCost)">{{
                   [
@@ -585,6 +588,16 @@
 </script>
 
 <style scoped>
+  .turn-usage [data-status='completed'],
+  .turn-usage [data-status='success'] {
+    color: var(--el-color-success-dark-2);
+  }
+
+  .turn-usage [data-status='failed'],
+  .turn-usage [data-status='speechFailed'] {
+    color: var(--el-color-danger-dark-2);
+  }
+
   .turn-usage small {
     display: block;
     margin-top: 3px;

@@ -2,8 +2,9 @@
   <span ref="frame" class="thumbnail" aria-hidden="true">
     <canvas v-show="ready" ref="canvas" />
     <img v-if="!ready" :src="fallback" alt="" />
-    <small v-if="durationLabel">{{ durationLabel }}</small>
-    <ElIcon class="play-mark"><CaretRight /></ElIcon>
+    <slot
+      ><ElIcon class="play-mark"><CaretRight /></ElIcon
+    ></slot>
   </span>
 </template>
 
@@ -16,7 +17,6 @@
   const frame = ref<HTMLElement>()
   const canvas = ref<HTMLCanvasElement>()
   const ready = ref(false)
-  const durationLabel = ref('')
   let observer: IntersectionObserver | undefined
   let decoder: HTMLVideoElement | undefined
   let timeout: number | undefined
@@ -51,10 +51,6 @@
     decoder.onerror = releaseDecoder
     decoder.onloadeddata = () => {
       if (!decoder) return
-      if (Number.isFinite(decoder.duration)) {
-        const seconds = Math.round(decoder.duration)
-        durationLabel.value = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
-      }
       const time = Math.min(0.6, decoder.duration / 2)
       if (Number.isFinite(time) && time > 0) {
         decoder.onseeked = capture
@@ -91,7 +87,7 @@
     width: 100%;
     aspect-ratio: 1.22;
     overflow: hidden;
-    background: #f0f2f5;
+    background: radial-gradient(ellipse at 50% 34%, #f8f9fc, #e8edf4);
   }
 
   canvas,
@@ -112,19 +108,7 @@
     height: 22px;
     font-size: 15px;
     color: white;
-    background: rgb(25 46 66 / 70%);
+    background: rgb(39 55 80 / 76%);
     border-radius: 50%;
-  }
-
-  small {
-    position: absolute;
-    bottom: 7px;
-    left: 7px;
-    padding: 2px 5px;
-    font-size: 11px;
-    font-variant-numeric: tabular-nums;
-    color: white;
-    background: rgb(25 46 66 / 76%);
-    border-radius: 4px;
   }
 </style>

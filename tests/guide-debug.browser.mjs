@@ -66,6 +66,7 @@ const vite = await createServer({
     open: false,
     ...(liveApi && {
       proxy: {
+        '/content-vectors': { target: liveApi.origin, changeOrigin: true },
         '/ai-debug/live-asr': { target: liveApi.origin, changeOrigin: false, ws: true },
         '/ai-debug': { target: liveApi.origin, changeOrigin: true }
       }
@@ -154,6 +155,9 @@ async function run() {
       pcmParts = [],
       currentCaption = '',
       liveUnavailable = false
+    await page.route('**/content-vectors/libraries/*', (route) =>
+      route.fulfill({ json: { revision: 'indexed' } })
+    )
     await page.routeWebSocket('**/ai-debug/live-asr', (socket) => {
       socket.onMessage((raw) => {
         if (typeof raw === 'string') {
@@ -246,6 +250,8 @@ async function run() {
     await page.route('**/ai-debug/**', async (route) => {
       const req = route.request(),
         url = new URL(req.url())
+      if (url.pathname.startsWith('/ai-debug/guides/zhi-jin/mouth/'))
+        return route.fulfill({ status: 404, json: { message: '测试环境没有口型服务' } })
       if (segmentedFixture && req.method() === 'POST' && url.pathname === '/ai-debug/turns')
         return route.continue()
       if (url.pathname.endsWith('/speech')) {
@@ -387,22 +393,12 @@ async function run() {
     await iframe.getByText('已核实：之前聊了什么？', { exact: true }).first().waitFor()
     assert.equal(requests.at(-1).input.sessionId, session)
     assert.equal(requests.at(-1).input.language, 'en-US')
-    assert.ok(
-      requests
-        .at(-1)
-        .input.knowledge.some((k) => k.name === '空白测试知识库' && k.documents.length === 0)
-    )
+    assert.equal(requests.at(-1).input.knowledge, undefined)
     assert.equal(await page.getByRole('link', { name: '查看本轮记录' }).count(), 0)
     const settingsHeight = () =>
       page.locator('.question-settings').evaluate((el) => el.offsetHeight)
     const textModeHeight = await settingsHeight()
-    assert.ok(
-      requests
-        .at(-1)
-        .input.knowledge.some((k) =>
-          k.documents.some((d) => d.segmentNumbers.length === d.segments.length)
-        )
-    )
+    assert.equal(requests.at(-1).input.collectionIds, undefined)
     await page.getByText('合成讲解', { exact: true }).click()
     assert.equal(await settingsHeight(), textModeHeight)
     await page.getByRole('textbox', { name: '讲解稿' }).fill('欢迎参观。')

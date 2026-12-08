@@ -37,6 +37,9 @@
         </time>
       </div>
     </header>
+    <div v-if="citedSources.length" class="cited-sources">
+      <p v-for="source in citedSources" :key="source">引用来源：{{ source }}</p>
+    </div>
     <ElTabs v-model="tab" aria-label="问答详情视图">
       <ElTabPane label="本轮分析" name="analysis" lazy
         ><TurnAnalysis :live="live" :record="record"
@@ -59,7 +62,17 @@
             <h3>{{ message.label }}</h3>
             <p
               ><template v-for="(part, i) in message.parts" :key="i"
-                ><mark v-if="part.hit">{{ part.text }}</mark
+                ><ElPopover v-if="part.source" trigger="click" :width="260">
+                  <template #reference>
+                    <button type="button" class="inline-citation"
+                      ><mark v-if="part.hit">{{ part.text }}</mark
+                      ><template v-else>{{ part.text }}</template></button
+                    >
+                  </template>
+                  <div v-for="source in part.source.split('\n\n')" :key="source"
+                    >引用来源：{{ source }}</div
+                  > </ElPopover
+                ><mark v-else-if="part.hit">{{ part.text }}</mark
                 ><template v-else>{{ part.text }}</template></template
               ></p
             >
@@ -172,6 +185,7 @@
   import type { TurnDetailRecord, MemoryReference } from '@/api/conversation-records'
   import { formatDateTime } from '@/utils/date'
   import { guideFace } from './guide-face'
+  import { citationLabel, citationSegments } from '@/guide-sdk/answer-citations'
   import TurnEvidenceList from './TurnEvidenceList.vue'
   import TurnPipeline from './TurnPipeline.vue'
   import TurnMemory from './TurnMemory.vue'
@@ -200,6 +214,15 @@
     return `${Number((ms / 1000).toFixed(2))} 秒`
   }
 
+  const citedSources = computed(() => [
+    ...new Set(
+      (props.record.trace?.evidence || [])
+        .filter((item) => item.cited)
+        .map(citationLabel)
+        .filter(Boolean)
+    )
+  ])
+
   const messages = computed(() => {
     const term = props.keyword?.trim() || ''
     const pattern = term
@@ -221,10 +244,18 @@
     ].map(({ label, text, tone }) => ({
       label,
       tone,
-      parts: (pattern ? (text || unknown).split(pattern) : [text || unknown]).map((value, i) => ({
-        text: value,
-        hit: i % 2 === 1
-      }))
+      parts: citationSegments(
+        text || unknown,
+        tone === 'answer' ? props.record.trace?.evidence : []
+      ).flatMap((segment) =>
+        (pattern ? segment.text.split(pattern) : [segment.text])
+          .map((value, i) => ({
+            text: value,
+            hit: i % 2 === 1,
+            source: segment.source
+          }))
+          .filter((part) => part.text)
+      )
     }))
   })
   const inputMode = computed(() => {
@@ -363,6 +394,10 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .turn-detail :deep(.el-tabs__content) {
+    overflow: visible;
+  }
+
   .turn-detail :deep(.el-tabs__header) {
     margin-bottom: 20px;
   }
@@ -485,5 +520,27 @@
     .turn-detail :deep(.el-tabs__item) {
       padding-inline: 12px;
     }
+  }
+
+  .cited-sources {
+    margin-block: 10px;
+    font-size: 13px;
+    color: var(--el-text-color-regular);
+  }
+
+  .cited-sources p {
+    margin: 3px 0;
+  }
+
+  .inline-citation {
+    display: inline;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
   }
 </style>

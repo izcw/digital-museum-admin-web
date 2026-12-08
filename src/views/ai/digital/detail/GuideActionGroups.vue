@@ -2,6 +2,7 @@
   <section class="action-library" aria-label="动作组">
     <div class="library-heading">
       <h3>动作组</h3>
+      <ElSwitch v-model="loop" active-text="循环当前组" aria-label="循环当前组" />
       <ElButton
         type="primary"
         plain
@@ -31,7 +32,7 @@
           text
           type="primary"
           :icon="activeGroupId === group.id ? VideoPause : VideoPlay"
-          @click="activeGroupId === group.id ? emit('preview', null) : emit('sequence', group)"
+          @click="activeGroupId === group.id ? emit('stop') : emit('sequence', group)"
           >{{ activeGroupId === group.id ? '停止连播' : '按序连播' }}</ElButton
         >
         <ElDropdown trigger="click" :disabled="busy">
@@ -82,23 +83,36 @@
             class="play"
             :title="'预览：' + video.name"
             :aria-pressed="activeVideoId === video.id"
-            @click="emit('preview', video)"
+            @click="emit('sequence', group, video)"
           >
-            <ActionThumbnail :video="video" :fallback="avatar" /><span class="clip-name">{{
-              video.name
-            }}</span>
+            <ActionThumbnail :key="video.revision || video.id" :video="video" :fallback="avatar">
+              <template v-if="activeVideoId === video.id && player" #default>
+                <ActionProgress :player="player" :name="video.name" />
+              </template> </ActionThumbnail
+            ><span class="clip-name">{{ video.name }}</span>
           </button>
+          <p v-if="video.description?.trim()" class="clip-description" :title="video.description">{{
+            video.description
+          }}</p>
           <ElTag v-if="index === 0" type="primary" size="small" effect="light">默认</ElTag>
-          <ElButton
-            class="remove-action"
-            text
-            circle
-            size="small"
-            :icon="Close"
-            :disabled="busy"
-            :aria-label="'移除' + video.name"
-            @click="removeVideo(group, video)"
-          />
+          <ElDropdown class="action-menu" trigger="click" :disabled="busy">
+            <ElButton
+              circle
+              size="small"
+              :icon="MoreFilled"
+              :aria-label="video.name + '的动作菜单'"
+            />
+            <template #dropdown
+              ><ElDropdownMenu>
+                <ElDropdownItem @click="editVideo(group, video)">编辑</ElDropdownItem>
+                <ElDropdownItem @click="downloadVideo(video)">下载</ElDropdownItem>
+                <ElDropdownItem divided @click="removeVideo(group, video)">删除</ElDropdownItem>
+              </ElDropdownMenu></template
+            >
+          </ElDropdown>
+          <span v-if="pendingVideoId === video.id && activeVideoId !== video.id" class="queued"
+            >下一段</span
+          >
         </div>
       </VueDraggable>
       <label class="upload" :class="{ empty: !group.videos.length }"
@@ -114,24 +128,76 @@
       </label>
     </article>
     <ElDialog
+      v-model="videoEditorOpen"
+      class="action-editor"
+      title="编辑动作"
+      width="min(460px, 92vw)"
+      append-to-body
+      destroy-on-close
+    >
+      <ElForm class="video-form" label-position="top" @submit.prevent="saveVideo">
+        <div v-if="editorVideo" class="editor-media">
+          <ActionThumbnail
+            :key="previewKey"
+            class="editor-thumb"
+            :video="editorVideo"
+            :fallback="avatar"
+          >
+            <span></span>
+          </ActionThumbnail>
+          <div class="editor-file">
+            <strong>{{ replacement ? '待替换视频' : '当前视频' }}</strong>
+            <span :title="videoFilename">{{ videoFilename }}</span>
+          </div>
+          <label class="replace-file">
+            <ElIcon><Upload /></ElIcon>替换视频
+            <input
+              type="file"
+              accept="video/*,.mp4,.webm,.mov,.m4v"
+              aria-label="替换视频"
+              @change="chooseReplacement"
+            />
+          </label>
+        </div>
+        <ElFormItem label="动作名称" required><ElInput v-model="videoName" /></ElFormItem>
+        <ElFormItem label="动作说明">
+          <ElInput
+            v-model="videoDescription"
+            type="textarea"
+            :rows="3"
+            placeholder="描述动作姿态和适用场景"
+          />
+        </ElFormItem>
+      </ElForm>
+      <template #footer>
+        <ElButton @click="videoEditorOpen = false">取消</ElButton>
+        <ElButton type="primary" :disabled="!videoName.trim()" :loading="busy" @click="saveVideo"
+          >保存</ElButton
+        >
+      </template>
+    </ElDialog>
+    <ElDialog
       v-model="editorOpen"
       :title="editingId ? '编辑动作组' : '新增动作组'"
-      width="min(430px, 92vw)"
+      class="action-group-editor"
+      width="min(560px, 94vw)"
+      align-center
       append-to-body
     >
       <ElForm class="group-form" label-position="top" @submit.prevent="saveGroup">
-        <ElFormItem label="组名" required
-          ><ElInput v-model="name" placeholder="例如：呼吸待机组"
+        <ElFormItem label="动作组名称" required
+          ><ElInput v-model="name" placeholder="例如：自然待机组"
         /></ElFormItem>
         <ElFormItem label="播放时机">
-          <ElSelect v-model="phase" aria-label="播放时机">
-            <ElOption
-              v-for="(label, value) in actionPhases"
-              :key="value"
-              :value="value"
-              :label="label"
-            />
-          </ElSelect>
+          <div class="phase-cards" role="radiogroup" aria-label="播放时机">
+            <label v-for="([title, hint], value) in actionPhases" :key="value" class="phase-card">
+              <input v-model="phase" type="radio" name="action-playback-phase" :value="value" />
+              <span
+                ><strong>{{ title }}</strong
+                ><small>{{ hint }}</small></span
+              >
+            </label>
+          </div>
         </ElFormItem>
         <ElFormItem label="用途描述"
           ><ElInput
@@ -152,29 +218,34 @@
 </template>
 
 <script setup lang="ts">
-  import { onMounted, ref, shallowRef, watch } from 'vue'
-  import { Close, MoreFilled, Plus, Upload, VideoPause, VideoPlay } from '@element-plus/icons-vue'
+  import { computed, onMounted, ref, shallowRef, watch } from 'vue'
+  import { MoreFilled, Plus, Upload, VideoPause, VideoPlay } from '@element-plus/icons-vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import { VueDraggable } from 'vue-draggable-plus'
   import {
     accessActionGroups,
+    actionVideoUrl,
     actionPhases,
     actionPhase,
     type ActionGroup,
     type ActionVideo
   } from './action-groups'
+  import ActionProgress from './ActionProgress.vue'
   import ActionThumbnail from './ActionThumbnail.vue'
 
   const props = defineProps<{
     guideId: string
     avatar: string
+    player?: HTMLVideoElement
+    pendingVideoId?: string
     activeVideoId?: string
     activeGroupId?: string
   }>()
+  const loop = defineModel<boolean>('loop', { required: true })
   const emit = defineEmits<{
-    preview: [video: ActionVideo | null]
-    sequence: [group: ActionGroup]
-    refreshSequence: [group: ActionGroup]
+    stop: []
+    sequence: [group: ActionGroup, video?: ActionVideo]
+    refreshSequence: [groups: ActionGroup[]]
   }>()
   const groups = shallowRef<ActionGroup[]>([])
   const loading = ref(true),
@@ -183,24 +254,77 @@
   const editorOpen = ref(false),
     editingId = ref(''),
     name = ref(''),
-    phase = ref<keyof typeof actionPhases>('manual'),
+    phase = ref<keyof typeof actionPhases>('speaking'),
     description = ref('')
-  watch(groups, (current) => {
-    if (
-      props.activeVideoId &&
-      !current.some((group) => group.videos.some((video) => video.id === props.activeVideoId))
-    ) {
-      emit('preview', null)
-    } else if (props.activeGroupId) {
-      const group = current.find((item) => item.id === props.activeGroupId)
-      if (group) emit('refreshSequence', group)
-    }
+  watch(groups, (current) => emit('refreshSequence', current))
+  const videoEditorOpen = ref(false)
+  const videoName = ref(''),
+    videoDescription = ref('')
+  const replacement = shallowRef<File>()
+  const originalVideo = shallowRef<ActionVideo>()
+  const previewKey = ref(0)
+  const editorVideo = computed(
+    () =>
+      originalVideo.value && {
+        ...originalVideo.value,
+        source: replacement.value ?? originalVideo.value.source
+      }
+  )
+  const videoFilename = computed(() => {
+    const source = editorVideo.value?.source
+    return typeof source === 'string' ? source.split('/').pop() : source?.name
   })
+  let editGroupId = '',
+    editVideoId = ''
+  function editVideo(group: ActionGroup, video: ActionVideo) {
+    originalVideo.value = video
+    previewKey.value++
+    editGroupId = group.id
+    editVideoId = video.id
+    videoName.value = video.name
+    videoDescription.value = video.description ?? ''
+    replacement.value = undefined
+    videoEditorOpen.value = true
+  }
+  function isVideo(file: File) {
+    return (
+      file.type.startsWith('video/') || (!file.type && /\.(mp4|webm|mov|m4v)$/i.test(file.name))
+    )
+  }
+  function chooseReplacement(event: Event) {
+    const input = event.target as HTMLInputElement
+    const file = input.files?.[0]
+    if (!file) return
+    if (!isVideo(file)) {
+      input.value = ''
+      ElMessage.warning('请选择视频文件')
+      return
+    }
+    replacement.value = file
+    previewKey.value++
+  }
+  async function saveVideo() {
+    const name = videoName.value.trim()
+    if (!name) return
+    const saved = await save((current) => {
+      const video = findGroup(current, editGroupId).videos.find((item) => item.id === editVideoId)
+      if (!video) throw new Error('动作已删除，请重新选择')
+      video.name = name
+      video.description = videoDescription.value.trim()
+      if (replacement.value) {
+        video.source = replacement.value
+        video.revision = crypto.randomUUID()
+      }
+    })
+    if (saved) videoEditorOpen.value = false
+  }
   async function load() {
     loading.value = true
     loadFailed.value = false
     try {
       groups.value = await accessActionGroups(props.guideId)
+      const first = groups.value.find((group) => group.videos.length)
+      if (loop.value && first && !props.activeVideoId) emit('sequence', first)
     } catch {
       loadFailed.value = true
     } finally {
@@ -209,6 +333,18 @@
   }
   onMounted(load)
 
+  function downloadVideo(video: ActionVideo) {
+    const link = document.createElement('a')
+    const url = actionVideoUrl(video)
+    link.href = url
+    const filename = typeof video.source === 'string' ? video.source : video.source.name
+    const extension = filename.match(/\.[a-z0-9]+$/i)?.[0] ?? ''
+    link.download = video.name.toLowerCase().endsWith(extension.toLowerCase())
+      ? video.name
+      : video.name + extension
+    link.click()
+    if (url.startsWith('blob:')) window.setTimeout(() => URL.revokeObjectURL(url), 60000)
+  }
   function findGroup(current: ActionGroup[], id: string) {
     const group = current.find((item) => item.id === id)
     if (!group) throw new Error('动作组已删除，请重新选择')
@@ -235,7 +371,7 @@
   function editGroup(group?: ActionGroup) {
     editingId.value = group?.id || ''
     name.value = group?.name || ''
-    phase.value = group ? actionPhase(group) : 'manual'
+    phase.value = (group && actionPhase(group)) ?? 'speaking'
     description.value = group?.description || ''
     editorOpen.value = true
   }
@@ -271,10 +407,7 @@
     const input = event.target as HTMLInputElement
     const files = Array.from(input.files || [])
     input.value = ''
-    const videos = files.filter(
-      (file) =>
-        file.type.startsWith('video/') || (!file.type && /\.(mp4|webm|mov|m4v)$/i.test(file.name))
-    )
+    const videos = files.filter(isVideo)
     if (videos.length !== files.length) ElMessage.warning('已跳过非视频文件')
     if (videos.length)
       await save((current) => {
@@ -325,6 +458,65 @@
 </script>
 
 <style scoped lang="scss">
+  .phase-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  :global(.el-dialog.action-group-editor) {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 32px);
+  }
+
+  :global(.action-group-editor .el-dialog__body) {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  :global(.action-group-editor .el-dialog__header),
+  :global(.action-group-editor .el-dialog__footer) {
+    flex: none;
+  }
+
+  .phase-card {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    padding: 10px 12px;
+    line-height: 1.45;
+    cursor: pointer;
+    border: 1px solid var(--el-border-color);
+    border-radius: 8px;
+  }
+
+  .phase-card input {
+    margin: 0;
+    accent-color: var(--el-color-primary);
+  }
+
+  .phase-card strong,
+  .phase-card small {
+    display: block;
+  }
+
+  .phase-card small {
+    margin-top: 3px;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .phase-card:has(:checked) {
+    background: var(--el-color-primary-light-9);
+    border-color: var(--el-color-primary);
+  }
+
+  .phase-card:focus-within {
+    outline: 2px solid var(--el-color-primary-light-5);
+  }
+
   .action-library {
     display: grid;
     gap: 12px;
@@ -412,6 +604,8 @@
 
   .action-card {
     position: relative;
+    display: grid;
+    align-content: start;
     min-width: 0;
     overflow: hidden;
     background: var(--el-bg-color);
@@ -427,16 +621,140 @@
 
   .action-card > .el-tag {
     position: absolute;
-    top: 6px;
-    left: 6px;
+    top: 8px;
+    left: 8px;
+    font-size: 11px;
     pointer-events: none;
+    background: var(--el-bg-color);
+    border: 0;
   }
 
-  .remove-action {
+  .library-heading h3 {
+    margin-right: auto;
+  }
+
+  .action-menu {
     position: absolute;
-    top: 6px;
-    right: 6px;
+    top: 8px;
+    right: 8px;
+  }
+
+  .action-menu :deep(.el-button) {
+    width: 26px;
+    height: 26px;
+    color: var(--el-text-color-regular);
     background: var(--el-bg-color);
+    border: 0;
+    box-shadow: 0 1px 4px #26364b20;
+  }
+
+  .queued {
+    position: absolute;
+    top: 34px;
+    left: 8px;
+    padding: 2px 6px;
+    font-size: 11px;
+    color: var(--el-color-primary);
+    background: var(--el-bg-color);
+    border-radius: 4px;
+  }
+
+  .action-card.selected {
+    border-color: var(--el-color-primary-light-5);
+    box-shadow: 0 2px 8px #536d9920;
+  }
+
+  .video-form {
+    display: grid;
+    gap: 18px;
+  }
+
+  .video-form :deep(.el-form-item) {
+    margin: 0;
+  }
+
+  .video-form :deep(.el-form-item__label) {
+    margin-bottom: 6px;
+    font-weight: 550;
+  }
+
+  .editor-media {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 10px;
+    background: var(--el-fill-color-extra-light);
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 10px;
+  }
+
+  .editor-thumb {
+    width: 58px;
+    height: 66px;
+    border-radius: 6px;
+  }
+
+  .editor-file {
+    display: grid;
+    flex: 1;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .editor-file strong {
+    font-size: 13px;
+    color: var(--el-text-color-primary);
+  }
+
+  .editor-file span {
+    overflow: hidden;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .replace-file {
+    position: relative;
+    display: inline-flex;
+    gap: 5px;
+    align-items: center;
+    padding: 5px 8px;
+    font-size: 12px;
+    color: var(--el-color-primary);
+    white-space: nowrap;
+    background: var(--el-bg-color);
+    border: 1px solid var(--el-border-color);
+    border-radius: 6px;
+  }
+
+  .replace-file input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+    opacity: 0;
+  }
+
+  .replace-file:focus-within {
+    outline: 2px solid var(--el-color-primary);
+  }
+
+  :global(.el-dialog.action-editor) {
+    padding: 20px;
+    border-radius: 14px;
+  }
+
+  :global(.action-editor .el-dialog__header) {
+    padding-bottom: 16px;
+    margin: 0;
+  }
+
+  :global(.action-editor .el-dialog__footer) {
+    padding-top: 14px;
+    margin-top: 18px;
+    border-top: 1px solid var(--el-border-color-lighter);
   }
 
   .play,
@@ -447,15 +765,15 @@
   }
 
   .drag-handle {
-    position: absolute;
-    right: 4px;
-    bottom: 4px;
     z-index: 1;
     display: grid;
+    grid-area: 1 / 1;
     place-items: center;
+    place-self: end end;
     width: 32px;
     height: 32px;
     padding: 0;
+    margin: 0 4px 4px 0;
     color: var(--el-text-color-secondary);
     touch-action: none;
     cursor: grab;
@@ -480,11 +798,27 @@
 
   .play {
     display: block;
+    grid-area: 1 / 1;
     width: 100%;
     padding: 0;
+    font-family: inherit;
     font-size: 13px;
     text-align: left;
     cursor: pointer;
+  }
+
+  .clip-description {
+    display: -webkit-box;
+    grid-row: 2;
+    margin: -4px 10px 10px;
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--el-text-color-secondary);
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
   }
 
   .clip-name {

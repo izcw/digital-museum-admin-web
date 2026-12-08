@@ -159,10 +159,8 @@
       )
       const release = publishGuide(guideId, range, targets, description)
       const introduction = publicDescription.value.trim()
-      let limited: boolean
       try {
         const result = await publishRuntimeGuide({ ...release, publicDescription: introduction })
-        limited = result.limited
         const saved = sceneState.guideReleases.find((r) => r.id === release.id)
         if (saved) {
           saved.publicDescription = introduction
@@ -174,7 +172,6 @@
       }
       note.value = ''
       ElMessage.success(`V${release.version} 已发布到服务端`)
-      if (limited) ElMessage.info('知识快照已按容量限制选段。')
     } catch (e) {
       if (e instanceof Error) ElMessage.error(e.message)
     } finally {

@@ -859,6 +859,7 @@
   import avatar3 from '@/assets/images/avatar/avatar3.webp'
   import cover1 from '@/assets/images/cover/img1.webp'
   import MarkdownEditor from '../knowledge/components/MarkdownEditor.vue'
+  import { libraryRevision, syncLibrary } from '../digital/detail/debug-knowledge'
   import KnowledgeLibraryHome from '../knowledge/components/KnowledgeLibraryHome.vue'
   import KnowledgeDocumentPreview from '../knowledge/components/KnowledgeDocumentPreview.vue'
   import KnowledgeFileMenu from '../knowledge/components/KnowledgeFileMenu.vue'
@@ -1652,6 +1653,20 @@
       }
     } else if (editingId.value) {
       const i = rows.value.findIndex((r) => r.id === editingId.value)
+      if (
+        kind.value === 'knowledge' &&
+        p.status === 'disabled' &&
+        rows.value[i].status === 'enabled'
+      ) {
+        try {
+          const expected = await libraryRevision(editingId.value)
+          await syncLibrary(editingId.value, expected, undefined, { name: p.name, documents: [] })
+        } catch {
+          saving.value = false
+          ElMessage.error('停用失败，服务端未确认移除知识库索引，请重试。')
+          return
+        }
+      }
       Object.assign(rows.value[i], p)
       if (kind.value === 'script' && form.scope === 'global') delete rows.value[i].digitalId
     } else

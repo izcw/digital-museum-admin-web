@@ -137,10 +137,16 @@
     text-align: start;
   }
 
+  .debug-turn-detail :deep(.el-tabs__content) {
+    overflow: visible;
+
+    --timeline-axis-top: var(--el-tabs-header-height, 40px);
+  }
+
   .debug-turn-detail :deep(.el-tabs__header) {
     position: sticky;
     top: 0;
-    z-index: 2;
+    z-index: 4;
     background: var(--el-bg-color, #fff);
   }
 

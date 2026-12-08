@@ -216,6 +216,10 @@ export function turnTimeline(trace: GuideAnalysisTurn['trace'], live?: LiveTurnC
   ] as const) {
     if (known(time)) add(label, label, time, time, '客户端记录的发生时刻')
   }
+  add('口型驱动', '音频解码与首帧推理', a.mouthDriveStart, a.mouthFrameReady)
+  add('口型首帧', '口型首帧返回', a.mouthFrameReady, a.mouthFrameReady)
+  add('语音发声', '首个有声采样窗口', a.voiceOnset, a.voiceOnset)
+  add('首次开口', '首次开口画面', a.mouthFirstOpen, a.mouthFirstOpen)
   for (const [i, segment] of segments.entries()) {
     const end = a[`playSegment${segment.index}EndMs`]
     const ongoing =

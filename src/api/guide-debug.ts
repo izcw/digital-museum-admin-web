@@ -33,6 +33,7 @@ export interface DebugRequest {
   rate?: number
   pitch?: number
   volume?: number
+  collectionIds?: string[]
   knowledge?: DebugLibrary[]
   ruleIds?: string[]
   phraseIds?: string[]
@@ -69,7 +70,13 @@ export function cachedDebugSpeechUrl(id: string) {
   return new URL(apiServerRequest.getUri({ url: turnUrl(id) + '/speech' }), document.baseURI).href
 }
 
+export type MouthEvent =
+  | { type: 'mouth-start' | 'mouth-error' | 'mouth-end' }
+  | { type: 'mouth-frame'; frame: { pts: number; open?: boolean; png?: string; center?: number[] } }
 export interface SpeechStreamListener {
+  mouthMotion?: string
+  onMouth?(event: MouthEvent): void
+  onMotionPlan?(cues: NonNullable<TurnTrace['motionPlan']>): void
   onText?(text: string, question?: string): void
   onTurn(turn: DebugTurn): void
   onAudio(clip: Blob, text?: string, packet?: boolean): void
@@ -96,6 +103,14 @@ async function readSpeechStream(
     const event = JSON.parse(line)
     if (terminal) throw new Error('播报结束后收到多余数据。')
     if (event.type === 'error') throw new Error(event.message || '本轮播报中断。')
+    if (['mouth-start', 'mouth-frame', 'mouth-end', 'mouth-error'].includes(event.type)) {
+      listener.onMouth?.(event)
+      return
+    }
+    if (event.type === 'motion-plan') {
+      if (event.turnId === id && Array.isArray(event.cues)) listener.onMotionPlan?.(event.cues)
+      return
+    }
     if (event.type === 'text') {
       sequence.text(event.turnId, event.text)
       listener.onText?.(event.text, typeof event.question === 'string' ? event.question : undefined)
@@ -147,13 +162,19 @@ async function readSpeechStream(
   }
 }
 
-async function requestStream(path: string, payload: FormData | object, signal: AbortSignal) {
+async function requestStream(
+  path: string,
+  payload: FormData | object,
+  signal: AbortSignal,
+  mouthMotion?: string
+) {
   const multipart = payload instanceof FormData
   const response = await fetch(apiServerRequest.getUri({ url: path }), {
     method: 'POST',
     credentials: 'include',
     headers: {
-      Accept: guideSpeechAccept,
+      Accept: guideSpeechAccept + '; gesture-plan=1; gesture-groups=1',
+      ...(mouthMotion && { 'X-Guide-Mouth-Motion': mouthMotion }),
       ...(!multipart && { 'Content-Type': 'application/json' })
     },
     body: multipart ? payload : JSON.stringify(payload),
@@ -184,7 +205,7 @@ export async function submitDebugTurn(
     if (audio) payload.set('audio', audio, audio.name)
     if (asrAudio) payload.set('asrAudio', asrAudio, asrAudio.name)
   }
-  const response = await requestStream('/ai-debug/turns', payload, signal)
+  const response = await requestStream('/ai-debug/turns', payload, signal, listener.mouthMotion)
   if (response.headers.get('content-type')?.includes('application/x-ndjson'))
     return { turn: await readSpeechStream(response, request.turnId, listener), streamed: true }
   return { turn: normalizeTurn(await response.json()), streamed: false }
@@ -231,6 +252,10 @@ export function reportDebugPlayback(
     packetToFirstSound?: number
     openingGapMs?: number
     bridgeGapMs?: number
+    mouthDriveStart?: number
+    mouthFrameReady?: number
+    voiceOnset?: number
+    mouthFirstOpen?: number
     firstSoundMs?: number
     playbackEndMs?: number
     playbackMs?: number

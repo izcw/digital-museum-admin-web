@@ -7,6 +7,7 @@ export interface GuidePlaybackMetrics {
   firstAudioPacket?: number
   packetToFirstSound?: number
   firstAnswerText?: number
+  voiceOnset?: number
   firstSoundMs?: number
   readyMs?: number
   playbackEndMs?: number
@@ -14,11 +15,22 @@ export interface GuidePlaybackMetrics {
   durationMs?: number
 }
 
+export interface SpeechAnimation {
+  continuous?(): boolean
+  prime?(segment: number, seconds?: number): Promise<void>
+  ready?(segment: number, seconds: number): boolean
+  opening(packet: Blob, segment: number): void
+  append(clip: Blob, segment: number): void
+  sample(segment: number, seconds: number, rms?: number): void
+  hide(): void
+  reset(): void
+}
 export function useGuideSpeechPlayer(
   elapsed: () => number,
   report: (values: GuidePlaybackMetrics) => void,
   state: (value: 'playing' | 'speech' | 'idle') => void,
-  failed: (reason: string) => void
+  failed: (reason: string) => void,
+  mouth?: SpeechAnimation
 ) {
   const audioUrl = ref('')
   const player = ref<HTMLAudioElement>()
@@ -43,6 +55,46 @@ export function useGuideSpeechPlayer(
   let finished = false
   let complete = false
   let replayUrl = ''
+  let meterContext: AudioContext | undefined
+  let meterTick = 0
+  let voiceMeasured = false
+  function stopMeter() {
+    cancelAnimationFrame(meterTick)
+    outputRms = undefined
+    if (meterContext) void meterContext.close().catch(() => {})
+    meterContext = undefined
+  }
+  function watchOutput(el: HTMLAudioElement) {
+    if (!mouth || !measuring || meterContext) return
+    const source = el as HTMLAudioElement & { captureStream?: () => MediaStream }
+    if (!source.captureStream) return
+    try {
+      const stream = source.captureStream()
+      if (!stream.getAudioTracks().length) return
+      const ctx = new AudioContext()
+      meterContext = ctx
+      const analyser = ctx.createAnalyser()
+      analyser.fftSize = 512
+      ctx.createMediaStreamSource(stream).connect(analyser)
+      const values = new Float32Array(analyser.fftSize)
+      const sample = () => {
+        if (ctx !== meterContext) return
+        analyser.getFloatTimeDomainData(values)
+        let power = 0
+        for (const v of values) power += v * v
+        outputRms = Math.sqrt(power / values.length)
+        if (!voiceMeasured && !el.paused && outputRms >= 0.005) {
+          voiceMeasured = true
+          report({ voiceOnset: elapsed() })
+        }
+        meterTick = requestAnimationFrame(sample)
+      }
+      void ctx.resume().then(sample).catch(stopMeter)
+    } catch {
+      stopMeter()
+    }
+  }
+  let outputRms: number | undefined
   let measuring = false
   let automaticStart = true
   let durationReported = false
@@ -51,6 +103,7 @@ export function useGuideSpeechPlayer(
   let ready = false
   let playedMs = 0
   let playingSince: number | undefined
+  let waitingForMouth = false
   let generation = 0
   let stream: MediaSource | undefined
   let streamUrl = ''
@@ -169,20 +222,41 @@ export function useGuideSpeechPlayer(
   }
 
   function stopHighlight() {
+    mouth?.hide()
     if (animation !== undefined) cancelAnimationFrame(animation)
     animation = undefined
     lastSample = -Infinity
     spoken.value = undefined
   }
+  async function bufferMouth(el: HTMLAudioElement, segment: number, position: number) {
+    if (waitingForMouth || !mouth?.prime) return
+    const version = generation
+    waitingForMouth = true
+    el.pause()
+    mouth.hide()
+    try {
+      await mouth.prime(segment, position)
+      if (version !== generation || activeElement() !== el) return
+      waitingForMouth = false
+      await el.play()
+    } catch (err) {
+      if (version !== generation) return
+      release()
+      finished = true
+      state('idle')
+      failed(err instanceof Error ? err.message : '口型缓冲失败')
+    }
+  }
   function updateHighlight(now: number) {
     animation = undefined
     const el = activeElement()
     if (!el || el.paused || el.ended) return stopHighlight()
-    if (now - lastSample < 32) {
+    if (!mouth && now - lastSample < 32) {
       animation = requestAnimationFrame(updateHighlight)
       return
     }
     lastSample = now
+    let segmentIndex = Math.max(0, index)
     let alignment = alignments[index]
     let position = el.currentTime
     let duration = el.duration
@@ -203,6 +277,7 @@ export function useGuideSpeechPlayer(
             (activeSegment >= 0 || !seenSegments.has(i))
           )
             markSegment(i, elapsed())
+          segmentIndex = i
           alignment = alignments[i]
           duration = length
           break
@@ -219,6 +294,7 @@ export function useGuideSpeechPlayer(
         for (let i = 0; i < alignments.length; i++) {
           const length = durations.get(i)!
           if (position < start + length) {
+            segmentIndex = i
             alignment = alignments[i]
             position -= start
             duration = length
@@ -228,9 +304,23 @@ export function useGuideSpeechPlayer(
         }
       }
     }
+    if (mouth) {
+      let lipPosition = position
+      if (mouth.continuous?.()) {
+        lipPosition = el.currentTime
+        if (!stream && index > 0) {
+          for (let i = 0; i < index; i++) lipPosition += durations.get(i) ?? 0
+        }
+      }
+      if (mouth.prime && mouth.ready && !mouth.ready(segmentIndex, lipPosition) && !el.seeking) {
+        void bufferMouth(el, segmentIndex, lipPosition)
+        return
+      }
+      mouth.sample(segmentIndex, lipPosition, outputRms)
+    }
     if (!alignment?.text) {
       spoken.value = undefined
-      if (stream && measuring) animation = requestAnimationFrame(updateHighlight)
+      if (mouth || (stream && measuring)) animation = requestAnimationFrame(updateHighlight)
       return
     }
     if (
@@ -283,9 +373,13 @@ export function useGuideSpeechPlayer(
     if (measuring) report({ playbackMs: Math.round(playedMs) })
   }
   function discardClips() {
+    stopMeter()
+    voiceMeasured = false
+    mouth?.reset()
     markSegment(-1, elapsed())
     seenSegments.clear()
     generation++
+    waitingForMouth = false
     stopHighlight()
     alignments.length = 0
     nextOffset = 0
@@ -338,6 +432,19 @@ export function useGuideSpeechPlayer(
     if (currentGeneration !== generation || audioUrl.value !== url) return
     try {
       if (player.value) trackJoins(player.value)
+      if (mouth?.prime) {
+        try {
+          await mouth.prime(position)
+        } catch (err) {
+          if (currentGeneration !== generation) return
+          release()
+          finished = true
+          state('idle')
+          failed(err instanceof Error ? err.message : '口型未就绪')
+          return
+        }
+        if (currentGeneration !== generation || audioUrl.value !== url) return
+      }
       await player.value?.play()
     } catch (e) {
       if (currentGeneration !== generation || audioUrl.value !== url) return
@@ -364,11 +471,15 @@ export function useGuideSpeechPlayer(
     }
     let bytes = clip
     if (packet) {
+      mouth?.opening(clip, segment)
       openingBytes += clip.size
     } else {
       if (openingBytes) bytes = clip.slice(openingBytes)
       openingBytes = 0
+      if (text && nextOffset !== undefined && !alignments[segment].text)
+        alignments[segment].text = text
       alignments[segment].blob = clip
+      mouth?.append(clip, segment)
       nextOffset = nextOffset === undefined || !text ? undefined : nextOffset + text.length
       clips.push(URL.createObjectURL(clip))
     }
@@ -397,6 +508,7 @@ export function useGuideSpeechPlayer(
   }
   function playing() {
     if (!activeElement()) return
+    if (player.value) watchOutput(player.value)
     if (animation === undefined) animation = requestAnimationFrame(updateHighlight)
     state('playing')
     if (!measuring) return
@@ -413,6 +525,7 @@ export function useGuideSpeechPlayer(
     playingSince ??= performance.now()
   }
   function endPlaylist() {
+    stopMeter()
     if (measuring && started && complete && lastEndedAt !== undefined)
       report({ playbackEndMs: lastEndedAt })
     waiting = false
@@ -433,6 +546,10 @@ export function useGuideSpeechPlayer(
   }
   function pauseAudio(ended = false) {
     if (!activeElement()) return
+    if (waitingForMouth && !ended) {
+      stopClock()
+      return
+    }
     if (ended) markSegment(-1, elapsed())
     stopHighlight()
     stopClock()
@@ -464,7 +581,21 @@ export function useGuideSpeechPlayer(
     state('idle')
     failed('浏览器无法播放这段语音，可以从本轮记录重新播放。')
   }
+  function recordingClock() {
+    const el = activeElement()
+    if (!el || el.paused || el.ended) return undefined
+    let t = el.currentTime
+    if (!stream) {
+      for (let i = 0; i < index; i++) {
+        const length = durations.get(i)
+        if (length === undefined) return undefined
+        t += length
+      }
+    }
+    return t
+  }
   return {
+    recordingClock,
     spoken,
     audioUrl,
     player,

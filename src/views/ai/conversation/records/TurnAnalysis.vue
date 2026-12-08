@@ -14,6 +14,17 @@
           >{{ clock(data.stageRanges[key].start) }} ～ {{ clock(data.stageRanges[key].end) }}</small
         >
       </div>
+      <div
+        v-if="known(data.voiceOnset) && known(data.mouthFirstOpen)"
+        title="比较浏览器有声采样和开口绘制，25 帧/秒"
+      >
+        <dt>开口与发声时差</dt>
+        <dd
+          >{{ data.mouthFirstOpen! >= data.voiceOnset! ? '晚' : '早' }}
+          {{ Math.abs(data.mouthFirstOpen! - data.voiceOnset!) }} ms</dd
+        >
+        <small>{{ (Math.abs(data.mouthFirstOpen! - data.voiceOnset!) / 40).toFixed(1) }} 帧</small>
+      </div>
     </dl>
     <GuideTurnTimeline :live="live" :key="record.id" :trace="record.trace" />
     <div v-if="bars.length && !timeline.rows.length" class="stages">
@@ -128,8 +139,10 @@
         })
       : '—'
   const inactive = (stage: string) =>
-    stage === 'recognition' &&
-    ['text', 'narration', 'synthesis'].includes(props.record.trace?.inputMode || '')
+    (props.record.trace?.answerMode === 'direct' &&
+      ['understanding', 'answerTextGeneration'].includes(stage)) ||
+    (stage === 'recognition' &&
+      ['text', 'narration', 'synthesis'].includes(props.record.trace?.inputMode || ''))
   const bars = computed(() => {
     const values = [
       { label: '首段字幕', value: data.value.firstCaptionVisible },
@@ -278,7 +291,7 @@
   .kpis,
   .charts {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 8px;
   }
 
@@ -297,6 +310,7 @@
   .kpis small {
     font-size: 11px;
     color: var(--el-text-color-secondary);
+    overflow-wrap: anywhere;
   }
 
   .charts {

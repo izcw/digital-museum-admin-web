@@ -30,19 +30,23 @@
       }"
       @action="settingsAction"
     >
-      <div
-        v-if="(liveNotice && capture) || diagnostic || limited || unavailable.length"
-        class="turn-status"
-      >
+      <label
+        v-if="guideId === 'zhi-jin' && motion?.speaking?.length && motion?.idle?.length"
+        class="debug-motion-choice"
+        >播报动作
+        <select v-model="speechMotion"
+          ><option value="auto">随回答内容切换</option
+          ><option value="speaking">抬手讲解</option
+          ><option value="idle">自然站立</option></select
+        >
+      </label>
+      <small v-if="mouthError" role="status">口型提示 · {{ mouthError }}</small>
+      <div v-if="(liveNotice && capture) || diagnostic" class="turn-status">
         <small v-if="liveNotice && capture">{{ liveNotice }}</small>
         <details v-if="diagnostic" class="diagnostic">
           <summary>查看错误详情</summary>
           <p>{{ diagnostic }}</p>
         </details>
-        <span v-if="limited" class="context-note">本轮知识资料已按容量选段。</span>
-        <span v-if="unavailable.length" class="context-note" :title="unavailable.join('、')"
-          >{{ unavailable.length }} 份知识文档未能读取，已跳过。</span
-        >
       </div>
       <template #visitor>
         <GuideVisitControls
@@ -66,7 +70,7 @@
         @playing="playing"
         @waiting="pauseAudio()"
         @pause="pauseAudio()"
-        @ended="pauseAudio(true)"
+        @ended="audioEnded"
         @error="playbackError"
       />
       <template #turn-detail>
@@ -90,6 +94,9 @@
 </template>
 
 <script setup lang="ts">
+  import { apiServerRequest } from '@/api/auth'
+  import { cachedDebugSpeechUrl } from '@/api/guide-debug'
+  import { ayangMouthApi, useAyangMouth } from './use-ayang-mouth'
   import { debugVisitScope } from './debug-visit-directory'
   import { noteCaption, type LiveTurnClock } from '@/guide-sdk/turnTimeline'
   import DebugTurnDetail from './DebugTurnDetail.vue'
@@ -99,7 +106,7 @@
   import GuideVisitControls from '@/guide-sdk/GuideVisitControls.vue'
   import { useElementSize, useStorage } from '@vueuse/core'
   import { useUserStore } from '@/store/modules/user'
-  import type { DebugMode, DebugRequest } from '@/api/guide-debug'
+  import type { DebugMode } from '@/api/guide-debug'
   import { aiState } from '../../shared/ai-store'
   import {
     guideConfiguration,
@@ -111,9 +118,33 @@
   import { useDebugDialogue } from './use-debug-dialogue'
   import { captureDebugVoice, recognitionCopy, validatedRecording } from './debug-recording'
   import { openDebugAsr } from './debug-live-asr'
-  import { debugKnowledge } from './debug-knowledge'
 
   const props = defineProps<{ guideId: string }>()
+  const frame = ref<HTMLIFrameElement>()
+  const {
+    animation: mouth,
+    error: mouthError,
+    painted
+  } = useAyangMouth(
+    (value) => {
+      frame.value?.contentWindow?.postMessage(
+        {
+          type: 'museum-guide-mouth',
+          value,
+          clock: recordingClock(),
+          turnId: displayTurn.value?.turnId
+        },
+        location.origin
+      )
+    },
+    (key, at) => noteMouth(key, at),
+    () => {
+      const video = frame.value?.contentDocument?.querySelector<HTMLVideoElement>(
+        'video[data-current="true"]'
+      )
+      return video?.currentSrc.includes('a-yang-explain-01') ? 'speaking' : 'idle'
+    }
+  )
   const user = useUserStore()
   const router = useRouter()
   const canViewRecords = computed(() => {
@@ -125,7 +156,9 @@
   const {
     sessionId,
     resumeCode,
+    noteMouth,
     liveMetrics,
+    recordingClock,
     canResume,
     visitVersion,
     turns,
@@ -137,6 +170,7 @@
     audioUrl,
     spoken,
     pendingQuestion,
+    motionPlan,
     streamingAnswer,
     streaming,
     streamingId,
@@ -156,7 +190,7 @@
     pauseAudio,
     playbackError,
     reset
-  } = useDebugDialogue(visitKey)
+  } = useDebugDialogue(visitKey, props.guideId === 'zhi-jin' ? mouth : undefined)
   const stage = ref<HTMLElement>()
   const settingsPanel = ref<InstanceType<typeof GuideInteractionSettings>>()
   const controls = computed<HTMLDetailsElement | undefined>(() => settingsPanel.value?.$el)
@@ -224,9 +258,7 @@
   const recordingStatus = computed(() =>
     finalizingVoice.value ? '正在确认转写…' : recording.value ? '正在聆听…' : '正在打开麦克风…'
   )
-  const localError = ref(''),
-    limited = ref(false)
-  const unavailable = ref<string[]>([])
+  const localError = ref('')
   const locked = computed(() => !visitKey() || busy.value || !!capture.value)
   const failedTurn = computed(() =>
     current.value?.status === 'failed' ? current.value : undefined
@@ -290,13 +322,16 @@
       return {
         turnId: streamingId.value,
         question: questionLabel(pendingQuestion.value || current.value?.question || '录音提问'),
+        motionPlan: motionPlan.value,
         reply: streamingAnswer.value
       }
     if (current.value)
       return {
         turnId: current.value.turnId,
         instant: !current.value.answer || current.value.turnId !== streamingId.value,
+        motionPlan: current.value.trace?.motionPlan,
         sources: current.value.trace?.evidence,
+        keyPoints: current.value.trace?.keyPoints,
         question: questionLabel(current.value.question),
         guideName: current.value.guideName,
         reply:
@@ -330,9 +365,6 @@
     if (!character || busy.value) return
     if (!voice) liveClock.value = undefined
     localError.value = ''
-    limited.value = false
-    unavailable.value = []
-    const libraryIds = [...(scene.value?.knowledgeIds || [])]
     const parameters = {
       mode: kind,
       guideId: character.id,
@@ -357,7 +389,6 @@
       pitch: config.value.speech?.pitch,
       volume: config.value.speech?.volume
     }
-    let knowledge: DebugRequest['knowledge']
     let recognitionFile: File | undefined
     return submit({
       text: voice?.caption || text,
@@ -367,18 +398,10 @@
       recognitionAudio: () => recognitionFile,
       speech: { ...speechAccess.value },
       build: async (sessionId, turnId, signal) => {
-        if (!knowledge) {
-          const [extracted, decoded] = await Promise.all([
-            debugKnowledge(libraryIds, voice?.caption || text, signal),
-            kind === 'upload' && file ? recognitionCopy(file) : undefined
-          ])
-          signal.throwIfAborted()
-          recognitionFile = decoded
-          knowledge = extracted.libraries
-          limited.value = extracted.limited
-          unavailable.value = extracted.unavailable
-        }
-        return { ...parameters, sessionId, turnId, knowledge }
+        if (kind === 'upload' && file && !recognitionFile)
+          recognitionFile = await recognitionCopy(file)
+        signal.throwIfAborted()
+        return { ...parameters, sessionId, turnId }
       }
     })
   }
@@ -386,6 +409,8 @@
     mode: mode.value,
     analysisTurn: current.value,
     language: replyLocale.value,
+    voiceGender: replyVoice.value?.gender,
+    voiceAge: replyVoice.value?.age,
     voiceName: replyVoice.value?.voiceName,
     microphoneId: microphoneId.value,
     microphoneLabel: microphoneLabel.value,
@@ -475,8 +500,6 @@
     liveClock.value = { started: performance.now() }
     current.value = undefined
     localError.value = ''
-    limited.value = false
-    unavailable.value = []
     liveText.value = ''
     liveNotice.value = ''
     microphoneHint.value = '正在启动麦克风，如浏览器询问，请允许录音。'
@@ -591,8 +614,6 @@
     liveClock.value = undefined
     releaseCapture()
     localError.value = ''
-    limited.value = false
-    unavailable.value = []
   }
   function newSession() {
     clearDrafts()
@@ -606,12 +627,12 @@
     await resumeVisitor(code)
     clearDrafts()
   }
-  const frame = ref<HTMLIFrameElement>()
   const previewUrl = import.meta.env.BASE_URL + 'client-preview/index.html'
   const previewStatus = ref<'loading' | 'ready' | 'failed'>('loading'),
     attempt = ref(0)
   let readyTimer: number | undefined
   const motion = shallowRef<Awaited<ReturnType<typeof actionPlaylist>>>()
+  const speechMotion = ref<'auto' | 'speaking' | 'idle'>('auto')
   function releaseMotion(value = motion.value) {
     if (!value) return
     for (const url of Object.values(value).flat())
@@ -627,21 +648,31 @@
       previewStatus.value = 'failed'
     }, 15000)
   }
+  function audioEnded() {
+    frame.value?.contentWindow?.postMessage(
+      { type: 'museum-replay-save', turnId: current.value?.turnId },
+      location.origin
+    )
+    pauseAudio(true)
+  }
   function syncPreview() {
     if (!guide.value) return
     frame.value?.contentWindow?.postMessage(
       {
         type: 'museum-guide-preview',
+        mediaBase: new URL(apiServerRequest.getUri({ url: '/' }), document.baseURI).href,
         visitVersion: visitVersion.value,
         mode: mode.value,
         replyLocale: replyLocale.value,
         turn: displayTurn.value ? JSON.parse(JSON.stringify(displayTurn.value)) : undefined,
+        audio: current.value?.audioReady ? cachedDebugSpeechUrl(current.value.turnId) : '',
         notice: visibleError.value || '',
         phase: phase.value,
         recording: recording.value,
         transcript: liveText.value,
         volume: volume.value,
         spoken: spoken.value,
+        speechMotion: speechMotion.value,
         guide: {
           id: guide.value.id,
           name: guide.value.name,
@@ -656,6 +687,10 @@
   function previewMessage(event: MessageEvent) {
     if (inactive || event.origin !== location.origin || event.source !== frame.value?.contentWindow)
       return
+    if (event.data?.type === 'museum-mouth-painted') {
+      painted(event.data.run, event.data.at)
+      return
+    }
     if (event.data?.type === 'museum-guide-preview-ready') {
       clearTimeout(readyTimer)
       previewStatus.value = 'ready'
@@ -664,6 +699,10 @@
     }
     if (event.data?.type !== 'museum-guide-preview-action') return
     const { action, text, comment, turnId, requestId } = event.data
+    if (action === 'replay-start' && current.value?.turnId === turnId) {
+      player.value?.pause()
+      return
+    }
     if (action === 'compose') {
       if (
         event.data.visitVersion === visitVersion.value &&
@@ -723,13 +762,19 @@
       liveText,
       () => guide.value?.name,
       () => guide.value?.avatar,
+      speechMotion,
       motion
     ],
     syncPreview
   )
   watch(spoken, (range) =>
     frame.value?.contentWindow?.postMessage(
-      { type: 'museum-guide-readalong', range, turnId: displayTurn.value?.turnId },
+      {
+        type: 'museum-guide-readalong',
+        clock: recordingClock(),
+        range,
+        turnId: displayTurn.value?.turnId
+      },
       location.origin
     )
   )
@@ -746,6 +791,8 @@
       controls.value.open = false
     window.addEventListener('message', previewMessage)
     loadPreview()
+    if (props.guideId === 'zhi-jin')
+      void apiServerRequest.post(ayangMouthApi + 'status').catch(() => {})
     void restore()
     const groups = await accessActionGroups(props.guideId).catch(() => [])
     if (disposed) return
@@ -890,5 +937,23 @@
     .mode-panel[open] > summary {
       padding-bottom: 6px;
     }
+  }
+</style>
+
+<style scoped>
+  .debug-motion-choice {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .debug-motion-choice select {
+    padding: 4px 8px;
+    font: inherit;
+    color: inherit;
+    background: white;
+    border: 1px solid #dbe0eb;
+    border-radius: 6px;
   }
 </style>

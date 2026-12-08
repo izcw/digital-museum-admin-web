@@ -1,30 +1,14 @@
 <template>
-  <section class="evidence" aria-label="知识库与文献">
-    <h3>知识库与文献</h3>
-    <div class="libraries">
-      <span>启用知识库</span>
-      <template v-if="libraries.length">
-        <template
-          v-for="library in libraries"
-          :key="library.knowledgeBaseId ?? library.knowledgeBase"
-        >
-          <button
-            v-if="canOpenKnowledge"
-            type="button"
-            class="library-name source-link"
-            @click="openKnowledge(library, false)"
-            >{{ library.knowledgeBase }}</button
-          >
-          <span v-else class="library-name">{{ library.knowledgeBase }}</span>
-        </template>
-      </template>
-      <span v-else>{{
-        trace?.knowledgeBases || trace?.knowledgeBaseRefs ? '本轮未启用知识库' : '未记录'
-      }}</span>
-    </div>
-
-    <p v-if="!trace?.evidence?.length" class="empty">
-      {{ trace?.evidence ? '本轮未归档文献片段。' : '这条记录没有保存引用和检索片段。' }}
+  <section class="evidence" aria-label="引用与检索片段">
+    <h3>引用与检索片段</h3>
+    <dl v-if="facts.length" class="fields">
+      <div v-for="field in facts" :key="field.label"
+        ><dt>{{ field.label }}</dt
+        ><dd>{{ field.value }}</dd></div
+      >
+    </dl>
+    <p v-if="!trace?.evidence?.length && !facts.length" class="empty">
+      {{ trace?.evidence ? '本轮没有可展示的来源片段。' : '这条记录没有保存引用和检索片段。' }}
     </p>
     <component
       :is="group.cited ? 'section' : 'details'"
@@ -48,7 +32,7 @@
           <span class="document-info">
             <strong>{{ item.document || '文献名称未记录' }}</strong>
             <span
-              >{{ item.knowledgeBase || '所属知识库未记录' }} ·
+              >{{ citationLabel(item) || '来源未记录' }} ·
               {{ item.locator || '文献位置未记录' }}</span
             >
           </span>
@@ -56,8 +40,21 @@
         </summary>
         <div class="document-body">
           <dl class="quotes">
+            <div
+              v-if="
+                (item.knowledgeBaseId === 'collections' && item.resourceId) ||
+                (item.sourceType === 'knowledge' && item.sourceScope)
+              "
+            >
+              <button type="button" class="source-link" @click="compareVersion(item)"
+                >核对当前来源版本</button
+              >
+              <dd v-if="versions[String(item.resourceId) + ':' + item.version]">{{
+                versions[String(item.resourceId) + ':' + item.version]
+              }}</dd>
+            </div>
             <div v-if="item.cited === true || item.answerQuote">
-              <dt>回答原句</dt><dd>{{ item.answerQuote || '未记录' }}</dd>
+              <dt>回答原句</dt><dd>{{ item.answerQuote || '此条引用未定位到回答原句' }}</dd>
             </div>
             <div>
               <dt>文献原文</dt><dd>{{ item.excerpt || '未记录' }}</dd>
@@ -69,7 +66,10 @@
           >
             <button
               v-if="
-                canOpenKnowledge && (item.knowledgeBase || item.knowledgeBaseId || item.libraryId)
+                canOpenKnowledge &&
+                (!item.sourceType || item.sourceType === 'knowledge') &&
+                item.knowledgeBaseId !== 'collections' &&
+                (item.knowledgeBase || item.knowledgeBaseId || item.libraryId)
               "
               type="button"
               class="source-link"
@@ -102,7 +102,7 @@
 
     <details v-if="retrieval.length" class="disclosure">
       <summary class="group-title"
-        >检索参数<ElIcon class="chevron" aria-hidden="true"><ArrowRight /></ElIcon
+        >处理与检索信息<ElIcon class="chevron" aria-hidden="true"><ArrowRight /></ElIcon
       ></summary>
       <dl class="fields">
         <div v-for="field in retrieval" :key="field.label">
@@ -115,28 +115,51 @@
 </template>
 
 <script setup lang="ts">
-  import { computed } from 'vue'
+  import { computed, reactive } from 'vue'
+  import { verifyAnswerSource } from '@/api/collections'
+  import { apiServerRequest } from '@/api/auth'
+  import { isAxiosError } from 'axios'
   import { useRouter } from 'vue-router'
   import { ElMessage } from 'element-plus'
   import { ArrowRight, Document, TopRight } from '@element-plus/icons-vue'
   import type { TurnEvidence, TurnTrace } from '@/api/conversation-records'
+  import { citationLabel } from '@/guide-sdk/answer-citations'
   import { locateKnowledge } from '../../knowledge/knowledge-location'
 
   const props = defineProps<{ trace: TurnTrace | null }>()
-  const libraries = computed<TurnEvidence[]>(
-    () =>
-      props.trace?.knowledgeBaseRefs?.map((ref) => ({
-        knowledgeBaseId: ref.id,
-        knowledgeBase: ref.name
-      })) ??
-      (props.trace?.knowledgeBases || []).map(
-        (name) =>
-          props.trace?.evidence?.find((item) => item.knowledgeBase === name) || {
-            knowledgeBase: name
-          }
-      )
-  )
   const router = useRouter()
+  const versions = reactive<Record<string, string>>({})
+  async function compareVersion(item: TurnEvidence) {
+    const key = String(item.resourceId) + ':' + item.version
+    try {
+      if (item.sourceType === 'knowledge') {
+        const { data } = await apiServerRequest.get(
+          `/content-vectors/libraries/${item.knowledgeBaseId}/answer-source/${item.sourceScope}`
+        )
+        versions[key] = !data.revision
+          ? '此知识库当前没有可检索片段。'
+          : data.revision === item.version
+            ? '当前版本与引用时一致。'
+            : '知识库已更新，下方为引用时的原文。'
+        return
+      }
+      const data = await verifyAnswerSource(String(item.resourceId))
+      versions[key] = !data.published
+        ? '此藏品已下架。'
+        : !item.version
+          ? '当前已发布，旧记录未保存版本。'
+          : item.version === data.revision
+            ? '当前版本与引用时一致。'
+            : '藏品已更新，下方为引用时的原文。'
+    } catch (error) {
+      versions[key] =
+        isAxiosError(error) && error.response?.status === 404
+          ? item.sourceType === 'knowledge'
+            ? '当前找不到此知识库来源。'
+            : '当前目录中已找不到此藏品。'
+          : '暂时无法核对，请重试。'
+    }
+  }
   const canOpenKnowledge = computed(() => router.hasRoute('AiKnowledgeBase'))
   async function openKnowledge(item: TurnEvidence, file: boolean) {
     if (!canOpenKnowledge.value) return
@@ -156,10 +179,24 @@
       ElMessage.error('知识库暂时无法打开')
     }
   }
+  const facts = computed(() => {
+    const trace = props.trace
+    if (!trace || trace.policy?.blocked) return []
+    const stats = trace.collectionStatistics
+    return [
+      {
+        label: '统计时的已发布藏品',
+        value: stats && `${stats.total} 件 · ${stats.scope || '已发布藏品'}`
+      },
+      { label: '计算依据', value: trace.calculations?.join('\n') },
+      { label: '本轮日期依据', value: trace.retrievalMethod === '服务端日期' && trace.calendar }
+    ].filter((field) => field.value)
+  })
   const retrieval = computed(() =>
     [
+      { label: '历史问答查找方式', value: props.trace?.historyMethod },
       { label: '实际检索文本', value: props.trace?.retrievalQuery },
-      { label: '检索方式', value: props.trace?.retrievalMethod },
+      { label: '回答处理方式', value: props.trace?.retrievalMethod },
       { label: '召回条数上限（Top K）', value: props.trace?.topK }
     ].filter(({ value }) => value != null && value !== '')
   )

@@ -1,3 +1,4 @@
+import { useUserStore } from '@/store/modules/user'
 import { apiServerRequest } from './auth'
 import type { AppRouteRecord } from '@/types/router'
 import { aiMenuEntries } from '@/router/core/ai-navigation'
@@ -71,7 +72,7 @@ export async function fetchUpdateRoleMenus(roleId: number, menuIds: number[]) {
 export async function fetchGetMenuList() {
   const { data } = await apiServerRequest.get<AppRouteRecord[]>('/menus/navigation')
   const ai = data.find((item) => item.path === '/ai')
-  if (ai?.children) ai.children = aiMenuEntries(ai.children)
+  if (ai?.children) ai.children = aiMenuEntries(ai.children, !useUserStore().info.schoolId)
   return data
 }
 

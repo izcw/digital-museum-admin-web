@@ -13,20 +13,20 @@ const config = guideConfiguration(guide.id)
 const image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/iNEAAAAASUVORK5CYII='
 const clip = (id) => ({id, name:id, source:new File([id],id+'.webm',{type:'video/webm'})})
 await accessActionGroups(guide.id, groups=>{
+  groups.splice(1)
   groups[0].videos = [clip('stand2'),clip('stand1')]
   groups.push({id:'voice-motion',name:'说话',description:'',phase:'speaking',videos:[clip('talk')]})
 })
 Object.assign(guide, {enabled:true,name:'发布测试讲解员',role:'语气温和，先回应访客的问题。',voice:'测试音色',avatar:image,faceCloseup:image})
 const home = config.scenes.find(s => s.id === 'home')
-const library = aiState.knowledge.find(k => k.status === 'enabled' && aiState.resourcesByBase[k.id]?.some(f=>f.segments?.length))
 const prompt = aiState.prompt.find(p=>p.status==='enabled' && p.releases?.length)
 const welcome = resolveScript({id:guide.id,scripts:home.scripts},'welcome')
 aiState.models.push({id:98761,purpose:'chat',status:'enabled',model:'fixture-chat'}, {id:98762,purpose:'tts',status:'enabled',model:'fixture-speech'})
-Object.assign(home,{modelId:98761,knowledgeIds:[library.id],promptId:prompt.id,promptVersion:prompt.releases[0].version,scripts:{welcome:welcome.id}})
+Object.assign(home,{modelId:98761,knowledgeIds:[],promptId:prompt.id,promptVersion:prompt.releases[0].version,scripts:{welcome:welcome.id}})
 config.scenes=[home]
 config.usageScope={kind:'school',schools:[{id:'7',name:'测试学校'}]}
 config.speech={modelId:98762,language:'Chinese,Yue',voiceId:'fixture-yue',voiceName:'粤语测试音色'}
-window.publishExpected = {promptId:prompt.id, welcomeId:welcome.id, library:library.name}
+window.publishExpected = {promptId:prompt.id, welcomeId:welcome.id}
 window.localPublished = () => sceneState.guideReleases.filter(r=>r.guideId===guide.id).map(r=>({ id:r.id, publicationId:r.publicationId, note:r.note }))
 createApp({render:()=>h(Publishing,{guideId:guide.id})}).use(createPinia()).mount('#app')
 `
@@ -35,6 +35,7 @@ export async function verifyGuidePublication(browser, origin) {
   const page = await browser.newPage({ viewport: { width: 1200, height: 900 } })
   page.setDefaultTimeout(20000)
   const calls = []
+  const synchronized = new Map()
   let failSave = false
   let catalog = { revision: 3, defaultGuideId: '', guides: [] }
   const asset = '/guide-runtime/assets/' + '1'.repeat(64)
@@ -52,6 +53,16 @@ export async function verifyGuidePublication(browser, origin) {
       return route.fulfill({
         json: { records: [{ id: '7', name: '测试学校', code: 'fixture' }], total: 1 }
       })
+    if (url.pathname.startsWith('/content-vectors/libraries/')) {
+      const id = url.pathname.split('/').at(-1)
+      if (req.method() === 'PUT') {
+        const form = await new Response(req.postDataBuffer(), {
+          headers: { 'Content-Type': req.headers()['content-type'] }
+        }).formData()
+        synchronized.set(id, JSON.parse(await form.get('snapshot').text()))
+      }
+      return route.fulfill({ json: { revision: synchronized.has(id) ? 'fixture' : '' } })
+    }
     if (url.pathname === '/guide-runtime/catalog' && req.method() === 'GET') {
       calls.push('read')
       return route.fulfill({ json: catalog })
@@ -132,7 +143,9 @@ export async function verifyGuidePublication(browser, origin) {
     )
     assert.deepEqual(row.ruleIds, [String(expected.promptId)])
     assert.ok(row.phraseIds.includes(String(expected.welcomeId)))
-    assert.ok(row.knowledge.some((k) => k.name === expected.library && k.documents.length))
+    assert.equal(row.knowledge, undefined)
+    assert.equal(row.collectionIds, undefined)
+    assert.equal(synchronized.size, 0)
     assert.ok(row.publicationId)
     const initial = await page.evaluate(() => window.localPublished())
     assert.equal(initial[0].publicationId, row.publicationId)

@@ -65,7 +65,7 @@
   import { Check } from '@element-plus/icons-vue'
   import { useResizeObserver } from '@vueuse/core'
   import type { ModelVoice } from '@/api/ai-models'
-  import VoiceAvatar from '../../shared/VoiceAvatar.vue'
+  import VoiceAvatar from '@/guide-sdk/VoiceAvatar.vue'
 
   const props = defineProps<{ voice: ModelVoice; selected: boolean }>()
   const emit = defineEmits<{ select: [] }>()

@@ -12,6 +12,7 @@
       data: (number | null)[]
       labels: string[]
       label: string
+      bars?: boolean
       height?: string
     }>(),
     { height: '224px' }
@@ -22,7 +23,13 @@
       color: [getCssVar('--el-color-primary')],
       grid: { top: 12, right: 16, bottom: 6, left: 4, containLabel: true },
       tooltip: { trigger: 'axis' },
-      xAxis: { type: 'category', data: props.labels, boundaryGap: true, axisTick: { show: false } },
+      xAxis: {
+        type: 'category',
+        data: props.labels,
+        boundaryGap: true,
+        axisLabel: props.bars ? { interval: 0 } : undefined,
+        axisTick: { show: false }
+      },
       yAxis: {
         type: 'value',
         min: 0,
@@ -30,12 +37,11 @@
       },
       series: [
         {
-          type: 'line',
+          ...(props.bars
+            ? { type: 'bar' as const, barMaxWidth: 48 }
+            : { type: 'line' as const, symbol: 'circle', symbolSize: 7 }),
           name: props.label,
-          data: props.data,
-          connectNulls: false,
-          symbol: 'circle',
-          symbolSize: 7
+          data: props.data
         }
       ]
     }
@@ -43,7 +49,7 @@
 
   const { chartRef } = useChartComponent({
     props,
-    watchSources: [() => props.data, () => props.labels, () => props.label],
+    watchSources: [() => props.data, () => props.labels, () => props.label, () => props.bars],
     generateOptions: options
   })
 </script>

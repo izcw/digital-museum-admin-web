@@ -47,6 +47,15 @@ export async function fetchCollections() {
   return data.map(normalizeCollection)
 }
 
+export async function verifyAnswerSource(id: string) {
+  const { data } = await apiServerRequest.get<{
+    published: boolean
+    revision: string
+    excerpt: string
+  }>(`/collections/${encodeURIComponent(id)}/answer-source`)
+  return data
+}
+
 export async function reorderCollections(ids: string[]) {
   const { data } = await apiServerRequest.patch<CollectionItem[]>('/collections/order', { ids })
   return data.map(normalizeCollection)

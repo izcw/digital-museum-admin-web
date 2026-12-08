@@ -20,6 +20,7 @@ export interface Scene {
   description: string
   form: string
   modelId: number
+  collectionIds?: string[]
   knowledgeIds: number[]
   promptId: number
   promptVersion: number
@@ -294,11 +295,7 @@ const defaults = {
         digitalIds: [defaultGuide.id],
         defaultDigitalId: defaultGuide.id,
         modelId: defaultChatId,
-        knowledgeIds: aiState.knowledge.some(
-          (base) => base.id === 2 && base.name === '青铜文明知识库'
-        )
-          ? [2]
-          : [],
+        knowledgeIds: [],
         promptId: s.id === 'home' ? 1 : 2,
         promptVersion: 1,
         templateId: s.id === 'knowledge' ? 'theme' : 'artifact',
@@ -440,8 +437,6 @@ function sceneUses(scene: Scene, kind: string, id: number, guideIds = scene.digi
   switch (kind) {
     case 'model':
       return scene.modelId === id
-    case 'knowledge':
-      return scene.knowledgeIds.includes(id)
     case 'prompt':
       return scene.promptId === id
     case 'script':
@@ -502,10 +497,7 @@ export function publishGuide(
         )
         .map(publicModel),
       prompts: config.scenes.map((s) => promptRelease(s.promptId, s.promptVersion)),
-      rules: publicationScripts(config.scenes, guideId),
-      knowledge: aiState.knowledge.filter((k) =>
-        config.scenes.some((s) => s.knowledgeIds.includes(k.id))
-      )
+      rules: publicationScripts(config.scenes, guideId)
     })
   }
   sceneState.guideReleases.unshift(release)
@@ -711,13 +703,6 @@ export function sceneIssues(
   )
     issues.push('请选择可用的对话模型')
   if (
-    !scene.knowledgeIds.length ||
-    scene.knowledgeIds.some(
-      (id) => !aiState.knowledge.some((k) => k.id === id && k.status === 'enabled')
-    )
-  )
-    issues.push('请选择可用的知识库')
-  if (
     !aiState.prompt.some((p) => p.id === scene.promptId && p.status === 'enabled') ||
     !promptRelease(scene.promptId, scene.promptVersion)
   )
@@ -779,19 +764,6 @@ export function releaseScenes(note: string) {
     models,
     prompts: sceneState.scenes.map((s) => promptRelease(s.promptId, s.promptVersion)),
     rules: publicationScripts(sceneState.scenes),
-    knowledge: aiState.knowledge.filter((k) =>
-      sceneState.scenes.some((s) => s.knowledgeIds.includes(k.id))
-    ),
-    resources: Object.fromEntries(
-      Object.entries(aiState.resourcesByBase)
-        .filter(([id]) => sceneState.scenes.some((s) => s.knowledgeIds.includes(Number(id))))
-        .map(([id, resources]) => [
-          id,
-          resources
-            .filter((r) => r.status !== 'disabled' && r.parseStatus === '已完成')
-            .map((r) => ({ ...r, preview: r.preview?.startsWith('blob:') ? '' : r.preview }))
-        ])
-    ),
     policy:
       '当前对象优先；资料不足时查询授权来源；区分通用背景与对象事实；证据不足兜底；输入/检索/输出/播报适龄检查；按访客和对象隔离会话'
   })

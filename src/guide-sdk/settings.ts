@@ -7,6 +7,8 @@ export type GuideMode = 'voice' | 'text' | 'narration' | 'upload'
 export interface GuideSettingsState {
   mode: GuideMode
   language: string
+  voiceAge?: string
+  voiceGender?: string
   voiceName?: string
   busy?: boolean
   recording?: boolean
