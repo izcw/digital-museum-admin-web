@@ -114,6 +114,7 @@
     sceneState,
     setDefaultGuide,
     storageStatus,
+    waitForGuideSave,
     type GuideUsageScope
   } from '../../shared/scene-store'
 
@@ -215,13 +216,13 @@
     savingScope.value = true
     config.usageScope = selection.value
     delete sceneState.guideDeviceCodes[props.guideId]
-    await nextTick()
+    await waitForGuideSave()
     savingScope.value = false
     if (storageStatus.failed) {
       if (previous) config.usageScope = previous
       else delete config.usageScope
       if (deviceCode !== undefined) sceneState.guideDeviceCodes[props.guideId] = deviceCode
-      ElMessage.error('使用范围保存失败，请检查本地存储空间后重试')
+      ElMessage.error('使用范围保存失败，请检查服务端连接后重试')
       return
     }
     ElMessage.success('使用范围已保存')

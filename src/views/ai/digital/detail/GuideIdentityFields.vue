@@ -28,30 +28,40 @@
           :key="slot.key"
           :label="slot.label"
           :src="photos[slot.key]"
-          :disabled="!!loadingSlot"
+          :disabled="!!loadingSlot || syncingMaterials"
           :loading="loadingSlot === slot.key"
           @select="selectPhoto(slot, $event)"
         />
       </div>
       <p v-if="photoError" class="photo-error" role="alert">{{ photoError }}</p>
     </fieldset>
-    <ElButton v-if="!guideId" type="primary" native-type="submit" :disabled="!!loadingSlot"
+    <ElButton
+      v-if="!guideId"
+      type="primary"
+      native-type="submit"
+      :loading="syncingMaterials"
+      :disabled="!!loadingSlot"
       >创建数字人</ElButton
     >
   </ElForm>
 </template>
 
 <script setup lang="ts">
-  import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref } from 'vue'
+  import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
   import { useRouter } from 'vue-router'
   import { ElMessage } from 'element-plus'
   import GuidePhotoCard from './GuidePhotoCard.vue'
+  import {
+    ensureMotionMaterials,
+    syncMotionMaterials
+  } from '../../shared/guide-runtime-publication'
   import defaultAvatar from '@/assets/images/avatar/avatar1.webp'
   import {
     sceneState,
     guideGender,
     guideGenderOptions,
     storageStatus,
+    waitForGuideSave,
     type GuideGender
   } from '../../shared/scene-store'
 
@@ -82,9 +92,28 @@
   type PhotoSlot = (typeof photoSlots)[number]
   type PhotoKey = PhotoSlot['key']
   const draftPhotos = ref<Partial<Record<PhotoKey, string>>>({})
+  const draftFiles: Partial<Record<PhotoKey, File>> = {}
   const photos = computed(() => guide.value ?? draftPhotos.value)
   const photoError = ref('')
   const loadingSlot = ref<PhotoKey>()
+  const syncingMaterials = ref(false)
+  onMounted(async () => {
+    if (!guide.value || syncingMaterials.value) return
+    syncingMaterials.value = true
+    try {
+      const current = guide.value
+      const saved = await ensureMotionMaterials({ ...current })
+      Object.assign(current, {
+        avatar: saved.avatar || current.avatar,
+        threeView: saved.threeView,
+        faceCloseup: saved.faceCloseup
+      })
+    } catch {
+      photoError.value = '照片尚未同步，请检查网络和登录状态后重新打开形象页'
+    } finally {
+      syncingMaterials.value = false
+    }
+  })
   let active = true
   let roleNoticeTimer: number | undefined
   onBeforeUnmount(() => {
@@ -111,14 +140,13 @@
     if (!current || current[key] === value) return
     const previous = current[key]
     current[key] = value
-    // The scene store writes to localStorage in its Vue watcher.
-    await nextTick()
+    await waitForGuideSave()
     if (current[key] !== value) return
     if (storageStatus.failed) {
       if (previous === undefined) delete current[key]
       else current[key] = previous
       ElMessage.error({
-        message: `${fieldLabels[key]}保存失败，请检查本地存储空间后重试`,
+        message: `${fieldLabels[key]}保存失败，请检查服务端连接后重试`,
         grouping: true
       })
       return
@@ -159,21 +187,22 @@
       if (guide.value) {
         const current = guide.value
         const previous = current[key]
-        if (previous === src) return
-        current[key] = src
-        await nextTick()
+        const saved = await syncMotionMaterials({ ...current, [key]: src }, { [key]: file })
+        current[key] = saved[key] || src
+        await waitForGuideSave()
         if (storageStatus.failed) {
           if (previous === undefined) delete current[key]
           else current[key] = previous
-          photoError.value = '本地空间不足，请选择较小的图片'
+          photoError.value = '照片未保存到服务端'
         } else {
           ElMessage.success(`${label}已保存`)
         }
       } else {
+        draftFiles[key] = file
         draftPhotos.value[key] = src
       }
     } catch {
-      photoError.value = '无法读取这张图片，请重新选择'
+      photoError.value = '照片未保存，请检查图片、网络和登录状态后重试'
     } finally {
       URL.revokeObjectURL(url)
       loadingSlot.value = undefined
@@ -211,8 +240,37 @@
     roleEditor.value?.flush()
     saveField('name')
     saveField('role')
-    if (props.guideId || nameError.value || roleError.value || loadingSlot.value) return
+    if (
+      props.guideId ||
+      nameError.value ||
+      roleError.value ||
+      loadingSlot.value ||
+      syncingMaterials.value
+    )
+      return
     const id = crypto.randomUUID()
+    syncingMaterials.value = true
+    try {
+      const saved = await syncMotionMaterials(
+        {
+          ...draftPhotos.value,
+          id,
+          name: name.value,
+          avatar: draftPhotos.value.avatar || defaultAvatar
+        },
+        draftFiles
+      )
+      draftPhotos.value = {
+        avatar: saved.avatar,
+        threeView: saved.threeView,
+        faceCloseup: saved.faceCloseup
+      }
+    } catch {
+      photoError.value = '照片未保存，请检查网络和登录状态后重试'
+      return
+    } finally {
+      syncingMaterials.value = false
+    }
     sceneState.identities.push({
       id,
       name: name.value,
@@ -227,10 +285,10 @@
       half: '',
       sprite: ''
     })
-    await nextTick()
+    await waitForGuideSave()
     if (storageStatus.failed) {
       sceneState.identities = sceneState.identities.filter((item) => item.id !== id)
-      photoError.value = '本地空间不足，无法保存数字人'
+      photoError.value = '数字人未保存到服务端'
       return
     }
     ElMessage.success('数字人已创建')

@@ -4,6 +4,8 @@ import { staticRoutes } from './routes/staticRoutes'
 import { configureNProgress } from '@/utils/router'
 import { setupBeforeEachGuard } from './guards/beforeEach'
 import { setupAfterEachGuard } from './guards/afterEach'
+import { useUserStore } from '@/store/modules/user'
+import { ElMessage } from 'element-plus'
 
 // 创建路由实例
 export const router = createRouter({
@@ -15,6 +17,27 @@ export const router = createRouter({
 export function initRouter(app: App<Element>): void {
   configureNProgress() // 顶部进度条
   setupBeforeEachGuard(router) // 路由前置守卫
+  router.beforeResolve(async (to, from) => {
+    if (!to.path.startsWith('/ai/')) return
+    const user = useUserStore().getUserInfo
+    if (
+      !to.path.startsWith('/ai/digital') &&
+      !user.buttons?.some(
+        (permission) => permission === '*' || permission === 'menu:ai-digital-list'
+      )
+    )
+      return
+    try {
+      const { loadGuideManagement } = await import('@/views/ai/shared/scene-store')
+      await loadGuideManagement(
+        [user.userId, user.schoolId ?? 0].join('/'),
+        to.path.startsWith('/ai/digital') && !from.path.startsWith('/ai/digital')
+      )
+    } catch {
+      ElMessage.error('无法载入服务端数字人资料，请检查连接和账号权限后重试')
+      return false
+    }
+  })
   setupAfterEachGuard(router) // 路由后置守卫
   app.use(router)
 }

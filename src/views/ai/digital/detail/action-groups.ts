@@ -1,14 +1,21 @@
+import { apiServerRequest } from '@/api/auth'
+import { ownsLegacyGuideData, readGuideDraft, writeGuideDraft } from '@/api/guide-drafts'
+import { isAxiosError } from 'axios'
+
 export interface ActionVideo {
   id: string
   name: string
   description?: string
   revision?: string
+  fileName?: string
   source: File | string
 }
 
 export function actionVideoUrl(video: ActionVideo): string {
   return typeof video.source === 'string'
-    ? import.meta.env.BASE_URL + video.source
+    ? video.source.startsWith('/')
+      ? video.source
+      : import.meta.env.BASE_URL + video.source
     : URL.createObjectURL(video.source)
 }
 
@@ -18,6 +25,7 @@ export interface ActionGroup {
   description: string
   videos: ActionVideo[]
   phase?: ActionPhase | 'manual'
+  builtin?: boolean
 }
 
 export const actionPhases = {
@@ -32,10 +40,11 @@ export const actionPhases = {
 } as const
 type ActionPhase = keyof typeof actionPhases
 export function actionPhase(group: ActionGroup): ActionPhase | undefined {
-  if (group.phase === 'manual') return undefined
+  if (group.builtin === false || group.phase === 'manual') return undefined
   if (group.phase && Object.hasOwn(actionPhases, group.phase)) return group.phase
   if (group.id === 'idle' || /待机|呼吸/.test(group.name)) return 'idle'
   if (group.id === 'listening' || /聆听|倾听|录音/.test(group.name)) return 'listening'
+  if (group.id === 'thinking' || /思考|准备回答/.test(group.name)) return 'thinking'
   if (group.id === 'speaking' || /讲解|讲述|回答|播报/.test(group.name)) return 'speaking'
 }
 export async function actionPlaylist(
@@ -90,123 +99,176 @@ function initialGroups(guideId: string): ActionGroup[] {
   return [
     {
       id: 'idle',
-      name: guideId === ayangGuideId ? '自然待机组' : '呼吸待机组',
+      name: '自然待机组',
       description:
         guideId === ayangGuideId
           ? '阿央面向观众，神情平和，保持站姿，等待观众提问。'
-          : '等待观众提问时，展示自然呼吸和轻微的身体动作。',
+          : actionPhases.idle[1],
       videos
     }
   ]
 }
 
-// Keep each guide's ordered groups and local video files in the same transaction.
-export function accessActionGroups(
-  guideId: string,
-  change?: ((groups: ActionGroup[]) => void) | 'delete'
-): Promise<ActionGroup[]> {
+function withBaseGroups(groups: ActionGroup[]): ActionGroup[] {
+  const base: ActionGroup[] = (Object.keys(actionPhases) as ActionPhase[]).map((phase) => {
+    const existing =
+      groups.find((g) => g.builtin && actionPhase(g) === phase) ??
+      groups.find((g) => actionPhase(g) === phase)
+    if (existing) {
+      existing.phase = phase
+      existing.builtin = true
+      return existing
+    }
+    const [title, description] = actionPhases[phase]
+    return {
+      id: groups.some((g) => g.id === phase) ? crypto.randomUUID() : phase,
+      name: title + '组',
+      phase,
+      description,
+      videos: [],
+      builtin: true
+    }
+  })
+  return [...base, ...groups.filter((g) => !base.includes(g))]
+}
+
+// IndexedDB is read only during migration. New uploads live on the API server.
+function legacyActionGroups(guideId: string): Promise<ActionGroup[] | undefined> {
   return new Promise((resolve, reject) => {
     const open = indexedDB.open('museum-guide-actions', 1)
     open.onupgradeneeded = () => open.result.createObjectStore('guides')
     open.onerror = () => reject(open.error)
     open.onsuccess = () => {
-      const database = open.result
-      const transaction = database.transaction(
-        'guides',
-        change || guideId === ayangGuideId ? 'readwrite' : 'readonly'
-      )
-      const store = transaction.objectStore('guides')
-      let groups: ActionGroup[] = []
-      let changeError: unknown
-      transaction.oncomplete = () => {
-        database.close()
-        resolve(groups)
-      }
-      transaction.onabort = () => {
-        database.close()
-        reject(changeError || transaction.error)
-      }
-      const seedKey = ['seed', guideId, ayangIdle.id]
-      const explainKey = ['seed', guideId, ayangExplain.id]
-      if (change === 'delete') {
-        if (guideId === ayangGuideId) {
-          store.delete(seedKey)
-          store.delete(explainKey)
-        }
-        store.delete(guideId)
-        return
-      }
-      const seeded = guideId === ayangGuideId ? store.getKey(seedKey) : undefined
-      const explainSeeded = guideId === ayangGuideId ? store.getKey(explainKey) : undefined
+      const db = open.result
+      const tx = db.transaction('guides')
+      const store = tx.objectStore('guides')
       const request = store.get(guideId)
-      request.onsuccess = () => {
-        groups = request.result ?? initialGroups(guideId)
-        try {
-          let sourceUpdated = false
-          if (guideId === ayangGuideId) {
-            for (const group of groups) {
-              const previous = group.videos.find(
-                (video) =>
-                  video.id === ayangIdle.id &&
-                  video.source === 'digital-human/actions/a-yang-idle-01.mp4'
-              )
-              if (previous) {
-                previous.source = ayangIdle.source
-                sourceUpdated = true
-              }
-            }
-          }
-          const addSeed = seeded && seeded.result === undefined
-          if (addSeed) {
+      const idleSeed = store.getKey(['seed', guideId, ayangIdle.id])
+      const speakingSeed = store.getKey(['seed', guideId, ayangExplain.id])
+      tx.onabort = () => {
+        db.close()
+        reject(tx.error)
+      }
+      tx.oncomplete = () => {
+        db.close()
+        if (!request.result) return resolve(undefined)
+        const groups = withBaseGroups(request.result)
+        if (guideId === ayangGuideId) {
+          for (const video of groups.flatMap((group) => group.videos)) {
             if (
-              !groups.some((group) =>
-                group.videos.some(
-                  (video) => video.id === ayangIdle.id || video.source === ayangIdle.source
-                )
-              )
-            ) {
-              const idle = groups.find((group) => actionPhase(group) === 'idle')
-              if (idle) idle.videos.push({ ...ayangIdle })
-              else {
-                const [group] = initialGroups(guideId)
-                if (groups.some((item) => item.id === group.id)) group.id = crypto.randomUUID()
-                groups.push(group)
-              }
-            }
-            store.put(true, seedKey)
+              video.id === ayangIdle.id &&
+              video.source === 'digital-human/actions/a-yang-idle-01.mp4'
+            )
+              video.source = ayangIdle.source
           }
-          const addExplain = explainSeeded && explainSeeded.result === undefined
-          if (addExplain) {
+          for (const [seed, clip, phase] of [
+            [idleSeed, ayangIdle, 'idle'],
+            [speakingSeed, ayangExplain, 'speaking']
+          ] as const) {
             if (
-              !groups.some((group) =>
-                group.videos.some(
-                  (video) => video.id === ayangExplain.id || video.source === ayangExplain.source
-                )
-              )
-            ) {
-              let target = groups.find((group) => actionPhase(group) === 'speaking')
-              if (!target) {
-                target = {
-                  id: crypto.randomUUID(),
-                  name: '讲解动作组',
-                  phase: 'speaking',
-                  description: '介绍展品、举例或说明重点时，阿央用舒展的单手手势引导观众留意细节。',
-                  videos: []
-                }
-                groups.push(target)
-              }
-              target.videos.push({ ...ayangExplain })
-            }
-            store.put(true, explainKey)
+              !seed.result &&
+              !groups.some((group) => group.videos.some((video) => video.id === clip.id))
+            )
+              groups.find((group) => group.phase === phase)!.videos.push({ ...clip })
           }
-          if (!change && !addSeed && !addExplain && !sourceUpdated) return
-          change?.(groups)
-          store.put(groups, guideId)
-        } catch (error) {
-          changeError = error
-          transaction.abort()
         }
+        resolve(groups)
       }
     }
   })
+}
+
+async function storeVideos(groups: ActionGroup[]) {
+  for (const group of groups) {
+    for (const video of group.videos) {
+      let file: Blob
+      if (typeof video.source === 'string') {
+        if (!video.source.startsWith('digital-human/actions/')) continue
+        const response = await fetch(actionVideoUrl(video))
+        if (!response.ok) throw new Error('无法读取内置动作视频')
+        file = await response.blob()
+        video.fileName = video.source.split('/').pop()
+      } else {
+        file = video.source
+        video.fileName = video.source.name
+      }
+      const body = new FormData()
+      body.set('file', file, video.fileName)
+      const { data } = await apiServerRequest.post<{ url: string }>('/guide-runtime/assets', body, {
+        timeout: 120000
+      })
+      video.source = data.url
+    }
+  }
+}
+
+export async function accessActionGroups(
+  guideId: string,
+  change?: ((groups: ActionGroup[]) => void) | 'delete'
+): Promise<ActionGroup[]> {
+  const key = 'actions-' + guideId
+  const draft = await readGuideDraft<ActionGroup[]>(key)
+  const legacy =
+    !draft.revision && ownsLegacyGuideData(draft.scope) && typeof indexedDB !== 'undefined'
+      ? await legacyActionGroups(guideId)
+      : undefined
+  const groups = draft.content ?? legacy ?? withBaseGroups(initialGroups(guideId))
+  if (!draft.content && !legacy) {
+    for (const group of groups) {
+      const preset = draft.baseGroups?.find((item) => item.phase === group.phase)
+      if (preset) group.description = preset.description
+    }
+  }
+  if (!draft.content && !legacy && guideId === ayangGuideId)
+    groups.find((g) => g.phase === 'speaking')!.videos.push({ ...ayangExplain })
+  if (change === 'delete') groups.length = 0
+  else if (change) change(groups)
+  const bundled =
+    draft.revision > 0 &&
+    groups.some((group) =>
+      group.videos.some(
+        (video) =>
+          typeof video.source === 'string' && video.source.startsWith('digital-human/actions/')
+      )
+    )
+  if (
+    change ||
+    legacy ||
+    bundled ||
+    (!draft.revision && groups.some((group) => group.videos.length))
+  ) {
+    await storeVideos(groups)
+    try {
+      await writeGuideDraft(key, draft.scope, draft.revision, groups)
+    } catch (error) {
+      if (!change && isAxiosError(error) && error.response?.status === 409)
+        return (await readGuideDraft<ActionGroup[]>(key)).content ?? []
+      throw error
+    }
+  }
+  return groups
+}
+
+export async function migrateStoredActions(scope: number) {
+  if (!ownsLegacyGuideData(scope) || typeof indexedDB === 'undefined') return
+  const ids = await new Promise<IDBValidKey[]>((resolve, reject) => {
+    const open = indexedDB.open('museum-guide-actions', 1)
+    open.onupgradeneeded = () => open.result.createObjectStore('guides')
+    open.onerror = () => reject(open.error)
+    open.onsuccess = () => {
+      const db = open.result
+      const request = db.transaction('guides').objectStore('guides').getAllKeys()
+      request.onsuccess = () => {
+        db.close()
+        resolve(request.result)
+      }
+      request.onerror = () => {
+        db.close()
+        reject(request.error)
+      }
+    }
+  })
+  for (const id of ids) {
+    if (typeof id === 'string') await accessActionGroups(id)
+  }
 }

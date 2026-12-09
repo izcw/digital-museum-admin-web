@@ -1,4 +1,8 @@
-import { reactive, watch } from 'vue'
+import { nextTick, reactive, watch } from 'vue'
+import { ElMessage } from 'element-plus'
+import { isAxiosError } from 'axios'
+import { ownsLegacyGuideData, readGuideDraft, writeGuideDraft } from '@/api/guide-drafts'
+import { migrateStoredActions } from '../digital/detail/action-groups'
 import {
   aiState,
   clearRetiredKnowledgeReferences,
@@ -328,14 +332,7 @@ const defaults = {
   assignments: [] as { sceneId: string; version: number; at: string; status: string }[]
 }
 const key = 'museum-ai-scenes-v1'
-let initial = clone(defaults)
-try {
-  const saved = localStorage.getItem(key)
-  if (saved) initial = migrateSceneData(JSON.parse(saved))
-} catch {
-  /* Use defaults when storage is unavailable. */
-}
-export const sceneState = reactive(initial)
+export const sceneState = reactive(clone(defaults))
 type GuideCandidate = { id: string; enabled?: boolean }
 
 function resolveDefaultGuideId(guides: GuideCandidate[], ...preferred: string[]) {
@@ -377,9 +374,6 @@ export function setDefaultGuide(id: string) {
   const previous = sceneState.defaultGuideId
   if (previous === id) return
   const scenes = updateSceneGuides(sceneState.scenes, previous, id)
-  if (!persistSceneData({ ...sceneState, defaultGuideId: id, scenes })) {
-    throw new Error('默认数字人保存失败，请检查本地存储空间后重试')
-  }
   sceneState.defaultGuideId = id
   sceneState.scenes = scenes
 }
@@ -643,15 +637,72 @@ referenceProviders.push((kind, id) =>
   sceneState.scenes.filter((s) => sceneUses(s, kind, id)).map((s) => '应用场景：' + s.name)
 )
 export const storageStatus = reactive({ failed: false })
-function persistSceneData(state: typeof defaults) {
-  try {
-    localStorage.setItem(key, JSON.stringify(state))
-    storageStatus.failed = false
-    return true
-  } catch {
-    storageStatus.failed = true
-    return false
+let activeDraft: { scope: number; revision: number; account: string; saved: string } | undefined
+let saves = Promise.resolve()
+
+export async function loadGuideManagement(account: string, refresh = false) {
+  if (activeDraft?.account === account && !refresh) return
+  await saves
+  if (activeDraft?.account === account && storageStatus.failed) throw new Error('更改尚未保存')
+  activeDraft = undefined
+  let remote = await readGuideDraft<typeof defaults>('scene')
+  const legacy = ownsLegacyGuideData(remote.scope) && localStorage.getItem(key)
+  if (!remote.revision) {
+    const initial = legacy ? migrateSceneData(JSON.parse(legacy)) : clone(defaults)
+    remote.content = initial
+    if (legacy) {
+      try {
+        remote.revision = await writeGuideDraft('scene', remote.scope, 0, initial)
+      } catch (error) {
+        if (!isAxiosError(error) || error.response?.status !== 409) throw error
+        remote = await readGuideDraft<typeof defaults>('scene')
+      }
+    }
   }
+  Object.assign(sceneState, migrateSceneData(remote.content))
+  await nextTick()
+  await migrateStoredActions(remote.scope)
+  activeDraft = {
+    scope: remote.scope,
+    revision: remote.revision,
+    account,
+    saved: JSON.stringify(remote.revision ? remote.content : sceneState)
+  }
+  storageStatus.failed = false
+  queueSceneSave()
+}
+
+function queueSceneSave() {
+  const draft = activeDraft
+  if (!draft) return
+  saves = saves.then(async () => {
+    if (activeDraft !== draft) return
+    const snapshot = JSON.stringify(sceneState)
+    if (snapshot === draft.saved) return
+    try {
+      draft.revision = await writeGuideDraft(
+        'scene',
+        draft.scope,
+        draft.revision,
+        JSON.parse(snapshot)
+      )
+      draft.saved = snapshot
+      storageStatus.failed = false
+    } catch (error) {
+      storageStatus.failed = true
+      ElMessage.error({
+        message:
+          isAxiosError(error) && error.response?.status === 409
+            ? '其他窗口已更新数字人资料，本次更改未保存，请刷新后重试'
+            : '数字人资料未保存到服务端，请检查连接后重试',
+        grouping: true
+      })
+    }
+  })
+}
+export async function waitForGuideSave() {
+  await nextTick()
+  await saves
 }
 
 watch(
@@ -665,7 +716,7 @@ watch(
     sceneState.defaultGuideId = next
   }
 )
-watch(sceneState, () => persistSceneData(sceneState), { deep: true })
+watch(sceneState, queueSceneSave, { deep: true })
 for (const draft of [sceneState, ...Object.values(sceneState.guideConfigurations)]) {
   draft.scenes?.forEach(clearRetiredKnowledgeReferences)
   draft.narrations?.forEach(clearRetiredKnowledgeReferences)

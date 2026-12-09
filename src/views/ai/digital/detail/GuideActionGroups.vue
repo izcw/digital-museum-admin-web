@@ -9,7 +9,7 @@
         :icon="Plus"
         :disabled="loading || busy || loadFailed"
         @click="editGroup()"
-        >新增动作组</ElButton
+        >新增专属动作组</ElButton
       >
     </div>
     <p v-if="loadFailed" class="library-state" role="alert"
@@ -46,15 +46,18 @@
           <template #dropdown
             ><ElDropdownMenu>
               <ElDropdownItem @click="editGroup(group)">编辑动作组</ElDropdownItem>
-              <ElDropdownItem divided @click="removeGroup(group)">删除组</ElDropdownItem>
+              <ElDropdownItem @click="copyForSkill(group)">复制给技能</ElDropdownItem>
+              <ElDropdownItem v-if="!group.builtin" divided @click="removeGroup(group)"
+                >删除组</ElDropdownItem
+              >
             </ElDropdownMenu></template
           >
         </ElDropdown>
       </div>
       <p v-if="group.description" class="description">{{ group.description }}</p>
       <VueDraggable
-        v-if="group.videos.length"
         :model-value="group.videos"
+        draggable=".action-card"
         handle=".drag-handle"
         :force-fallback="true"
         :animation="150"
@@ -105,6 +108,7 @@
             <template #dropdown
               ><ElDropdownMenu>
                 <ElDropdownItem @click="editVideo(group, video)">编辑</ElDropdownItem>
+                <ElDropdownItem @click="copyForSkill(group, video)">复制给技能</ElDropdownItem>
                 <ElDropdownItem @click="downloadVideo(video)">下载</ElDropdownItem>
                 <ElDropdownItem divided @click="removeVideo(group, video)">删除</ElDropdownItem>
               </ElDropdownMenu></template
@@ -114,18 +118,20 @@
             >下一段</span
           >
         </div>
+        <label class="upload">
+          <span class="upload-caption"
+            ><ElIcon><Upload /></ElIcon>添加视频</span
+          >
+          <input
+            type="file"
+            multiple
+            accept="video/*,.mp4,.webm,.mov,.m4v"
+            :disabled="busy"
+            :aria-label="'为' + group.name + '添加视频'"
+            @change="addVideos(group.id, $event)"
+          />
+        </label>
       </VueDraggable>
-      <label class="upload" :class="{ empty: !group.videos.length }"
-        ><ElIcon><Upload /></ElIcon>添加视频
-        <input
-          type="file"
-          multiple
-          accept="video/*,.mp4,.webm,.mov,.m4v"
-          :disabled="busy"
-          :aria-label="'为' + group.name + '添加视频'"
-          @change="addVideos(group.id, $event)"
-        />
-      </label>
     </article>
     <ElDialog
       v-model="videoEditorOpen"
@@ -178,7 +184,7 @@
     </ElDialog>
     <ElDialog
       v-model="editorOpen"
-      :title="editingId ? '编辑动作组' : '新增动作组'"
+      :title="editingId ? '编辑动作组' : '新增专属动作组'"
       class="action-group-editor"
       width="min(560px, 94vw)"
       align-center
@@ -186,19 +192,8 @@
     >
       <ElForm class="group-form" label-position="top" @submit.prevent="saveGroup">
         <ElFormItem label="动作组名称" required
-          ><ElInput v-model="name" placeholder="例如：自然待机组"
+          ><ElInput v-model="name" placeholder="例如：执笔题诗"
         /></ElFormItem>
-        <ElFormItem label="播放时机">
-          <div class="phase-cards" role="radiogroup" aria-label="播放时机">
-            <label v-for="([title, hint], value) in actionPhases" :key="value" class="phase-card">
-              <input v-model="phase" type="radio" name="action-playback-phase" :value="value" />
-              <span
-                ><strong>{{ title }}</strong
-                ><small>{{ hint }}</small></span
-              >
-            </label>
-          </div>
-        </ElFormItem>
         <ElFormItem label="用途描述"
           ><ElInput
             v-model="description"
@@ -222,11 +217,11 @@
   import { MoreFilled, Plus, Upload, VideoPause, VideoPlay } from '@element-plus/icons-vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import { VueDraggable } from 'vue-draggable-plus'
+  import { useClipboard } from '@vueuse/core'
+  import { apiServerRequest } from '@/api/auth'
   import {
     accessActionGroups,
     actionVideoUrl,
-    actionPhases,
-    actionPhase,
     type ActionGroup,
     type ActionVideo
   } from './action-groups'
@@ -248,13 +243,41 @@
     refreshSequence: [groups: ActionGroup[]]
   }>()
   const groups = shallowRef<ActionGroup[]>([])
+  const { copy } = useClipboard({ legacy: true })
+  async function copyForSkill(group: ActionGroup, video?: ActionVideo) {
+    const url = new URL(
+      apiServerRequest.getUri({
+        url: '/guide-runtime/guides/' + encodeURIComponent(props.guideId) + '/action-materials',
+        params: { groupId: group.id, videoId: video?.id }
+      }),
+      document.baseURI
+    )
+    const lines = [
+      '使用 skill-avatar-motion-studio 为当前数字人制作动作计划。',
+      '素材 API：GET ' + url.href,
+      '数字人 ID：' + props.guideId,
+      '动作组：' + group.name + '（' + (group.builtin ? '基础组' : '专属组') + '）',
+      '当前状态：' +
+        (group.videos.length ? '已有 ' + group.videos.length + ' 条视频' : '待制作第一条视频'),
+      '组说明：' + group.description,
+      ...(video
+        ? ['当前动作：' + video.name, '动作说明：' + (video.description || '沿用组说明')]
+        : []),
+      '读取接口最新的照片、描述和状态，用全身照作为首尾帧，参考三视图与脸部特写。固定全身镜头，嘴唇轻合，手势与肩肘自然配合，最后平稳回到起始站姿。'
+    ]
+    try {
+      await copy(lines.join('\n'))
+      ElMessage.success('已复制素材 API 和制作提示词')
+    } catch {
+      ElMessage.error('复制失败，请检查浏览器剪贴板权限')
+    }
+  }
   const loading = ref(true),
     loadFailed = ref(false),
     busy = ref(false)
   const editorOpen = ref(false),
     editingId = ref(''),
     name = ref(''),
-    phase = ref<keyof typeof actionPhases>('speaking'),
     description = ref('')
   watch(groups, (current) => emit('refreshSequence', current))
   const videoEditorOpen = ref(false)
@@ -337,7 +360,8 @@
     const link = document.createElement('a')
     const url = actionVideoUrl(video)
     link.href = url
-    const filename = typeof video.source === 'string' ? video.source : video.source.name
+    const filename =
+      typeof video.source === 'string' ? video.fileName || video.source : video.source.name
     const extension = filename.match(/\.[a-z0-9]+$/i)?.[0] ?? ''
     link.download = video.name.toLowerCase().endsWith(extension.toLowerCase())
       ? video.name
@@ -360,7 +384,7 @@
       ElMessage.error(
         error instanceof Error && !(error instanceof DOMException)
           ? error.message
-          : '保存失败，请检查浏览器本地存储空间后重试'
+          : '保存失败，请检查服务端连接后重试'
       )
       await load()
       return false
@@ -371,22 +395,20 @@
   function editGroup(group?: ActionGroup) {
     editingId.value = group?.id || ''
     name.value = group?.name || ''
-    phase.value = (group && actionPhase(group)) ?? 'speaking'
     description.value = group?.description || ''
     editorOpen.value = true
   }
   async function saveGroup() {
     const fields = {
       name: name.value.trim(),
-      description: description.value.trim(),
-      phase: phase.value
+      description: description.value.trim()
     }
     if (!fields.name) return
     const id = editingId.value
     if (
       await save((current) => {
         if (id) Object.assign(findGroup(current, id), fields)
-        else current.push({ id: crypto.randomUUID(), ...fields, videos: [] })
+        else current.push({ id: crypto.randomUUID(), ...fields, builtin: false, videos: [] })
       })
     )
       editorOpen.value = false
@@ -458,13 +480,6 @@
 </script>
 
 <style scoped lang="scss">
-  .phase-cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
-    gap: 8px;
-    width: 100%;
-  }
-
   :global(.el-dialog.action-group-editor) {
     display: flex;
     flex-direction: column;
@@ -479,42 +494,6 @@
   :global(.action-group-editor .el-dialog__header),
   :global(.action-group-editor .el-dialog__footer) {
     flex: none;
-  }
-
-  .phase-card {
-    display: flex;
-    gap: 8px;
-    align-items: baseline;
-    padding: 10px 12px;
-    line-height: 1.45;
-    cursor: pointer;
-    border: 1px solid var(--el-border-color);
-    border-radius: 8px;
-  }
-
-  .phase-card input {
-    margin: 0;
-    accent-color: var(--el-color-primary);
-  }
-
-  .phase-card strong,
-  .phase-card small {
-    display: block;
-  }
-
-  .phase-card small {
-    margin-top: 3px;
-    font-size: 12px;
-    color: var(--el-text-color-secondary);
-  }
-
-  .phase-card:has(:checked) {
-    background: var(--el-color-primary-light-9);
-    border-color: var(--el-color-primary);
-  }
-
-  .phase-card:focus-within {
-    outline: 2px solid var(--el-color-primary-light-5);
   }
 
   .action-library {
@@ -599,6 +578,7 @@
   .action-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
+    grid-auto-rows: 1fr;
     gap: 12px;
   }
 
@@ -838,7 +818,6 @@
   .upload {
     position: relative;
     justify-content: center;
-    padding: 10px;
     font-size: 13px;
     color: var(--el-text-color-regular);
     background: var(--el-fill-color-extra-light);
@@ -846,8 +825,22 @@
     border-radius: var(--guide-card-radius, 12px);
   }
 
-  .upload.empty {
-    min-height: 68px;
+  .upload::before {
+    width: 100%;
+    aspect-ratio: var(--action-thumbnail-ratio, 1.22);
+    margin-bottom: 82px; /* Title and two lines of description. */
+    content: '';
+  }
+
+  .upload-caption {
+    position: absolute;
+    display: grid;
+    gap: 6px;
+    place-items: center;
+  }
+
+  .upload-caption > .el-icon {
+    font-size: 22px;
   }
 
   .upload:hover,

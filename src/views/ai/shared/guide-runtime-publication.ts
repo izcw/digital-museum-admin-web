@@ -1,4 +1,5 @@
 import { apiServerRequest } from '@/api/auth'
+import { isAxiosError } from 'axios'
 import { aiState, resolveScript } from './ai-store'
 import {
   guideReplyLanguages,
@@ -47,6 +48,40 @@ async function mediaAsset(input?: string | File) {
     await apiServerRequest.post<{ url: string }>('/guide-runtime/assets', body, { timeout: 120000 })
   ).data.url
 }
+type MotionPhotos = {
+  id: string
+  name: string
+  avatar?: string
+  threeView?: string
+  faceCloseup?: string
+}
+export async function ensureMotionMaterials(guide: MotionPhotos) {
+  try {
+    const { data } = await apiServerRequest.get(
+      '/guide-runtime/guides/' + encodeURIComponent(guide.id) + '/motion-materials'
+    )
+    if (data.source === 'draft') return data as MotionPhotos
+  } catch (error) {
+    if (!isAxiosError(error) || error.response?.status !== 404) throw error
+  }
+  return await syncMotionMaterials(guide)
+}
+export async function syncMotionMaterials(
+  guide: MotionPhotos,
+  files: Partial<Record<'avatar' | 'threeView' | 'faceCloseup', File>> = {}
+) {
+  const [avatar, threeView, faceCloseup] = await Promise.all(
+    (['avatar', 'threeView', 'faceCloseup'] as const).map((key) =>
+      mediaAsset(files[key] ?? guide[key])
+    )
+  )
+  const { data } = await apiServerRequest.put<MotionPhotos>(
+    '/guide-runtime/guides/' + encodeURIComponent(guide.id) + '/motion-materials',
+    { name: guide.name, avatar, threeView, faceCloseup }
+  )
+  return data
+}
+
 export async function publishRuntimeGuide(release: GuideRelease) {
   const catalog = await readCatalog()
   const config = release.configuration!
