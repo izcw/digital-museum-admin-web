@@ -55,16 +55,18 @@ type MotionPhotos = {
   threeView?: string
   faceCloseup?: string
 }
-export async function ensureMotionMaterials(guide: MotionPhotos) {
+export async function readDraftMotionPhotos(guideId: string) {
   try {
     const { data } = await apiServerRequest.get(
-      '/guide-runtime/guides/' + encodeURIComponent(guide.id) + '/motion-materials'
+      '/guide-runtime/guides/' + encodeURIComponent(guideId) + '/motion-materials'
     )
     if (data.source === 'draft') return data as MotionPhotos
   } catch (error) {
     if (!isAxiosError(error) || error.response?.status !== 404) throw error
   }
-  return await syncMotionMaterials(guide)
+}
+export async function ensureMotionMaterials(guide: MotionPhotos) {
+  return (await readDraftMotionPhotos(guide.id)) ?? (await syncMotionMaterials(guide))
 }
 export async function syncMotionMaterials(
   guide: MotionPhotos,

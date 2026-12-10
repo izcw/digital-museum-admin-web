@@ -1,3 +1,4 @@
+import errorScripts from './error-scripts.json'
 import type { ConfigRow } from '../shared/ai-store'
 
 const revisedAt = '2026-12-03T00:00:00+08:00'
@@ -222,22 +223,33 @@ const scriptPresets = [
     name: '辱骂内容回应',
     action: 'none',
     content: '我们可以换一种尊重别人的说法。你想表达什么感受，或者想解决什么问题？'
-  }
+  },
+  ...errorScripts.map(({ id, key, label }) => ({
+    id,
+    key,
+    label,
+    category: '调试错误',
+    name: label,
+    action: 'none',
+    content: label + '，请联系管理员。'
+  }))
 ]
 export const scriptEvents: { key: string; label: string; category: string; optional?: boolean }[] =
   scriptPresets.map(({ key, label, category }) => ({
     key,
     label,
     category,
-    optional: [
-      'recordingTooShort',
-      'modernPolitics',
-      'modernWar',
-      'nationalSecurity',
-      'violence',
-      'graphic',
-      'abuse'
-    ].includes(key)
+    optional:
+      key.startsWith('error') ||
+      [
+        'recordingTooShort',
+        'modernPolitics',
+        'modernWar',
+        'nationalSecurity',
+        'violence',
+        'graphic',
+        'abuse'
+      ].includes(key)
   }))
 
 const translations: Record<string, { en: string; yue: string }> = {

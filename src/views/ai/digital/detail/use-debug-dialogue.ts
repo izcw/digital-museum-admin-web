@@ -1,3 +1,4 @@
+import { createGuideId as newDebugId } from './guide-uuid'
 import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 import { isAxiosError } from 'axios'
 import {
@@ -45,20 +46,6 @@ type TurnInput = {
   turnId?: string
   releasedAt?: number
   speech: SpeechAccess
-}
-function newDebugId() {
-  if (globalThis.crypto.randomUUID) return globalThis.crypto.randomUUID()
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
-  bytes[6] = (bytes[6] & 15) | 64
-  bytes[8] = (bytes[8] & 63) | 128
-  const hex = Array.from(bytes, (n) => n.toString(16).padStart(2, '0')).join('')
-  return [
-    hex.slice(0, 8),
-    hex.slice(8, 12),
-    hex.slice(12, 16),
-    hex.slice(16, 20),
-    hex.slice(20)
-  ].join('-')
 }
 export function useDebugDialogue(
   storageKey: () => string,
@@ -339,8 +326,8 @@ export function useDebugDialogue(
     } else {
       playback.release()
       error.value =
-        turn.userMessage ||
         turn.errorMessage ||
+        turn.userMessage ||
         (turn.status === 'cancelled' ? '本轮已取消。' : '本轮未完成，可以重试。')
     }
   }

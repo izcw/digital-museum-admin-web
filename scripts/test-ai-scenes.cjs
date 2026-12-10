@@ -27,9 +27,11 @@ function load(name, cache = sharedCache, storage = localStorage) {
       if (id.startsWith('@/assets/')) return { default: id }
       if (!id.startsWith('.')) return require(id)
       const target = path.join(path.dirname(name), id)
-      return id.endsWith('.json')
-        ? require(path.resolve(__dirname, '../src/views/ai/shared', target))
-        : load(target, cache, storage)
+      if (id.endsWith('.json')) {
+        const json = require(path.resolve(__dirname, '../src/views/ai/shared', target))
+        return { ...json, default: json }
+      }
+      return load(target, cache, storage)
     },
     mod,
     mod.exports,
@@ -307,6 +309,14 @@ assert.deepEqual(ayangLibrary.identities[0], {
   role: freshLibrary.identities.find((guide) => guide.name === '阿央').role
 })
 assert.deepEqual(ayangLibrary.guideReleases[0].snapshot, oldAyang)
+const uploadedAvatar = '/guide-runtime/assets/' + '1'.repeat(64)
+assert.equal(
+  migrateSceneData({
+    guideCatalogVersion: 6,
+    identities: [{ ...oldAyang, avatar: uploadedAvatar }]
+  }).identities.find((guide) => guide.id === oldAyang.id).avatar,
+  uploadedAvatar
+)
 ayangLibrary.identities[0].avatar = 'custom-portrait.png'
 assert.deepEqual(migrateSceneData(ayangLibrary), ayangLibrary)
 const v7Library = migrateSceneData({

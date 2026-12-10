@@ -13,7 +13,9 @@ import { measureSpeechRelease, armSpeechRelease } from './guide-speech-latency.b
 const require = createRequire(import.meta.url)
 const { chromium } = process.env.PLAYWRIGHT_MODULE
   ? require(process.env.PLAYWRIGHT_MODULE)
-  : require(require.resolve('playwright', { paths: [process.cwd(), '../../tools/tm-digicol-dpm'] }))
+  : require(
+      require.resolve('playwright', { paths: [process.cwd(), '../../../tools/tm-digicol-dpm'] })
+    )
 const liveApi =
   process.env.GUIDE_DEBUG_TEST_API_URL && new URL(process.env.GUIDE_DEBUG_TEST_API_URL)
 const providerWav = process.env.GUIDE_DEBUG_PROVIDER_WAV

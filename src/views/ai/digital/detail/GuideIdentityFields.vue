@@ -47,6 +47,7 @@
 </template>
 
 <script setup lang="ts">
+  import { createGuideId } from './guide-uuid'
   import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
   import { useRouter } from 'vue-router'
   import { ElMessage } from 'element-plus'
@@ -248,7 +249,7 @@
       syncingMaterials.value
     )
       return
-    const id = crypto.randomUUID()
+    const id = createGuideId()
     syncingMaterials.value = true
     try {
       const saved = await syncMotionMaterials(

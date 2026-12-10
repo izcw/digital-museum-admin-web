@@ -33,7 +33,8 @@ export default ({ mode }: { mode: string }) => {
     },
     base: VITE_BASE_URL,
     server: {
-      port: Number(VITE_PORT),
+      port: Number(VITE_PORT || 3636),
+      strictPort: true,
       proxy: {
         '/device-events': {
           target: VITE_AUTH_API_PROXY_URL,
@@ -66,7 +67,7 @@ export default ({ mode }: { mode: string }) => {
         },
         '/ai-debug': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },
         '/dialogue-policy': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },
-        '/guide-runtime': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },
+        '/guide-runtime': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: false },
         '/conversation-records': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },
         '/collections': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },
         '/api': {

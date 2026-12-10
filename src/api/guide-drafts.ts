@@ -4,6 +4,7 @@ interface Draft<T> {
   scope: number
   revision: number
   content: T | null
+  guideUuid?: string
   baseGroups?: { phase: string; description: string }[]
 }
 export async function readGuideDraft<T>(key: string) {

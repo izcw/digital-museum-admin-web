@@ -98,6 +98,12 @@
             video.description
           }}</p>
           <ElTag v-if="index === 0" type="primary" size="small" effect="light">默认</ElTag>
+          <small
+            v-if="typeof video.source === 'string' && mouthStatus[video.source]"
+            class="mouth-status"
+          >
+            {{ mouthStatus[video.source] }}
+          </small>
           <ElDropdown class="action-menu" trigger="click" :disabled="busy">
             <ElButton
               circle
@@ -108,6 +114,12 @@
             <template #dropdown
               ><ElDropdownMenu>
                 <ElDropdownItem @click="editVideo(group, video)">编辑</ElDropdownItem>
+                <ElDropdownItem
+                  v-if="mouthPath(video.source)"
+                  :disabled="mouthStatus[String(video.source)] === '口型识别中'"
+                  @click="recognize(String(video.source), true)"
+                  >一键识别口型</ElDropdownItem
+                >
                 <ElDropdownItem @click="copyForSkill(group, video)">复制给技能</ElDropdownItem>
                 <ElDropdownItem @click="downloadVideo(video)">下载</ElDropdownItem>
                 <ElDropdownItem divided @click="removeVideo(group, video)">删除</ElDropdownItem>
@@ -125,7 +137,7 @@
           <input
             type="file"
             multiple
-            accept="video/*,.mp4,.webm,.mov,.m4v"
+            accept=".webm"
             :disabled="busy"
             :aria-label="'为' + group.name + '添加视频'"
             @change="addVideos(group.id, $event)"
@@ -157,12 +169,7 @@
           </div>
           <label class="replace-file">
             <ElIcon><Upload /></ElIcon>替换视频
-            <input
-              type="file"
-              accept="video/*,.mp4,.webm,.mov,.m4v"
-              aria-label="替换视频"
-              @change="chooseReplacement"
-            />
+            <input type="file" accept=".webm" aria-label="替换视频" @change="chooseReplacement" />
           </label>
         </div>
         <ElFormItem label="动作名称" required><ElInput v-model="videoName" /></ElFormItem>
@@ -213,7 +220,8 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, onMounted, ref, shallowRef, watch } from 'vue'
+  import { createGuideId } from './guide-uuid'
+  import { computed, onMounted, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
   import { MoreFilled, Plus, Upload, VideoPause, VideoPlay } from '@element-plus/icons-vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import { VueDraggable } from 'vue-draggable-plus'
@@ -243,31 +251,83 @@
     refreshSequence: [groups: ActionGroup[]]
   }>()
   const groups = shallowRef<ActionGroup[]>([])
+  const mouthStatus = ref<Record<string, string>>({})
+  const timers = new Set<ReturnType<typeof setTimeout>>()
+  let disposed = false
+  function mouthPath(source: File | string) {
+    return typeof source === 'string' && /^\/guide-runtime\/assets\/[a-f0-9]{64}$/.test(source)
+      ? source + '/mouth-track'
+      : ''
+  }
+  async function recognize(source: string, retry = false) {
+    if (disposed || !mouthPath(source)) return
+    mouthStatus.value[source] = '口型识别中'
+    try {
+      const { data } = await apiServerRequest.post<{ status: string }>(mouthPath(source), null, {
+        params: retry ? { retry: 1 } : {}
+      })
+      if (disposed) return
+      if (data.status === 'processing') {
+        const timer = setTimeout(() => {
+          timers.delete(timer)
+          void recognize(source)
+        }, 1500)
+        timers.add(timer)
+      } else mouthStatus.value[source] = data.status === 'ready' ? '口型已识别' : '口型识别失败'
+    } catch {
+      mouthStatus.value[source] = '口型识别失败'
+    }
+  }
+  watch(groups, (current) => {
+    for (const { videos } of current)
+      for (const { source } of videos)
+        if (typeof source === 'string' && mouthPath(source) && !mouthStatus.value[source])
+          void recognize(source)
+  })
+  onBeforeUnmount(() => {
+    disposed = true
+    timers.forEach(clearTimeout)
+  })
+  const guideUuid = ref('')
   const { copy } = useClipboard({ legacy: true })
   async function copyForSkill(group: ActionGroup, video?: ActionVideo) {
+    if (!guideUuid.value) {
+      ElMessage.error('未取得数字人唯一标识，请刷新后重试')
+      return
+    }
     const url = new URL(
       apiServerRequest.getUri({
-        url: '/guide-runtime/guides/' + encodeURIComponent(props.guideId) + '/action-materials',
+        url: '/guide-runtime/guides/' + encodeURIComponent(guideUuid.value) + '/action-materials',
         params: { groupId: group.id, videoId: video?.id }
       }),
       document.baseURI
     )
     const lines = [
-      '使用 skill-avatar-motion-studio 为当前数字人制作动作计划。',
+      video
+        ? `使用 skill-avatar-motion-studio 制作修改计划，修改「${group.name}」中现有的「${video.name}」。`
+        : `使用 skill-avatar-motion-studio 制作新增计划，为「${group.name}」增加一条动作。`,
       '素材 API：GET ' + url.href,
-      '数字人 ID：' + props.guideId,
+      '数字人 ID：' + guideUuid.value,
       '动作组：' + group.name + '（' + (group.builtin ? '基础组' : '专属组') + '）',
       '当前状态：' +
         (group.videos.length ? '已有 ' + group.videos.length + ' 条视频' : '待制作第一条视频'),
       '组说明：' + group.description,
       ...(video
-        ? ['当前动作：' + video.name, '动作说明：' + (video.description || '沿用组说明')]
-        : []),
+        ? [
+            '待修改动作 ID：' + video.id,
+            '当前动作说明：' + (video.description || '沿用组说明'),
+            '以所选动作的原视频为修改基准，按我补充的要求调整。若尚未指定改动，先询问要改哪里。'
+          ]
+        : [
+            group.videos.length
+              ? '查看组内已有视频，设计一条用途相符、与现有动作有区别的新动作。'
+              : '根据组说明设计本组的第一条动作。'
+          ]),
       '读取接口最新的照片、描述和状态，用全身照作为首尾帧，参考三视图与脸部特写。固定全身镜头，嘴唇轻合，手势与肩肘自然配合，最后平稳回到起始站姿。'
     ]
     try {
       await copy(lines.join('\n'))
-      ElMessage.success('已复制素材 API 和制作提示词')
+      ElMessage.success(video ? '已复制修改当前动作的提示词' : '已复制组内新增动作的提示词')
     } catch {
       ElMessage.error('复制失败，请检查浏览器剪贴板权限')
     }
@@ -310,9 +370,7 @@
     videoEditorOpen.value = true
   }
   function isVideo(file: File) {
-    return (
-      file.type.startsWith('video/') || (!file.type && /\.(mp4|webm|mov|m4v)$/i.test(file.name))
-    )
+    return /\.webm$/i.test(file.name)
   }
   function chooseReplacement(event: Event) {
     const input = event.target as HTMLInputElement
@@ -320,7 +378,7 @@
     if (!file) return
     if (!isVideo(file)) {
       input.value = ''
-      ElMessage.warning('请选择视频文件')
+      ElMessage.warning('动作视频仅支持 .webm 格式')
       return
     }
     replacement.value = file
@@ -336,7 +394,7 @@
       video.description = videoDescription.value.trim()
       if (replacement.value) {
         video.source = replacement.value
-        video.revision = crypto.randomUUID()
+        video.revision = createGuideId()
       }
     })
     if (saved) videoEditorOpen.value = false
@@ -345,7 +403,9 @@
     loading.value = true
     loadFailed.value = false
     try {
-      groups.value = await accessActionGroups(props.guideId)
+      groups.value = await accessActionGroups(props.guideId, undefined, (uuid) => {
+        guideUuid.value = uuid
+      })
       const first = groups.value.find((group) => group.videos.length)
       if (loop.value && first && !props.activeVideoId) emit('sequence', first)
     } catch {
@@ -408,7 +468,7 @@
     if (
       await save((current) => {
         if (id) Object.assign(findGroup(current, id), fields)
-        else current.push({ id: crypto.randomUUID(), ...fields, builtin: false, videos: [] })
+        else current.push({ id: createGuideId(), ...fields, builtin: false, videos: [] })
       })
     )
       editorOpen.value = false
@@ -430,12 +490,12 @@
     const files = Array.from(input.files || [])
     input.value = ''
     const videos = files.filter(isVideo)
-    if (videos.length !== files.length) ElMessage.warning('已跳过非视频文件')
+    if (videos.length !== files.length) ElMessage.warning('动作视频仅支持 .webm 格式')
     if (videos.length)
       await save((current) => {
         findGroup(current, id).videos.push(
           ...videos.map((file) => ({
-            id: crypto.randomUUID(),
+            id: createGuideId(),
             name: file.name,
             source: file
           }))
@@ -585,6 +645,7 @@
   .action-card {
     position: relative;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
     min-width: 0;
     overflow: hidden;
@@ -799,6 +860,12 @@
     white-space: pre-line;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
+  }
+
+  .mouth-status {
+    margin: 0 10px 8px;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
   }
 
   .clip-name {

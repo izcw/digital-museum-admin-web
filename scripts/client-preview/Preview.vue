@@ -11,8 +11,19 @@
   const audio = ref('')
   const guide = shallowRef(null)
   const compactIdle = ref(false)
+  // Server uploads retain the SHA-256 of the exact clips used to build the mouth tracks.
+  const registeredActions = new Map([
+    ['3e96dc56330f25d18756e7665fbfe792a3be0c16a292f070f700bb9c3e0e66ea', 'a-yang-idle-01'],
+    ['66914f05ab465bf5ccac8d0c3049003557aa60fa4ddb6823de002d12c29ed9a1', 'a-yang-explain-01']
+  ])
   function actionUrl(src) {
     if (typeof src !== 'string') return src
+    const hash = src.match(/\/guide-runtime\/assets\/([a-f0-9]{64})(?:[?#].*)?$/)?.[1]
+    if (registeredActions.has(hash))
+      src = new URL(
+        '../digital-human/actions/' + registeredActions.get(hash) + '.webm',
+        location.href
+      ).href
     return src.replace(
       /(\/digital-human\/actions\/)(?:preview\/(?:compact\/)?)?(a-yang-(?:idle|explain)-01)\.(?:webm|mp4)$/,
       (_, dir, name) =>
@@ -211,6 +222,7 @@
           ref="replayVideo"
           class="replay-pose"
           :src="actionUrl(replayPose.url)"
+          :poster="guide.avatar || undefined"
           muted
           playsinline
           loop

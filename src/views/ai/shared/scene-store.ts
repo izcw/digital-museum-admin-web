@@ -586,7 +586,14 @@ export function migrateSceneData(saved: any) {
       let avatar = p.avatar || defaultGuideAvatar
       if (p.id === 'du-fu' && version < 6)
         avatar = `${import.meta.env.BASE_URL}digital-human/du-fu.png`
-      if (p.id === defaultGuide.id && version < 7) avatar = defaultGuide.avatar
+      if (
+        p.id === defaultGuide.id &&
+        version < 7 &&
+        (!p.avatar ||
+          p.avatar === defaultGuideAvatar ||
+          p.avatar === `${import.meta.env.BASE_URL}digital-human/zhi-jin.png`)
+      )
+        avatar = defaultGuide.avatar
       const guide = {
         ...p,
         name: p.name,

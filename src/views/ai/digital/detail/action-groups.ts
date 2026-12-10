@@ -1,3 +1,4 @@
+import { createGuideId } from './guide-uuid'
 import { apiServerRequest } from '@/api/auth'
 import { ownsLegacyGuideData, readGuideDraft, writeGuideDraft } from '@/api/guide-drafts'
 import { isAxiosError } from 'axios'
@@ -121,7 +122,7 @@ function withBaseGroups(groups: ActionGroup[]): ActionGroup[] {
     }
     const [title, description] = actionPhases[phase]
     return {
-      id: groups.some((g) => g.id === phase) ? crypto.randomUUID() : phase,
+      id: groups.some((g) => g.id === phase) ? createGuideId() : phase,
       name: title + '组',
       phase,
       description,
@@ -194,9 +195,13 @@ async function storeVideos(groups: ActionGroup[]) {
       }
       const body = new FormData()
       body.set('file', file, video.fileName)
-      const { data } = await apiServerRequest.post<{ url: string }>('/guide-runtime/assets', body, {
-        timeout: 120000
-      })
+      const { data } = await apiServerRequest.post<{ url: string }>(
+        '/guide-runtime/assets?action=1',
+        body,
+        {
+          timeout: 120000
+        }
+      )
       video.source = data.url
     }
   }
@@ -204,10 +209,12 @@ async function storeVideos(groups: ActionGroup[]) {
 
 export async function accessActionGroups(
   guideId: string,
-  change?: ((groups: ActionGroup[]) => void) | 'delete'
+  change?: ((groups: ActionGroup[]) => void) | 'delete',
+  onGuideUuid?: (uuid: string) => void
 ): Promise<ActionGroup[]> {
   const key = 'actions-' + guideId
   const draft = await readGuideDraft<ActionGroup[]>(key)
+  if (draft.guideUuid) onGuideUuid?.(draft.guideUuid)
   const legacy =
     !draft.revision && ownsLegacyGuideData(draft.scope) && typeof indexedDB !== 'undefined'
       ? await legacyActionGroups(guideId)

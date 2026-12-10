@@ -175,6 +175,25 @@
     return best
   }
   let lastTime, lastTarget, lastPatch, stageWidth, stageHeight
+  const nextTrackCheck = new Map()
+  async function loadUploadTrack(asset, key) {
+    if ((nextTrackCheck.get(key) || 0) > performance.now()) return
+    nextTrackCheck.set(key, Infinity)
+    try {
+      const response = await fetch(asset.pathname + '/mouth-track', { signal: cancel.signal })
+      if (response.ok) {
+        const result = await response.json()
+        if (result.status === 'ready') {
+          tracks[key] = result.track
+          schedule()
+          return
+        }
+      }
+    } catch {
+      /* Retry while this action is being used. */
+    }
+    nextTrackCheck.set(key, performance.now() + 3000)
+  }
   function locate() {
     const stage = canvas.value?.parentElement
     const video =
@@ -185,10 +204,20 @@
     const src = target?.currentSrc || target?.src
     if (!src || !tracks) return
     const asset = new URL(src, location.href)
-    if (asset.origin !== location.origin || !asset.pathname.includes('/digital-human/')) return
+    if (
+      asset.origin !== location.origin ||
+      !(
+        asset.pathname.includes('/digital-human/') ||
+        /\/guide-runtime\/assets\/[a-f0-9]{64}$/.test(asset.pathname)
+      )
+    )
+      return
     const filename = asset.pathname.split('/').pop()
     const track = tracks[filename]
-    if (!track) return
+    if (!track) {
+      if (/^[a-f0-9]{64}$/.test(filename)) void loadUploadTrack(asset, filename)
+      return
+    }
     const i = video
       ? Math.min(
           track.frames.length - 1,
@@ -221,7 +250,12 @@
       video && !(decoded.frame.gpuPatch && mediaTime !== undefined)
         ? matchFrame(target, track, i)
         : i
-    const [x, y, x2, y2, cx, cy] = track.frames[frameIndex]
+    const corners = track.frames[frameIndex]
+    if (!corners) {
+      lastPatch = undefined
+      return false
+    }
+    const [x, y, x2, y2, cx, cy] = corners
     const a = (x2 - x) / 80,
       b = (y2 - y) / 80
     const transform = new DOMMatrix([a, b, -b, a, x - 16 * a + 38 * b, y - 16 * b - 38 * a])

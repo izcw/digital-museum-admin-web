@@ -20,7 +20,7 @@
           </RouterLink>
         </nav>
         <section v-if="section.key === 'debug'" class="debug-viewport" aria-label="调试">
-          <GuideDebugPanel :key="guide.id" :guide-id="guide.id" />
+          <GuideDebugPanel :key="guide.id" :guide-id="guide.id" :portrait="playerPortrait" />
         </section>
         <div v-else class="panel">
           <section class="info">
@@ -60,21 +60,24 @@
           </section>
           <section class="stage-shell" aria-label="数字人预览">
             <div v-if="activeAction" class="stage video-stage">
+              <img v-if="!player && playerPortrait" :src="playerPortrait" alt="" />
               <video
-                :key="activeAction.url"
-                ref="player"
-                :src="activeAction.url"
-                :aria-label="activeAction.name"
-                muted
-                :loop="
-                  loopGroup &&
-                  !pendingAction &&
-                  playingGroup?.videos.length === 1 &&
-                  playingGroup.videos[0].revision === activeAction.revision
+                v-for="slot in [0, 1]"
+                :key="slot"
+                :ref="
+                  (el) => {
+                    decoders[slot] = el as HTMLVideoElement | null
+                  }
                 "
+                :class="{ visible: displayedSlot === slot }"
+                :aria-label="activeAction.name"
+                preload="auto"
+                muted
                 playsinline
-                @error="onActionError"
-                @ended="advanceSequence"
+                @loadeddata="commitFrame(slot)"
+                @seeked="commitFrame(slot)"
+                @ended="displayedSlot === slot && advanceSequence()"
+                @error="decoderError(slot)"
               />
               <div class="stage-toolbar">
                 <span :title="activeAction.name"
@@ -125,6 +128,7 @@
   import { ZoomIn } from '@element-plus/icons-vue'
   import defaultAvatar from '@/assets/images/avatar/avatar1.webp'
   import { sceneState } from '../../shared/scene-store'
+  import { readDraftMotionPhotos } from '../../shared/guide-runtime-publication'
   import GuideActionGroups from './GuideActionGroups.vue'
   import { actionVideoUrl, type ActionGroup, type ActionVideo } from './action-groups'
   import GuideVoicePreview from './GuideVoicePreview.vue'
@@ -156,6 +160,29 @@
     return sections.find((item) => item.key === key) || sections[0]
   })
   const guide = computed(() => sceneState.identities.find((item) => item.id === route.params.id))
+  const playerPortrait = ref('')
+  watch(
+    [
+      () => guide.value?.id,
+      () => guide.value?.avatar,
+      () => ['actions', 'debug'].includes(section.value.key)
+    ],
+    async ([id, avatar, playing], _, onCleanup) => {
+      playerPortrait.value = avatar || ''
+      if (!id || !playing) return
+      let current = true
+      onCleanup(() => {
+        current = false
+      })
+      try {
+        const photos = await readDraftMotionPhotos(id)
+        if (current) playerPortrait.value = photos?.avatar || avatar || ''
+      } catch {
+        if (current) playerPortrait.value = avatar || ''
+      }
+    },
+    { immediate: true }
+  )
   function changeRate(value: number | undefined) {
     if (guide.value && typeof value === 'number' && Number.isFinite(value)) guide.value.rate = value
   }
@@ -164,6 +191,19 @@
     null
   )
   const player = ref<HTMLVideoElement>()
+  const decoders: (HTMLVideoElement | null)[] = []
+  const displayedSlot = ref(-1)
+  let requestedSlot = -1
+  const clipUrls = new Map<File, string>()
+  function sourceFor(video: ActionVideo) {
+    if (typeof video.source === 'string') return actionVideoUrl(video)
+    let url = clipUrls.get(video.source)
+    if (!url) {
+      url = actionVideoUrl(video)
+      clipUrls.set(video.source, url)
+    }
+    return url
+  }
   const playbackFailed = ref(false)
   const playingGroup = shallowRef<ActionGroup | null>(null)
   const clipIndex = computed(
@@ -189,7 +229,7 @@
     playingGroup.value = group
     if (activeAction.value) activeAction.value.name = current.name
     if (current.revision !== activeAction.value?.revision && !pendingAction.value) {
-      const request = { group, video: current, whole: playWholeGroup }
+      const request = { group, video: current, whole: playWholeGroup.value }
       if (playbackFailed.value || player.value?.ended) startPreview(request)
       else pendingAction.value = request
     }
@@ -200,8 +240,11 @@
   }
   function releaseClip() {
     player.value?.pause()
-    const url = activeAction.value?.url
-    if (url?.startsWith('blob:')) URL.revokeObjectURL(url)
+    requestedSlot = -1
+    displayedSlot.value = -1
+    player.value = undefined
+    for (const url of clipUrls.values()) URL.revokeObjectURL(url)
+    clipUrls.clear()
     activeAction.value = null
     playbackFailed.value = false
   }
@@ -211,7 +254,7 @@
     releaseClip()
   }
   const loopGroup = ref(true)
-  let playWholeGroup = false
+  const playWholeGroup = ref(false)
   function previewGroup(group: ActionGroup, selected?: ActionVideo) {
     if (!group.videos.length) return
     const request = { group, video: selected ?? group.videos[0], whole: !selected }
@@ -221,7 +264,7 @@
         activeAction.value.revision === request.video.revision
       ) {
         pendingAction.value = undefined
-        playWholeGroup = request.whole
+        playWholeGroup.value = request.whole
       } else pendingAction.value = request
       return
     }
@@ -230,14 +273,14 @@
   function startPreview(request: PreviewRequest) {
     pendingAction.value = undefined
     playingGroup.value = request.group
-    playWholeGroup = request.whole
+    playWholeGroup.value = request.whole
     void playAction(request.video)
   }
   function advanceSequence() {
     if (pendingAction.value) return startPreview(pendingAction.value)
     const group = playingGroup.value
     if (!group || clipIndex.value < 0) return
-    if (playWholeGroup || loopGroup.value) {
+    if (playWholeGroup.value || loopGroup.value) {
       const next = group.videos[clipIndex.value + 1] ?? (loopGroup.value && group.videos[0])
       if (next) {
         void playAction(next)
@@ -246,33 +289,66 @@
     }
     stopAction()
   }
-  async function playAction(video: ActionVideo | null) {
-    if (!video) return stopAction()
+  const followingVideo = computed(() => {
+    if (pendingAction.value) return pendingAction.value.video
+    const group = playingGroup.value
+    if (!group || clipIndex.value < 0 || !(playWholeGroup.value || loopGroup.value)) return
+    return group.videos[clipIndex.value + 1] ?? (loopGroup.value ? group.videos[0] : undefined)
+  })
+  function prepare(slot: number, url: string) {
+    const el = decoders[slot]
+    if (!el) return
+    if (el.getAttribute('src') !== url || el.error) {
+      el.src = url
+      el.load()
+    } else if (el.currentTime > 0) el.currentTime = 0
+  }
+  function preloadFollowing() {
+    const next = followingVideo.value
+    if (!player.value || requestedSlot !== -1) return
+    player.value.loop =
+      !!next &&
+      next.id === activeAction.value?.id &&
+      next.revision === activeAction.value?.revision &&
+      !pendingAction.value
+    if (next && !player.value.loop) prepare(1 - displayedSlot.value, sourceFor(next))
+  }
+  watch(followingVideo, preloadFollowing, { flush: 'post' })
+  function decoderError(slot: number) {
+    if (slot === requestedSlot || (requestedSlot < 0 && slot === displayedSlot.value)) {
+      requestedSlot = -1
+      onActionError()
+    }
+  }
+  function commitFrame(slot: number) {
+    const el = decoders[slot]
     if (
-      activeAction.value?.id !== video.id ||
-      activeAction.value?.revision !== video.revision ||
-      playbackFailed.value
-    ) {
-      releaseClip()
-      activeAction.value = {
-        id: video.id,
-        name: video.name,
-        revision: video.revision,
-        url: actionVideoUrl(video)
-      }
-    }
+      slot !== requestedSlot ||
+      !el ||
+      el.seeking ||
+      el.readyState < 2 ||
+      el.getAttribute('src') !== activeAction.value?.url
+    )
+      return
+    requestedSlot = -1
+    player.value?.pause()
+    displayedSlot.value = slot
+    player.value = el
+    preloadFollowing()
+    void el.play().catch(() => {
+      if (player.value === el && el.error) onActionError()
+    })
+  }
+  async function playAction(video: ActionVideo) {
+    const url = sourceFor(video)
+    playbackFailed.value = false
+    const slot = displayedSlot.value === 0 ? 1 : 0
+    requestedSlot = slot
+    activeAction.value = { id: video.id, name: video.name, revision: video.revision, url }
     await nextTick()
-    const element = player.value
-    if (!element || activeAction.value?.id !== video.id) return
-    if (element.readyState > 0) element.currentTime = 0
-    const bounds = element.getBoundingClientRect()
-    if (bounds.bottom <= 0 || bounds.top >= window.innerHeight)
-      element.scrollIntoView({ block: 'nearest' })
-    try {
-      await element.play()
-    } catch {
-      if (player.value === element && element.error) playbackFailed.value = true
-    }
+    if (slot !== requestedSlot || url !== activeAction.value?.url) return
+    prepare(slot, url)
+    commitFrame(slot)
   }
   watch([() => guide.value?.id, () => section.value.key], stopAction, {
     flush: 'sync'
@@ -456,12 +532,17 @@
     cursor: default;
   }
 
+  .video-stage video.visible {
+    opacity: 1;
+  }
+
   .video-stage video {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     object-fit: contain;
+    opacity: 0;
   }
 
   .stage-toolbar {

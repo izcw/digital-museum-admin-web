@@ -25,7 +25,7 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 pnpm dev
 ```
 
-命令在 `CloudService/admin-web/` 执行。默认地址 `http://localhost:3006`，实际以 Vite 输出为准。先按[服务端说明](../api-server/README.md)准备 API、数据库、Redis、管理员和菜单数据。
+命令在 `CloudService/admin-web/` 执行。默认地址 `http://localhost:3636`，实际以 Vite 输出为准。先按[服务端说明](../api-server/README.md)准备 API、数据库、Redis、管理员和菜单数据。
 
 ## 配置与构建
 
@@ -33,11 +33,11 @@ Vite 读取 `.env` 及 `.env.development` / `.env.production`；本机覆盖使�
 
 | 变量                                             | 用途                                     |
 | ------------------------------------------------ | ---------------------------------------- |
-| `VITE_PORT`                                      | 开发端口，现有配置 3006                  |
+| `VITE_PORT`                                      | 开发端口，现有配置 3636                  |
 | `VITE_BASE_URL`                                  | 静态资源部署路径，默认 /                 |
 | `VITE_ACCESS_MODE`                               | 当前 backend 权限导航                    |
 | `VITE_API_URL` / `VITE_AUTH_API_URL`             | 浏览器请求基础地址，当前使用同源相对路径 |
-| `VITE_API_PROXY_URL` / `VITE_AUTH_API_PROXY_URL` | 开发代理上游，默认 http://127.0.0.1:3000 |
+| `VITE_API_PROXY_URL` / `VITE_AUTH_API_PROXY_URL` | 开发代理上游，默认 http://127.0.0.1:3535 |
 | `VITE_VERSION`                                   | 构建显示版本                             |
 
 VITE 变量会进入浏览器产物，不保存数据库密码或服务端密钥。锁屏加密字段不应作为秘密保护机制。

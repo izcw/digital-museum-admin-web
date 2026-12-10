@@ -104,9 +104,9 @@
   import type { GuideSettingsAction, GuideSettingsState } from '@/guide-sdk/settings'
   import { sendGuideFeedback } from '@/api/guide-debug'
   import GuideVisitControls from '@/guide-sdk/GuideVisitControls.vue'
-  import { useElementSize, useStorage } from '@vueuse/core'
+  import { useElementSize, useEventListener, useStorage } from '@vueuse/core'
   import { useUserStore } from '@/store/modules/user'
-  import type { DebugMode } from '@/api/guide-debug'
+  import type { DebugMode, DebugTurn } from '@/api/guide-debug'
   import { aiState } from '../../shared/ai-store'
   import {
     guideConfiguration,
@@ -115,11 +115,12 @@
     sceneState
   } from '../../shared/scene-store'
   import { accessActionGroups, actionPlaylist, actionVideoUrl } from './action-groups'
+  import { type DebugErrorScript, resolveDebugFailure } from './debug-failure-message'
   import { useDebugDialogue } from './use-debug-dialogue'
   import { captureDebugVoice, recognitionCopy, validatedRecording } from './debug-recording'
   import { openDebugAsr } from './debug-live-asr'
 
-  const props = defineProps<{ guideId: string }>()
+  const props = defineProps<{ guideId: string; portrait: string }>()
   const frame = ref<HTMLIFrameElement>()
   const {
     animation: mouth,
@@ -222,6 +223,35 @@
   const replyLocale = computed(
     () => guideReplyLanguages.find((lang) => lang.value === replyLanguage.value)!.locale
   )
+  const errorScripts = shallowRef<DebugErrorScript[]>([])
+  let scriptRequest = 0
+  async function loadErrorScripts() {
+    const request = ++scriptRequest
+    try {
+      const { data } = await apiServerRequest.get<DebugErrorScript[]>(
+        '/dialogue-policy/debug-error-scripts'
+      )
+      if (request === scriptRequest && Array.isArray(data)) errorScripts.value = data
+    } catch {
+      // The built-in error messages also work while the configuration service is offline.
+    }
+  }
+  watch(
+    visitKey,
+    () => {
+      errorScripts.value = []
+      void loadErrorScripts()
+    },
+    { immediate: true }
+  )
+  useEventListener(window, 'focus', loadErrorScripts)
+  useEventListener(window, 'dialogue-scripts-saved', loadErrorScripts)
+  function debugFailureHint(message?: string | null) {
+    return resolveDebugFailure(message, errorScripts.value, props.guideId, replyLocale.value)
+  }
+  function debugTurnFailure(turn?: DebugTurn | null) {
+    return debugFailureHint(turn?.errorMessage) || turn?.userMessage || turn?.errorMessage
+  }
   const replyVoice = computed(() => guideVoiceBindings(config.value.speech)[replyLanguage.value])
   const speechModel = computed(() =>
     aiState.models.find(
@@ -280,13 +310,18 @@
   const visibleError = computed(
     () =>
       !capture.value &&
-      (localError.value ||
+      (debugFailureHint(localError.value) ||
+        localError.value ||
         previousAsrFailure.value ||
+        debugFailureHint(recognitionError.value) ||
         recognitionError.value ||
-        error.value ||
+        debugFailureHint(error.value) ||
+        (error.value === failedTurn.value?.errorMessage
+          ? debugTurnFailure(failedTurn.value)
+          : error.value) ||
+        debugFailureHint(current.value?.speechError) ||
         current.value?.speechError ||
-        failedTurn.value?.userMessage ||
-        failedTurn.value?.errorMessage)
+        debugTurnFailure(failedTurn.value))
   )
   const diagnostic = computed(() => {
     const turn = failedTurn.value
@@ -337,9 +372,9 @@
         reply:
           current.value.answer ||
           previousAsrFailure.value ||
+          debugFailureHint(recognitionError.value) ||
           recognitionError.value ||
-          current.value.userMessage ||
-          current.value.errorMessage ||
+          debugTurnFailure(current.value) ||
           ''
       }
     return undefined
@@ -676,7 +711,7 @@
         guide: {
           id: guide.value.id,
           name: guide.value.name,
-          avatar: new URL(guide.value.avatar, document.baseURI).href,
+          avatar: props.portrait ? new URL(props.portrait, document.baseURI).href : '',
           video: motion.value?.idle[0],
           motion: motion.value
         }
@@ -761,7 +796,7 @@
       recording,
       liveText,
       () => guide.value?.name,
-      () => guide.value?.avatar,
+      () => props.portrait,
       speechMotion,
       motion
     ],

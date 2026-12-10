@@ -64,6 +64,7 @@ export function useDialoguePolicy(kind: Ref<Kind>) {
       validateSnapshot(data)
       rows.value = data.rows
       revision.value = data.revision
+      if (section.value === 'scripts') window.dispatchEvent(new Event('dialogue-scripts-saved'))
       return true
     } catch (cause) {
       if (request !== token) return false

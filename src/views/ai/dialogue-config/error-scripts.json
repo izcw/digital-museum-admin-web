@@ -1,0 +1,122 @@
+[
+  {
+    "key": "errorMissingCredential",
+    "id": 1001,
+    "label": "缺少可用凭据",
+    "matches": ["请保存数字人的回答模型凭据，或配置服务端对话模型。", "语音合成模型尚未配置凭据。"]
+  },
+  {
+    "key": "errorAnswerTimeout",
+    "id": 1002,
+    "label": "回答模型响应超时",
+    "matches": ["回答模型响应超时。"]
+  },
+  {
+    "key": "errorConnectionFailed",
+    "id": 1003,
+    "label": "回答模型连接失败",
+    "matches": ["无法连接选定的实时问答模型。"]
+  },
+  {
+    "key": "errorConnectionClosed",
+    "id": 1004,
+    "label": "回答模型连接中断",
+    "matches": ["回答模型提前断开。"]
+  },
+  {
+    "key": "errorStreamInterrupted",
+    "id": 1005,
+    "label": "回答内容获取失败",
+    "matches": ["回答流中断或供应商未返回可用正文。"]
+  },
+  {
+    "key": "errorEmptyAnswer",
+    "id": 1006,
+    "label": "回答内容为空",
+    "matches": ["回答流为空。"]
+  },
+  {
+    "key": "errorModelRejected",
+    "id": 1007,
+    "label": "回答模型拒绝请求",
+    "matches": ["选定的回答模型拒绝了请求。"]
+  },
+  {
+    "key": "errorSpeechServiceMissing",
+    "id": 1008,
+    "label": "语音合成服务未配置",
+    "matches": ["请配置调试语音合成服务或保存音色模型的凭据。"]
+  },
+  {
+    "key": "errorSpeechModelMissing",
+    "id": 1009,
+    "label": "语音合成模型未配置",
+    "matches": ["合成模型尚未配置。"]
+  },
+  {
+    "key": "errorVoiceMissing",
+    "id": 1010,
+    "label": "当前语种未绑定音色",
+    "matches": ["请为当前回复语种选择音色。"]
+  },
+  {
+    "key": "errorSpeechQueueFull",
+    "id": 1011,
+    "label": "语音合成队列已满",
+    "matches": ["当前音色服务的合成队列已满，请稍后重试。"]
+  },
+  {
+    "key": "errorAsrModelMissing",
+    "id": 1012,
+    "label": "缺少录音转写模型",
+    "matches": ["当前调试未取得可用的音频输入模型，请在「大脑」选择已保存凭据的多模态模型。"]
+  },
+  {
+    "key": "errorTranscriptInvalid",
+    "id": 1013,
+    "label": "录音转写无效或过长",
+    "matches": ["录音未得到有效转写，或提问超过 2000 字。"]
+  },
+  {
+    "key": "errorKnowledgeUnavailable",
+    "id": 1014,
+    "label": "知识库读取失败",
+    "matches": ["已发布的知识库目录读取失败。"]
+  },
+  {
+    "key": "errorDebugBusy",
+    "id": 1015,
+    "label": "调试请求过多",
+    "matches": ["同时运行的调试过多，请稍后再试。"]
+  },
+  {
+    "key": "errorAuthenticationFailed",
+    "id": 1016,
+    "label": "模型服务身份验证失败",
+    "matches": ["HTTP 401"]
+  },
+  {
+    "key": "errorAccessDenied",
+    "id": 1017,
+    "label": "模型服务访问被拒绝",
+    "matches": ["HTTP 403"]
+  },
+  {
+    "key": "errorModelNotFound",
+    "id": 1018,
+    "label": "找不到服务接口或模型",
+    "matches": ["HTTP 404"]
+  },
+  {
+    "key": "errorRateLimited",
+    "id": 1019,
+    "label": "模型服务请求受限",
+    "matches": ["HTTP 429"]
+  },
+  {
+    "key": "errorProviderUnavailable",
+    "id": 1020,
+    "label": "模型服务异常",
+    "matches": ["HTTP 5xx"]
+  }
+]
