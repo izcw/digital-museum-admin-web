@@ -173,7 +173,7 @@ async function requestStream(
     method: 'POST',
     credentials: 'include',
     headers: {
-      Accept: guideSpeechAccept + '; gesture-plan=1; gesture-groups=1',
+      Accept: guideSpeechAccept + '; gesture-plan=1; gesture-groups=1; gesture-direction=1',
       ...(mouthMotion && { 'X-Guide-Mouth-Motion': mouthMotion }),
       ...(!multipart && { 'Content-Type': 'application/json' })
     },

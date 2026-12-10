@@ -6,7 +6,7 @@
   const props = defineProps<{
     guide: StageGuide
     group: MotionGroup
-    plannedGroup?: (remaining: number) => MotionGroup
+    plannedGroup?: (remaining: number, peakFor: (group: MotionGroup) => number) => MotionGroup
   }>()
   const first = ref<HTMLVideoElement>()
   const second = ref<HTMLVideoElement>()
@@ -29,11 +29,23 @@
     const video = [first.value, second.value].find((el) => el?.dataset.current === 'true')
     const remaining =
       video && Number.isFinite(video.duration) ? Math.max(0, video.duration - video.currentTime) : 0
-    const desired = props.plannedGroup?.(remaining) ?? props.group
+    const desired =
+      props.plannedGroup?.(remaining, (group) => {
+        const count = clips.value[group]?.length || 1
+        const index = active?.group === group ? (active.index + Number(advance)) % count : 0
+        return props.guide.motionPeaks?.[group]?.[index] ?? 0.7
+      }) ?? props.group
     const groups: MotionGroup[] =
       desired === 'idle'
         ? ['idle']
-        : ['greeting', 'pointing', 'emphasis', 'farewell'].includes(desired)
+        : [
+              'greeting',
+              'pointing',
+              'pointingLeft',
+              'pointingRight',
+              'emphasis',
+              'farewell'
+            ].includes(desired)
           ? [desired, 'speaking', 'idle']
           : [desired, 'idle']
     for (const group of groups) {

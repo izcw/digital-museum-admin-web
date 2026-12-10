@@ -172,6 +172,31 @@
             <input type="file" accept=".webm" aria-label="替换视频" @change="chooseReplacement" />
           </label>
         </div>
+        <ElFormItem
+          v-if="groups.find((g) => g.id === editGroupId)?.phase === 'pointing'"
+          label="指引方向（观众视角）"
+        >
+          <ElRadioGroup v-model="editDirection"
+            ><ElRadioButton value="">无方向</ElRadioButton
+            ><ElRadioButton value="left">观众左侧</ElRadioButton
+            ><ElRadioButton value="right">观众右侧</ElRadioButton></ElRadioGroup
+          >
+        </ElFormItem>
+        <ElFormItem label="手势到位时间">
+          <video
+            v-if="editorUrl"
+            ref="timingVideo"
+            :src="editorUrl"
+            controls
+            muted
+            playsinline
+            preload="metadata"
+            style="width: 100%; height: 160px"
+          />
+          <ElButton @click="markPeak">标记当前帧</ElButton>
+          <span>{{ editPeak == null ? '未标记' : editPeak.toFixed(2) + ' 秒' }}</span>
+          <ElButton v-if="editPeak != null" link @click="editPeak = undefined">清除</ElButton>
+        </ElFormItem>
         <ElFormItem label="动作名称" required><ElInput v-model="videoName" /></ElFormItem>
         <ElFormItem label="动作说明">
           <ElInput
@@ -353,6 +378,22 @@
         source: replacement.value ?? originalVideo.value.source
       }
   )
+  const timingVideo = ref<HTMLVideoElement>()
+  const editDirection = ref<'' | 'left' | 'right'>('')
+  const editPeak = ref<number>()
+  const editorUrl = ref('')
+  watch([editorVideo, videoEditorOpen], ([item, open], _, cleanup) => {
+    editorUrl.value = open && item ? actionVideoUrl(item) : ''
+    const url = editorUrl.value
+    if (url.startsWith('blob:')) cleanup(() => URL.revokeObjectURL(url))
+  })
+  function markPeak() {
+    const player = timingVideo.value
+    if (player && player.readyState >= 1) {
+      player.pause()
+      editPeak.value = Math.round(player.currentTime * 1000) / 1000
+    }
+  }
   const videoFilename = computed(() => {
     const source = editorVideo.value?.source
     return typeof source === 'string' ? source.split('/').pop() : source?.name
@@ -364,6 +405,8 @@
     previewKey.value++
     editGroupId = group.id
     editVideoId = video.id
+    editDirection.value = video.direction ?? ''
+    editPeak.value = video.peakSeconds
     videoName.value = video.name
     videoDescription.value = video.description ?? ''
     replacement.value = undefined
@@ -381,6 +424,7 @@
       ElMessage.warning('动作视频仅支持 .webm 格式')
       return
     }
+    editPeak.value = undefined
     replacement.value = file
     previewKey.value++
   }
@@ -390,6 +434,8 @@
     const saved = await save((current) => {
       const video = findGroup(current, editGroupId).videos.find((item) => item.id === editVideoId)
       if (!video) throw new Error('动作已删除，请重新选择')
+      video.direction = editDirection.value || undefined
+      video.peakSeconds = editPeak.value
       video.name = name
       video.description = videoDescription.value.trim()
       if (replacement.value) {

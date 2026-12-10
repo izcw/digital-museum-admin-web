@@ -35,7 +35,15 @@
       outputting: boolean
       motionPlan?: {
         start: number
-        group: 'idle' | 'speaking' | 'greeting' | 'pointing' | 'emphasis' | 'farewell'
+        group:
+          | 'idle'
+          | 'speaking'
+          | 'greeting'
+          | 'pointing'
+          | 'pointingLeft'
+          | 'pointingRight'
+          | 'emphasis'
+          | 'farewell'
       }[]
       speechMotion?: 'auto' | 'idle' | 'speaking'
       speaking: boolean
@@ -113,12 +121,25 @@
       return undefined
     const cursor = props.spoken?.start ?? 0
     const charsPerSecond = /^en/i.test(props.speechLanguage ?? '') ? 13 : 5
-    return (remaining: number) => {
-      const horizon = cursor + (remaining + 0.7) * charsPerSecond
-      let group: 'idle' | 'speaking' | 'greeting' | 'pointing' | 'emphasis' | 'farewell' = 'idle'
+    return (
+      remaining: number,
+      peakFor: (group: NonNullable<typeof cues>[number]['group']) => number
+    ) => {
+      const boundary = cursor + remaining * charsPerSecond
+      let group:
+        | 'idle'
+        | 'speaking'
+        | 'greeting'
+        | 'pointing'
+        | 'pointingLeft'
+        | 'pointingRight'
+        | 'emphasis'
+        | 'farewell' = 'idle'
       for (const cue of cues) {
-        if (cue.start > horizon) break
-        group = cue.group
+        const arrival = boundary + peakFor(cue.group) * charsPerSecond
+        if (cue.start > arrival) continue
+        const directional = cue.group === 'pointingLeft' || cue.group === 'pointingRight'
+        group = directional && arrival - cue.start > charsPerSecond ? 'speaking' : cue.group
       }
       return group
     }

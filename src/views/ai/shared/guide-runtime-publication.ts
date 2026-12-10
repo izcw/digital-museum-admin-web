@@ -7,7 +7,12 @@ import {
   sceneState,
   type GuideRelease
 } from './scene-store'
-import { accessActionGroups, actionPlaylist, actionVideoUrl } from '../digital/detail/action-groups'
+import {
+  accessActionGroups,
+  actionPeaks,
+  actionPlaylist,
+  actionVideoUrl
+} from '../digital/detail/action-groups'
 
 type PublishedGuide = {
   id: string
@@ -117,6 +122,7 @@ export async function publishRuntimeGuide(release: GuideRelease) {
     face,
     video: motion.idle[0] || '',
     motion,
+    motionPeaks: actionPeaks(groups),
     persona: profile.role,
     description: release.publicDescription,
     greeting: String(

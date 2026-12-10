@@ -19,6 +19,16 @@
         :model-value="role"
         @update:model-value="updateRole"
       />
+      <ElButton
+        v-if="!role.trim()"
+        link
+        @click="
+          updateRole(
+            '身份与受众：博物馆导览员，面向初次参观的观众。\n讲解风格：用短句说明展品细节，比较时分述，指引前核对展品方位。\n全身表现：平视观众，手势集中在腰胸之间，短答保持自然站姿。'
+          )
+        "
+        >使用导览角色模板</ElButton
+      >
     </ElFormItem>
     <fieldset class="photo-field">
       <legend>形象照片</legend>

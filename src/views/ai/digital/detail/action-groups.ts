@@ -7,6 +7,8 @@ export interface ActionVideo {
   id: string
   name: string
   description?: string
+  direction?: 'left' | 'right'
+  peakSeconds?: number
   revision?: string
   fileName?: string
   source: File | string
@@ -48,24 +50,41 @@ export function actionPhase(group: ActionGroup): ActionPhase | undefined {
   if (group.id === 'thinking' || /思考|准备回答/.test(group.name)) return 'thinking'
   if (group.id === 'speaking' || /讲解|讲述|回答|播报/.test(group.name)) return 'speaking'
 }
+function clipGroup(group: ActionGroup, video: ActionVideo) {
+  const phase = actionPhase(group)
+  if (phase === 'pointing' && video.direction)
+    return video.direction === 'left' ? 'pointingLeft' : 'pointingRight'
+  return phase
+}
+export function actionPeaks(groups: ActionGroup[]) {
+  const peaks: Record<string, (number | null)[]> = {}
+  for (const group of groups)
+    for (const video of group.videos) {
+      const key = clipGroup(group, video)
+      if (key) (peaks[key] ??= []).push(video.peakSeconds ?? null)
+    }
+  return peaks
+}
 export async function actionPlaylist(
   groups: ActionGroup[],
   resolve: (video: ActionVideo) => Promise<string> | string
 ) {
-  const motion: Record<ActionPhase, string[]> = {
+  const motion: Record<ActionPhase | 'pointingLeft' | 'pointingRight', string[]> = {
     idle: [],
     listening: [],
     thinking: [],
     speaking: [],
     greeting: [],
     pointing: [],
+    pointingLeft: [],
+    pointingRight: [],
     emphasis: [],
     farewell: []
   }
   for (const group of groups) {
     const phase = actionPhase(group)
     if (!phase) continue
-    for (const video of group.videos) motion[phase].push(await resolve(video))
+    for (const video of group.videos) motion[clipGroup(group, video)!].push(await resolve(video))
   }
   return motion
 }

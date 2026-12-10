@@ -21,6 +21,7 @@
       <ElButton v-if="previewStatus === 'failed'" @click="loadPreview">重新加载预览</ElButton>
     </div>
     <GuideInteractionSettings
+      edit-narration
       :visit-version="visitVersion"
       ref="settingsPanel"
       :state="settings"
@@ -114,7 +115,7 @@
     guideVoiceBindings,
     sceneState
   } from '../../shared/scene-store'
-  import { accessActionGroups, actionPlaylist, actionVideoUrl } from './action-groups'
+  import { accessActionGroups, actionPeaks, actionPlaylist, actionVideoUrl } from './action-groups'
   import { type DebugErrorScript, resolveDebugFailure } from './debug-failure-message'
   import { useDebugDialogue } from './use-debug-dialogue'
   import { captureDebugVoice, recognitionCopy, validatedRecording } from './debug-recording'
@@ -394,7 +395,8 @@
     text: string,
     file?: File,
     duration?: number,
-    voice?: { turnId: string; caption: string; releasedAt?: number; receipt?: string }
+    voice?: { turnId: string; caption: string; releasedAt?: number; receipt?: string },
+    narrationCues?: import('@/guide-sdk/settings').NarrationCue[]
   ) {
     const character = guide.value
     if (!character || busy.value) return
@@ -402,6 +404,7 @@
     localError.value = ''
     const parameters = {
       mode: kind,
+      narrationCues,
       guideId: character.id,
       guideName: character.name,
       ruleIds: scene.value?.promptId ? [String(scene.value.promptId)] : [],
@@ -487,7 +490,7 @@
         microphoneId.value = action.value
         break
       case 'submit':
-        void send(action.mode, action.value)
+        void send(action.mode, action.value, undefined, undefined, undefined, action.cues)
         break
       case 'upload':
         try {
@@ -667,6 +670,7 @@
     attempt = ref(0)
   let readyTimer: number | undefined
   const motion = shallowRef<Awaited<ReturnType<typeof actionPlaylist>>>()
+  const peaks = shallowRef<ReturnType<typeof actionPeaks>>()
   const speechMotion = ref<'auto' | 'speaking' | 'idle'>('auto')
   function releaseMotion(value = motion.value) {
     if (!value) return
@@ -713,6 +717,7 @@
           name: guide.value.name,
           avatar: props.portrait ? new URL(props.portrait, document.baseURI).href : '',
           video: motion.value?.idle[0],
+          motionPeaks: peaks.value,
           motion: motion.value
         }
       },
@@ -836,7 +841,10 @@
       (item) => new URL(actionVideoUrl(item), document.baseURI).href
     )
     if (disposed) releaseMotion(loaded)
-    else motion.value = loaded
+    else {
+      peaks.value = actionPeaks(groups)
+      motion.value = loaded
+    }
   })
   onDeactivated(() => {
     inactive = true

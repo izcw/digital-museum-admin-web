@@ -5,8 +5,14 @@
   import GuideTurnAnalysis from './GuideTurnAnalysis.vue'
   import type { GuideMode, GuideSettingsAction, GuideSettingsState } from './settings'
 
+  import { narrationGestures, type NarrationCue } from './settings'
   const props = withDefaults(
-    defineProps<{ state: GuideSettingsState; initiallyOpen?: boolean; visitVersion?: number }>(),
+    defineProps<{
+      state: GuideSettingsState
+      editNarration?: boolean
+      initiallyOpen?: boolean
+      visitVersion?: number
+    }>(),
     {
       initiallyOpen: true
     }
@@ -69,11 +75,35 @@
     file.value = selected
     fileUrl.value = URL.createObjectURL(selected)
   }
+  const manualCues = ref<NarrationCue[]>([])
+  const gesture = ref<NarrationCue['group']>('emphasis')
+  watch(
+    () => drafts.narration,
+    () => {
+      manualCues.value = []
+    },
+    { flush: 'sync' }
+  )
+  function markText() {
+    const start =
+      (editor.value?.selectionStart ?? 0) -
+      (drafts.narration.length - drafts.narration.trimStart().length)
+    if (start < 0 || start >= drafts.narration.trim().length) return
+    manualCues.value = [
+      ...manualCues.value.filter((c) => c.start !== start),
+      { start, group: gesture.value }
+    ].sort((a, b) => a.start - b.start)
+  }
   function submit() {
     const mode = textMode.value
     const value = drafts[mode].trim()
     if (!value || props.state.busy || value.length > 400) return
-    emit('action', { type: 'submit', mode, value })
+    emit('action', {
+      type: 'submit',
+      mode,
+      value,
+      ...(mode === 'narration' && manualCues.value.length && { cues: manualCues.value.slice() })
+    })
     if (mode === 'text') drafts.text = ''
   }
   function enter(e: KeyboardEvent) {
@@ -164,6 +194,28 @@
                   @keydown.enter="enter"
                 ></textarea>
               </label>
+              <div v-if="textMode === 'narration' && editNarration">
+                <select v-model="gesture" aria-label="讲解稿手势"
+                  ><option v-for="(label, key) in narrationGestures" :key="key" :value="key">{{
+                    label
+                  }}</option></select
+                >
+                <button
+                  type="button"
+                  :disabled="!drafts.narration.trim() || state.busy"
+                  @click="markText"
+                  >在选中文字起点标记</button
+                >
+                <div v-for="cue in manualCues" :key="cue.start"
+                  >{{ drafts.narration.trim().slice(cue.start, cue.start + 10) }} ·
+                  {{ narrationGestures[cue.group] }}
+                  <button
+                    type="button"
+                    @click="manualCues = manualCues.filter((c) => c.start !== cue.start)"
+                    >移除</button
+                  >
+                </div>
+              </div>
               <div class="editor-footer">
                 <small>{{ drafts[textMode].length }} / 400</small>
                 <button

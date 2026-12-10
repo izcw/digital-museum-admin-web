@@ -100,7 +100,15 @@ export interface TurnStep {
 export interface TurnTrace {
   motionPlan?: {
     start: number
-    group: 'idle' | 'speaking' | 'greeting' | 'pointing' | 'emphasis' | 'farewell'
+    group:
+      | 'idle'
+      | 'speaking'
+      | 'greeting'
+      | 'pointing'
+      | 'pointingLeft'
+      | 'pointingRight'
+      | 'emphasis'
+      | 'farewell'
   }[]
   startedAt?: string
   source?: string

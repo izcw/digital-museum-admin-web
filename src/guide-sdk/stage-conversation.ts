@@ -6,6 +6,8 @@ export type MotionGroup =
   | 'thinking'
   | 'speaking'
   | 'greeting'
+  | 'pointingLeft'
+  | 'pointingRight'
   | 'pointing'
   | 'emphasis'
   | 'farewell'
@@ -14,6 +16,7 @@ export interface StageGuide {
   name: string
   avatar: string
   video?: string
+  motionPeaks?: Record<string, (number | null)[]>
   motion?: Partial<Record<MotionGroup, string[]>>
 }
 
