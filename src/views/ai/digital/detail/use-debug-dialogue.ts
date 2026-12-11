@@ -385,6 +385,7 @@ export function useDebugDialogue(
         active.signal,
         {
           mouthMotion: mouth?.motion(),
+          mouthWeights: mouth?.weights(),
           onMouth(event) {
             if (!active.signal.aborted) mouth?.receive(event)
           },

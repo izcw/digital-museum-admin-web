@@ -41,6 +41,13 @@
           ><option value="idle">自然站立</option></select
         >
       </label>
+      <label v-if="guideId === 'zhi-jin'" class="debug-motion-choice">
+        调试口型权重
+        <select v-model="mouthWeights" :disabled="phase !== 'idle' || streaming || !!capture">
+          <option value="tuned">十图微调（默认）</option>
+          <option value="original">原始权重</option>
+        </select>
+      </label>
       <small v-if="mouthError" role="status">口型提示 · {{ mouthError }}</small>
       <div v-if="(liveNotice && capture) || diagnostic" class="turn-status">
         <small v-if="liveNotice && capture">{{ liveNotice }}</small>
@@ -122,6 +129,7 @@
   import { openDebugAsr } from './debug-live-asr'
 
   const props = defineProps<{ guideId: string; portrait: string }>()
+  const mouthWeights = ref<'original' | 'tuned'>('tuned')
   const frame = ref<HTMLIFrameElement>()
   const {
     animation: mouth,
@@ -145,7 +153,8 @@
         'video[data-current="true"]'
       )
       return video?.currentSrc.includes('a-yang-explain-01') ? 'speaking' : 'idle'
-    }
+    },
+    () => mouthWeights.value
   )
   const user = useUserStore()
   const router = useRouter()

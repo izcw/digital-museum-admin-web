@@ -32,14 +32,38 @@ export interface ActionGroup {
 }
 
 export const actionPhases = {
-  idle: ['自然待机', '等待提问时，面向观众自然站立。'],
-  listening: ['倾听提问', '录音期间，注视观众，保持倾听姿态。'],
-  thinking: ['思考准备', '提问结束、准备回答时，短暂停顿或略微凝神。'],
-  speaking: ['常规讲解', '连续叙述或说明背景时，配合平缓手势。'],
-  greeting: ['开场问候', '致意或自我介绍时，轻抬手向观众问好。'],
-  pointing: ['展品指引', '引导观察展品细节时，转向目标并伸手示意。'],
-  emphasis: ['强调要点', '解释关键区别或列举要点时，用收束的手势强调。'],
-  farewell: ['收尾致谢', '结束讲解、致谢或道别时，点头示意并收回手势。']
+  idle: [
+    '自然待机',
+    '等待观众时平视前方，双手自然下垂，只保留轻微呼吸和偶尔眨眼。头顶、肩线和脚底位置稳定，循环时姿态连续。'
+  ],
+  listening: [
+    '倾听提问',
+    '观众提问时目光停在对方身上，头稍向前倾，可轻点头一次，随后安静倾听。双手放松，嘴唇轻合。'
+  ],
+  thinking: [
+    '思考准备',
+    '提问结束、等待首声时，视线略向下移，短暂停留，再抬眼看回观众。手臂留在身侧，动作轻微，可以随时接入回答。'
+  ],
+  speaking: [
+    '常规讲解',
+    '连续讲解时面向观众，肩带动一侧前臂缓缓抬至腰前，掌心微向上，在主要短句处展开一次，再自然收回。两句之间允许静站。'
+  ],
+  greeting: [
+    '开场问候',
+    '初次问候或自我介绍时，先与观众对视，轻轻点头，可将一手抬至胸前致意一次。停留片刻后放回身侧，衔接讲解。'
+  ],
+  pointing: [
+    '展品指引',
+    '请观众看展品时，目光先移向目标，随后同侧肩肘带动手掌展开，在目标方向短暂停留。收手后看回观众。仅在方位明确时做定向指引。'
+  ],
+  emphasis: [
+    '强调要点',
+    '讲到关键区别、结论或列举重点时，一手在胸口下方轻落一次，在要点处短暂停住，再放松收回。同一段列举共用一次手势。'
+  ],
+  farewell: [
+    '收尾致谢',
+    '明确致谢或道别时，先收回讲解手势，双手落至身侧，轻轻颔首一次，抬眼后回到待机站姿。普通回答结束时直接回待机。'
+  ]
 } as const
 type ActionPhase = keyof typeof actionPhases
 export function actionPhase(group: ActionGroup): ActionPhase | undefined {
@@ -120,10 +144,7 @@ function initialGroups(guideId: string): ActionGroup[] {
     {
       id: 'idle',
       name: '自然待机组',
-      description:
-        guideId === ayangGuideId
-          ? '阿央面向观众，神情平和，保持站姿，等待观众提问。'
-          : actionPhases.idle[1],
+      description: actionPhases.idle[1],
       videos
     }
   ]

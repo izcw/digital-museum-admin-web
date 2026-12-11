@@ -74,6 +74,7 @@ export type MouthEvent =
   | { type: 'mouth-start' | 'mouth-error' | 'mouth-end' }
   | { type: 'mouth-frame'; frame: { pts: number; open?: boolean; png?: string; center?: number[] } }
 export interface SpeechStreamListener {
+  mouthWeights?: string
   mouthMotion?: string
   onMouth?(event: MouthEvent): void
   onMotionPlan?(cues: NonNullable<TurnTrace['motionPlan']>): void
@@ -166,7 +167,8 @@ async function requestStream(
   path: string,
   payload: FormData | object,
   signal: AbortSignal,
-  mouthMotion?: string
+  mouthMotion?: string,
+  mouthWeights?: string
 ) {
   const multipart = payload instanceof FormData
   const response = await fetch(apiServerRequest.getUri({ url: path }), {
@@ -174,6 +176,7 @@ async function requestStream(
     credentials: 'include',
     headers: {
       Accept: guideSpeechAccept + '; gesture-plan=1; gesture-groups=1; gesture-direction=1',
+      ...(mouthWeights === 'original' && { 'X-Guide-Mouth-Weights': 'original' }),
       ...(mouthMotion && { 'X-Guide-Mouth-Motion': mouthMotion }),
       ...(!multipart && { 'Content-Type': 'application/json' })
     },
@@ -205,7 +208,13 @@ export async function submitDebugTurn(
     if (audio) payload.set('audio', audio, audio.name)
     if (asrAudio) payload.set('asrAudio', asrAudio, asrAudio.name)
   }
-  const response = await requestStream('/ai-debug/turns', payload, signal, listener.mouthMotion)
+  const response = await requestStream(
+    '/ai-debug/turns',
+    payload,
+    signal,
+    listener.mouthMotion,
+    listener.mouthWeights
+  )
   if (response.headers.get('content-type')?.includes('application/x-ndjson'))
     return { turn: await readSpeechStream(response, request.turnId, listener), streamed: true }
   return { turn: normalizeTurn(await response.json()), streamed: false }

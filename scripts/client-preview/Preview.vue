@@ -209,7 +209,7 @@
       :outputting="['asking', 'preparing', 'speech', 'playing'].includes(phase)"
       :motion-plan="turn?.motionPlan"
       :speech-motion="speechMotion"
-      :speaking="phase === 'playing' || (phase === 'asking' && !!text)"
+      :speaking="phase === 'playing' || replaying"
       @compose="(text) => action('compose', { text, visitVersion: lastVisitVersion })"
       @start="action('start')"
       @stop="

@@ -126,20 +126,14 @@
       peakFor: (group: NonNullable<typeof cues>[number]['group']) => number
     ) => {
       const boundary = cursor + remaining * charsPerSecond
-      let group:
-        | 'idle'
-        | 'speaking'
-        | 'greeting'
-        | 'pointing'
-        | 'pointingLeft'
-        | 'pointingRight'
-        | 'emphasis'
-        | 'farewell' = 'idle'
+      const fallback = motionGroup.value
+      let group: NonNullable<typeof cues>[number]['group'] =
+        fallback === 'listening' || fallback === 'thinking' ? 'idle' : fallback
       for (const cue of cues) {
         const arrival = boundary + peakFor(cue.group) * charsPerSecond
         if (cue.start > arrival) continue
-        const directional = cue.group === 'pointingLeft' || cue.group === 'pointingRight'
-        group = directional && arrival - cue.start > charsPerSecond ? 'speaking' : cue.group
+        const oneShot = cue.group !== 'idle' && cue.group !== 'speaking'
+        group = oneShot && boundary - cue.start > charsPerSecond * 1.5 ? 'speaking' : cue.group
       }
       return group
     }
@@ -239,6 +233,9 @@
         :key="motionKey"
         :guide="guide"
         :group="motionGroup"
+        :interaction="
+          recording ? 'listening' : speaking ? 'speaking' : outputting ? 'thinking' : 'idle'
+        "
         :planned-group="plannedGroup"
       />
       <img

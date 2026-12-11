@@ -6,6 +6,7 @@
   const props = defineProps<{
     guide: StageGuide
     group: MotionGroup
+    interaction?: 'idle' | 'listening' | 'thinking' | 'speaking'
     plannedGroup?: (remaining: number, peakFor: (group: MotionGroup) => number) => MotionGroup
   }>()
   const first = ref<HTMLVideoElement>()
@@ -28,7 +29,9 @@
   function next(advance: boolean) {
     const video = [first.value, second.value].find((el) => el?.dataset.current === 'true')
     const remaining =
-      video && Number.isFinite(video.duration) ? Math.max(0, video.duration - video.currentTime) : 0
+      advance && video && Number.isFinite(video.duration)
+        ? Math.max(0, video.duration - video.currentTime)
+        : 0
     const desired =
       props.plannedGroup?.(remaining, (group) => {
         const count = clips.value[group]?.length || 1
@@ -81,6 +84,14 @@
     if (!current.loop) transport?.preload(following.source)
   }
   watch(clips, prepareFollowing)
+  // Neutral poses can hand over at the first decoded frame of the new state.
+  // A running speaking gesture finishes its return before handing back to idle.
+  watch(
+    () => props.interaction,
+    (nextState, before) => {
+      if (nextState === 'listening' || before !== 'speaking') play()
+    }
+  )
   watch([() => props.group, () => props.plannedGroup], () => (active ? prepareFollowing() : play()))
   onMounted(() => {
     if (!first.value || !second.value) return

@@ -324,6 +324,10 @@ async function verifyGuideMotion(page, frame, state, sync) {
   await decoded('idle-a')
   state.turn = { turnId: 'motion-turn', question: '你好', reply: '你好呀' }
   await sync()
+  await frame.locator('.answer-rich-text__segment').filter({ hasText: '你好呀' }).waitFor()
+  assert.equal(await current('idle-a').count(), 1, 'text alone must not start the speaking gesture')
+  state.phase = 'playing'
+  await sync()
   await decoded('speak-a')
   const decoder = await current('speak-a').elementHandle()
   state.turn.reply += '，欢迎来访。'

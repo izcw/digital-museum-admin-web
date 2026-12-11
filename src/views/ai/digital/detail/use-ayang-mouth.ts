@@ -13,6 +13,7 @@ interface MouthFrame {
 }
 
 export interface AyangAnimation extends SpeechAnimation {
+  weights(): string
   motion(): string
   receive(event: MouthEvent): void
 }
@@ -22,7 +23,8 @@ export function useAyangMouth(
     key: 'mouthDriveStart' | 'mouthFrameReady' | 'voiceOnset' | 'mouthFirstOpen',
     at: number
   ) => void,
-  motion: () => string
+  motion: () => string,
+  weights = () => 'tuned'
 ) {
   let run = 0,
     drawn = false
@@ -87,6 +89,7 @@ export function useAyangMouth(
       fetch(apiServerRequest.getUri({ url: ayangMouthApi + 'render' }), {
         method: 'POST',
         credentials: 'include',
+        headers: { 'X-Guide-Mouth-Weights': weights() },
         body: form,
         signal
       })
@@ -135,6 +138,7 @@ export function useAyangMouth(
     }
   }
   const animation: AyangAnimation = {
+    weights,
     motion,
     continuous: () => streamed,
     receive(event) {

@@ -1,5 +1,6 @@
 <script setup>
   import { onMounted, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+  import { loadOralAtlas, mouthLight, paintInterior } from './oral-interior'
   const props = defineProps({ frame: Object })
   const placement = shallowRef()
   const canvas = ref()
@@ -11,7 +12,7 @@
     mediaTime = videoCallback = undefined
     function presented(now, info) {
       mediaTime = info.mediaTime
-      if (decoded && props.frame) schedule()
+      if (decoded && props.frame) align()
       videoCallback = video.requestVideoFrameCallback(presented)
     }
     if (video?.requestVideoFrameCallback) videoCallback = video.requestVideoFrameCallback(presented)
@@ -34,7 +35,7 @@
     else pixels.drawImage(target, x, y)
   }
 
-  function drawLocalOpening(ctx, target, transform, center, aperture) {
+  function drawLocalOpening(ctx, target, transform, center, aperture, anchors) {
     // During inference gaps, move only the lips of the currently displayed pose.
     // Follow its native seam and keep both corners stationary.
     pixels.setTransform(transform.inverse())
@@ -47,11 +48,12 @@
     drawSource(target)
     const src = pixels.getImageData(0, 0, 112, 84)
     const out = pixels.createImageData(112, 84)
+    const light = mouthLight(src.data, center.x)
     for (let x = 17; x < 96; x++) {
       const left = x <= center.x
       const weight = left ? (x - 16) / (center.x - 16) : (96 - x) / (96 - center.x)
-      const seam = 38 + (center.y - 38) * weight
-      const gap = 11 * Math.max(0, Math.min(1, aperture)) * Math.sin((Math.PI * (x - 16)) / 80)
+      const seam = restingSeam(x, center, anchors)
+      const gap = 7 * Math.max(0, Math.min(1, aperture)) * Math.sin((Math.PI * (x - 16)) / 80)
       const top = seam - gap * 0.32,
         bottom = seam + gap * 0.68
       for (let y = Math.max(0, Math.floor(top - 14)); y < Math.min(84, bottom + 14); y++) {
@@ -65,6 +67,16 @@
         for (let c = 0; c < 3; c++)
           out.data[dst + c] =
             shade * ((1 - mix) * src.data[from + c] + mix * src.data[from + 448 + c])
+        paintInterior(
+          oralAtlas,
+          out.data,
+          dst,
+          left ? weight / 2 : 1 - weight / 2,
+          y - top,
+          gap,
+          light,
+          unit(Math.min(y - top, bottom - y) / 2) * unit(gap / 3)
+        )
         out.data[dst + 3] = Math.round(255 * fade * Math.min(1, weight * 5))
       }
     }
@@ -72,57 +84,173 @@
     ctx.drawImage(patch, 0, 0)
   }
 
-  function drawDriven(ctx, image, source, dest) {
-    // Map left corner, lip centre and right corner independently. Translating
-    // the entire patch to match the centre displaced both corners on head turns.
-    for (const [start, end, anchor] of [
-      [0, source.x, 16],
-      [source.x, image.width, 96]
-    ]) {
-      const scale = (dest.x - anchor) / (source.x - anchor)
-      const shear = (dest.y - source.y) / (source.x - anchor)
-      ctx.save()
-      ctx.transform(scale, shear, 0, 1, anchor * (1 - scale), -anchor * shear)
-      ctx.drawImage(image, start, 0, end - start, image.height, start, 0, end - start, image.height)
-      ctx.restore()
+  const donor = document.createElement('canvas')
+  donor.width = patch.width
+  donor.height = patch.height
+  const donorPixels = donor.getContext('2d', { willReadFrequently: true })
+  let oralAtlas
+  onMounted(async () => {
+    try {
+      oralAtlas = await loadOralAtlas()
+      lastPatch = undefined
+      schedule()
+    } catch {
+      // During inference gaps the native seam can still open without detail.
     }
+  })
+  const unit = (value) => Math.max(0, Math.min(1, value))
+
+  // Both source and target express the resting seam relative to the corners.
+  // Keep the tangent continuous where the two halves meet at the philtrum.
+  function restingSeam(x, center, anchors) {
+    const u = unit((x - 16) / 80)
+    if (!anchors) {
+      const mid = Math.sin(Math.PI * unit((center.x - 16) / 80))
+      return 38 + ((center.y - 38) * Math.sin(Math.PI * u)) / Math.max(0.04, mid)
+    }
+    const segment = Math.min(7, Math.floor(u * 8))
+    const t = u * 8 - segment
+    return anchors[segment] * (1 - t) + anchors[segment + 1] * t
   }
 
-  // Match the colour of the current source pose before blending the lip perimeter.
-  const donor = document.createElement('canvas')
-  donor.width = 112
-  donor.height = 84
-  const donorPixels = donor.getContext('2d', { willReadFrequently: true })
-  function blendDriven(ctx, target, transform, image, source, dest) {
+  function lipColour(rgba, center, anchors) {
+    const sum = [0, 0, 0]
+    let total = 0
+    for (let x = 32; x <= 80; x += 2) {
+      const seam = Math.round(restingSeam(x, center, anchors))
+      for (let dy = -10; dy <= 12; dy += 2) {
+        const i = 4 * ((seam + dy) * 112 + x)
+        const red = rgba[i],
+          green = rgba[i + 1]
+        const weight = (unit((red - green - 30) / 30) * unit((red - 96) / 48) * rgba[i + 3]) / 255
+        total += weight
+        for (let c = 0; c < 3; c++) sum[c] += rgba[i + c] * weight
+      }
+    }
+    return total > 1 ? sum.map((value) => value / total) : null
+  }
+
+  function cavityBounds(driver, source, lip) {
+    const top = new Float32Array(112),
+      bottom = new Float32Array(112)
+    for (let x = 16; x <= 96; x++) {
+      const seam = restingSeam(x, source)
+      let mass = 0,
+        moment = 0
+      for (let y = Math.floor(seam) - 9; y <= seam + 12; y++) {
+        const i = (112 * y + x) * 4
+        const red = driver[i],
+          green = driver[i + 1]
+        const dark = Math.min((lip[0] - red - 20) / 26, (lip[1] - green - 8) / 19)
+        const tooth = Math.min(
+          (0.75 * (lip[0] - lip[1]) - red + green) / 17,
+          (green - lip[1] - 4) / 14
+        )
+        const evidence = (unit(Math.max(dark, tooth)) * driver[i + 3]) / 255
+        mass += evidence
+        moment += (y - seam) * evidence
+      }
+      const gap = Math.max(0, mass - 0.75)
+      const center = mass ? (moment / mass) * unit(gap / 2) : 0
+      top[x] = center - gap / 2
+      bottom[x] = center + gap / 2
+    }
+    return [top, bottom]
+  }
+
+  function meanOffset(values, x) {
+    let sum = 0
+    for (let k = -5; k <= 5; k++)
+      sum += (6 - Math.abs(k)) * values[Math.max(16, Math.min(96, Math.round(x) + k))]
+    return sum / 36
+  }
+
+  function blendDriven(ctx, target, transform, image, source, dest, anchors) {
+    pixels.resetTransform()
+    pixels.clearRect(0, 0, patch.width, patch.height)
     pixels.setTransform(transform.inverse())
     drawSource(target)
     const base = pixels.getImageData(0, 0, 112, 84).data
     donorPixels.clearRect(0, 0, 112, 84)
-    drawDriven(donorPixels, image, source, dest)
-    const patchData = donorPixels.getImageData(0, 0, 112, 84)
-    const data = patchData.data
-    const shift = [0, 0, 0]
-    let weight = 0
-    for (let y = 0; y < 84; y++) {
-      for (let x = 0; x < 112; x++) {
-        const radius = Math.hypot((x - dest.x) / 48, (y - dest.y) / 25)
-        const i = 4 * (112 * y + x)
-        if (radius > 0.78 && radius < 1 && data[i + 3] > 48 && base[i + 3] > 192) {
-          const w = data[i + 3] / 255
-          for (let c = 0; c < 3; c++) shift[c] += (base[i + c] - data[i + c]) * w
-          weight += w
+    donorPixels.drawImage(image, 0, 0)
+    const driver = donorPixels.getImageData(0, 0, 112, 84).data
+    const output = donorPixels.createImageData(112, 84)
+    const out = output.data
+    const native = lipColour(base, dest, anchors)
+    const generated = lipColour(driver, source)
+    const [upper, lower] = cavityBounds(driver, source, generated || [170, 96, 93])
+    const shift =
+      native && generated
+        ? native.map((v, c) => Math.max(-26, Math.min(26, v - generated[c])))
+        : [0, 0, 0]
+    let centralGap = 0
+    for (let x = 36; x <= 76; x++) centralGap += lower[x] - upper[x]
+    centralGap /= 41
+    const ratio = ((source.x - 16) * (96 - dest.x)) / ((96 - source.x) * (dest.x - 16))
+    for (let x = 17; x < 96; x++) {
+      const u = (x - 16) / 80
+      const arch = Math.sin(Math.PI * u)
+      // This monotone map keeps both corners fixed even in a three-quarter view.
+      const sx = 16 + (80 * ratio * u) / (1 - u + ratio * u)
+      const col = Math.floor(sx),
+        tx = sx - col
+      const from = restingSeam(sx, source)
+      const to = restingSeam(x, dest, anchors)
+      const rawTop = meanOffset(upper, sx)
+      const rawBottom = meanOffset(lower, sx)
+      const gap = arch * (centralGap * 1.3 + (rawBottom - rawTop) * 0.36)
+      const upperEdge = -gap * 0.4
+      const lowerEdge = gap * 0.6
+      // Register the interior to the filmed seam and carry the native lip
+      // texture out to its measured edges.
+      for (let y = 1; y < 83; y++) {
+        const inside = unit((y - to - upperEdge) / Math.max(0.01, gap))
+        const sy = from + rawTop + (rawBottom - rawTop) * inside
+        if (sy < 0 || sy >= 83) continue
+        const row = Math.floor(sy),
+          ty = sy - row
+        const i = 4 * (112 * y + x),
+          j = 4 * (112 * row + col)
+        if (base[i + 3] < 200) continue
+        const w00 = (1 - tx) * (1 - ty) * driver[j + 3],
+          w10 = tx * (1 - ty) * driver[j + 7]
+        const w01 = (1 - tx) * ty * driver[j + 451],
+          w11 = tx * ty * driver[j + 455]
+        const alpha = w00 + w10 + w01 + w11
+
+        for (let c = 0; c < 3; c++)
+          out[i + c] =
+            (driver[j + c] * w00 +
+              driver[j + 4 + c] * w10 +
+              driver[j + 448 + c] * w01 +
+              driver[j + 452 + c] * w11) /
+            Math.max(1, alpha)
+        const tint = unit((out[i] - out[i + 1] - 24) / 28) * unit((out[i] - 80) / 52)
+        for (let c = 0; c < 3; c++) out[i + c] += shift[c] * tint
+        const relativeY = y - to
+        const cavity =
+          unit(Math.min(relativeY - upperEdge, lowerEdge - relativeY) / 1.8 + 0.38) *
+          unit(gap / 3) *
+          (alpha / 255)
+        const displacement = Math.min(lowerEdge, Math.max(upperEdge, relativeY))
+        const distance = Math.abs(relativeY - displacement)
+        const reach = relativeY < upperEdge ? 16 : 28
+        const fall = unit(distance / reach)
+        const nativeY = Math.max(
+          0,
+          Math.min(82, y - displacement * (1 - fall * fall * (3 - 2 * fall)))
+        )
+        const j0 = 4 * (112 * Math.floor(nativeY) + x)
+        const mix = nativeY - Math.floor(nativeY)
+        for (let c = 0; c < 3; c++) {
+          const lip = base[j0 + c] * (1 - mix) + base[j0 + 448 + c] * mix
+          out[i + c] = lip + (out[i + c] - lip) * cavity
         }
-        const edge = Math.max(0, Math.min(1, (1 - radius) / 0.27))
-        data[i + 3] *= edge * edge * (3 - 2 * edge)
+        const edge = unit((x - 16) / 10) * unit((96 - x) / 10)
+        out[i + 3] = base[i + 3] * edge * unit((reach - distance) / 4)
       }
     }
-    if (weight > 8) {
-      for (let c = 0; c < 3; c++) shift[c] = Math.max(-12, Math.min(12, shift[c] / weight))
-      for (let i = 0; i < data.length; i += 4) {
-        if (data[i + 3]) for (let c = 0; c < 3; c++) data[i + c] += shift[c]
-      }
-    }
-    donorPixels.putImageData(patchData, 0, 0)
+    donorPixels.putImageData(output, 0, 0)
     ctx.drawImage(donor, 0, 0)
   }
 
@@ -174,7 +302,7 @@
     }
     return best
   }
-  let lastTime, lastTarget, lastPatch, stageWidth, stageHeight
+  let lastTime, lastTarget, lastSource, lastPatch, stageWidth, stageHeight
   const nextTrackCheck = new Map()
   async function loadUploadTrack(asset, key) {
     if ((nextTrackCheck.get(key) || 0) > performance.now()) return
@@ -185,6 +313,7 @@
         const result = await response.json()
         if (result.status === 'ready') {
           tracks[key] = result.track
+          lastPatch = undefined
           schedule()
           return
         }
@@ -193,6 +322,19 @@
       /* Retry while this action is being used. */
     }
     nextTrackCheck.set(key, performance.now() + 3000)
+  }
+  function trackIndex(track, seconds) {
+    const times = track.timesMs
+    if (!times?.length)
+      return Math.max(0, Math.min(track.frames.length - 1, Math.floor(seconds * track.fps + 0.001)))
+    let lo = 0,
+      hi = times.length
+    while (lo + 1 < hi) {
+      const mid = (lo + hi) >>> 1
+      if (times[mid] <= seconds * 1000 + 0.01) lo = mid
+      else hi = mid
+    }
+    return lo
   }
   function locate() {
     const stage = canvas.value?.parentElement
@@ -214,22 +356,22 @@
       return
     const filename = asset.pathname.split('/').pop()
     const track = tracks[filename]
-    if (!track) {
-      if (/^[a-f0-9]{64}$/.test(filename)) void loadUploadTrack(asset, filename)
-      return
-    }
-    const i = video
-      ? Math.min(
-          track.frames.length - 1,
-          Math.floor((mediaTime ?? video.currentTime) * track.fps + 0.001)
-        )
+    if (track?.version !== 2 && /^[a-f0-9]{64}$/.test(filename))
+      void loadUploadTrack(asset, filename)
+    if (!track) return
+    const position = video
+      ? video.paused || video.seeking
+        ? video.currentTime
+        : (mediaTime ?? video.currentTime)
       : 0
+    const i = trackIndex(track, position)
     if (video && video.readyState < 2) return
     const width = stage.clientWidth,
       height = stage.clientHeight
     if (!width || !height) return false
     if (
       lastTarget === target &&
+      lastSource === src &&
       lastTime === i &&
       lastPatch === decoded &&
       stageWidth === width &&
@@ -240,14 +382,15 @@
     stageHeight = height
     lastTarget = target
     lastTime = i
-    lastPatch = decoded
+    lastSource = src
+    lastPatch = undefined
     const surface = canvas.value
 
     const ctx = surface.getContext('2d')
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.clearRect(0, 0, surface.width, surface.height)
     const frameIndex =
-      video && !(decoded.frame.gpuPatch && mediaTime !== undefined)
+      video && (video.paused || mediaTime === undefined || !decoded.frame.gpuPatch)
         ? matchFrame(target, track, i)
         : i
     const corners = track.frames[frameIndex]
@@ -271,14 +414,15 @@
     const left = (width - track.width * scale) / 2 + transform.e * scale
     const top = height - track.height * scale + transform.f * scale
     surface.style.transform = `matrix(${a * scale},${b * scale},${-b * scale},${a * scale},${left},${top})`
+    const anchors = corners.length === 13 ? [38, ...corners.slice(6), 38] : undefined
     if (decoded.frame.refPose) {
-      drawLocalOpening(ctx, target, transform, dest, decoded.frame.aperture ?? 0.85)
+      drawLocalOpening(ctx, target, transform, dest, decoded.frame.aperture ?? 0.85, anchors)
     } else {
       const [mx, my] = decoded.frame.center || [56, 38]
       if (mx <= 17 || mx >= 95 || !Number.isFinite(mx + my)) return false
-      if (decoded.frame.gpuPatch) drawDriven(ctx, decoded.image, new DOMPoint(mx, my), dest)
-      else blendDriven(ctx, target, transform, decoded.image, new DOMPoint(mx, my), dest)
+      blendDriven(ctx, target, transform, decoded.image, new DOMPoint(mx, my), dest, anchors)
     }
+    lastPatch = decoded
     return true
   }
   let sequence = 0,

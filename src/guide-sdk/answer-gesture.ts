@@ -11,7 +11,12 @@ export function answerGesture(
   const end = tail.search(boundary)
   const sentence = (end < 0 ? tail : tail.slice(0, end)).trim()
   if (!sentence) return 'idle'
-  if (/再[見见]|多[謝谢]|[謝谢][謝谢]|goodbye|thank you/i.test(sentence)) return 'farewell'
+  if (
+    /^(?:再[見见]|多[謝谢]|[謝谢][謝谢]|goodbye\b|thank you\b)|(?:下次再[见見会會]|see you next time)[呀啦吧哦]*$/i.test(
+      sentence
+    )
+  )
+    return 'farewell'
   if (/^(大家好|你好|您好|歡迎|欢迎|hello|welcome)/i.test(sentence)) return 'greeting'
   if (/請看|请看|你[看睇]|望[吓下]|留意|look at/i.test(sentence)) return 'pointing'
   if (/關鍵|关键|重點|重点|最重要|首先|其次|most important/i.test(sentence)) return 'emphasis'
