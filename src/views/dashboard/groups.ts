@@ -43,7 +43,7 @@ export function availablePlans(hasRoute: (name: string) => boolean) {
   return plannedIndicators.filter((item) => hasRoute(item.route))
 }
 
-// The API already applies school and menu permissions. Only offer tabs with visible panels.
+// The API already applies school and menu permissions. Only offer groups with visible panels.
 export function dashboardGroups(d: DashboardData, hasPlans: boolean) {
   const { activity } = d
   const groups = [
@@ -85,4 +85,9 @@ export function dashboardGroups(d: DashboardData, hasPlans: boolean) {
     .map(({ name, label, brief }) => ({ name, label, brief }))
 }
 
-export type DashboardGroup = ReturnType<typeof dashboardGroups>[number]['name']
+type Groups = ReturnType<typeof dashboardGroups>
+export type DashboardFilter = 'all' | Groups[number]['name']
+
+export function resolveFilter(groups: Groups, selected: DashboardFilter = 'all'): DashboardFilter {
+  return groups.length > 1 && groups.some((g) => g.name === selected) ? selected : 'all'
+}

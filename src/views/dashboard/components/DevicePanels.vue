@@ -3,7 +3,7 @@
     <DashboardPanel
       v-if="data.load"
       title="设备负载"
-      :hint="interval === 'minutes' ? '每分钟平均使用率（%）' : '每小时平均使用率（%）'"
+      hint="图例显示最近有上报的时段内的平均使用率，缺测显示为 —。点击图例可切换曲线显示。"
       to="DeviceMonitor"
     >
       <template #tools>
@@ -12,22 +12,29 @@
           <ElRadioButton value="hours">近 24 小时</ElRadioButton>
         </ElRadioGroup>
       </template>
+      <div v-if="latest" class="load-values">
+        <span>{{ latest.time }} {{ interval === 'minutes' ? '分钟均值' : '小时均值' }}</span>
+        <SeriesLegend v-model="hidden" :items="processors" aria-label="显示或隐藏处理器使用率" />
+      </div>
       <ArtLineChart
-        v-if="hasSamples"
-        :key="data.asOf + interval"
+        v-if="latest && visible.length"
+        :key="data.asOf + interval + visible.map((s) => s.key).join('-')"
         :data="loadSeries"
         :x-axis-data="points.map((p) => p.time)"
-        :show-legend="true"
         :show-axis-line="false"
         :smooth="false"
         :animated="false"
         show-last-label
-        :colors="[setting.systemThemeColor, '#19c7ac']"
+        :colors="visible.map((s) => s.color)"
         symbol="circle"
         :symbol-size="4"
         height="var(--detail-chart-height)"
       />
-      <ElEmpty v-else description="该时段暂无设备负载上报" :image-size="86" />
+      <ElEmpty
+        v-else
+        :description="latest ? '请点选上方的 CPU 或 GPU' : '该时段暂无设备负载上报'"
+        :image-size="70"
+      />
     </DashboardPanel>
 
     <DashboardPanel
@@ -104,10 +111,11 @@
 <script setup lang="ts">
   import type { AlertSeverity, DashboardData } from '@/api/dashboard'
   import { useSettingStore } from '@/store/modules/setting'
-  import { format } from '../metrics'
+  import { format, latestLoad, usagePercent } from '../metrics'
   import DashboardPanel from './DashboardPanel.vue'
   import DeviceCounts from './DeviceCounts.vue'
   import BreakdownRing from './BreakdownRing.vue'
+  import SeriesLegend from './SeriesLegend.vue'
 
   const props = defineProps<{ data: DashboardData }>()
   const setting = useSettingStore()
@@ -117,12 +125,36 @@
   const severity = (level: AlertSeverity) =>
     level === 'critical' ? 'danger' : level === 'warning' ? 'warning' : 'info'
   const interval = ref<'minutes' | 'hours'>(
-    props.data.load?.minutes.some((p) => p.cpu !== null || p.gpu !== null) ? 'minutes' : 'hours'
+    latestLoad(props.data.load?.minutes ?? []) ? 'minutes' : 'hours'
   )
   const points = computed(() => props.data.load?.[interval.value] ?? [])
-  const hasSamples = computed(() => points.value.some((p) => p.cpu !== null || p.gpu !== null))
-  const loadSeries = computed(() => [
-    { name: 'CPU', data: points.value.map((p) => p.cpu) },
-    { name: 'GPU', data: points.value.map((p) => p.gpu) }
-  ])
+  const latest = computed(() => latestLoad(points.value))
+  const hidden = ref<string[]>([])
+  const processors = computed(
+    () =>
+      [
+        {
+          key: 'cpu',
+          name: 'CPU',
+          color: setting.systemThemeColor,
+          value: usagePercent(latest.value?.cpu ?? null)
+        },
+        {
+          key: 'gpu',
+          name: 'GPU',
+          color: '#19c7ac',
+          value: usagePercent(latest.value?.gpu ?? null)
+        }
+      ] as const
+  )
+  const visible = computed(() => processors.value.filter((s) => !hidden.value.includes(s.key)))
+  const loadSeries = computed(() =>
+    visible.value.map(({ name, key }) => ({
+      name,
+      data: points.value.map((p) => p[key])
+    }))
+  )
+  watch(interval, () => {
+    hidden.value = []
+  })
 </script>

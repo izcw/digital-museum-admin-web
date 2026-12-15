@@ -3,15 +3,18 @@ import { test } from 'node:test'
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
 import { RouteTransformer } from '../src/router/core/RouteTransformer'
 import { RoutePermissionValidator } from '../src/router/core/RoutePermissionValidator'
-import { availablePlans, dashboardGroups } from '../src/views/dashboard/groups'
+import { availablePlans, dashboardGroups, resolveFilter } from '../src/views/dashboard/groups'
 import {
   categories,
   format,
+  latestLoad,
   percentage,
   ratio,
   summaryCards,
   timeInChina,
-  turnTotals
+  turnProfile,
+  turnTotals,
+  usagePercent
 } from '../src/views/dashboard/metrics'
 import type { AppRouteRecord } from '../src/types/router'
 import type { DashboardData } from '../src/api/dashboard'
@@ -50,7 +53,7 @@ test('dashboard is a single first-level menu with three backwards compatible lin
 
 const base: DashboardData = { asOf: '2026-12-15T16:00:00Z', days: 7, issues: [] }
 
-test('dashboard tabs follow granted data and omit empty groups', () => {
+test('dashboard groups follow granted data and omit empty groups', () => {
   const visible = (data: Partial<DashboardData>, hasPlans = false) =>
     dashboardGroups({ ...base, ...data }, hasPlans).map((group) => group.name)
   assert.deepEqual(visible({}), [])
@@ -78,6 +81,54 @@ test('dashboard tabs follow granted data and omit empty groups', () => {
     }),
     ['ai', 'devices', 'resources', 'schools', 'system']
   )
+})
+
+test('all granted groups are visible by default and when a selected report disappears', () => {
+  const partial = {
+    ...base,
+    user: { total: 2, enabled: 1 },
+    guides: { total: 1, scenes: 0, published: 0 }
+  }
+  const granted = dashboardGroups(partial, false)
+  assert.equal(resolveFilter(granted), 'all')
+  assert.equal(resolveFilter(granted, 'system'), 'system')
+  assert.equal(resolveFilter(granted, 'devices'), 'all')
+  assert.equal(
+    resolveFilter(dashboardGroups({ ...partial, user: undefined }, false), 'system'),
+    'all'
+  )
+  assert.equal(resolveFilter([], 'ai'), 'all')
+})
+
+test('daily volumes include quiet days, retain the first peak and omit missing periods', () => {
+  const days = [3, 0, 3, 1].map((turns, i) => ({
+    day: '2026-12-0' + (i + 1),
+    turns,
+    debug: turns,
+    terminal: 0,
+    archive: 0
+  }))
+  const profile = turnProfile(days)
+  assert.equal(profile.average, 1.75)
+  assert.equal(profile.peak?.day, '2026-12-01')
+  assert.equal(profile.peak?.turns, 3)
+  assert.equal(turnProfile([days[1]]).average, 0)
+  assert.equal(turnProfile([]).average, null)
+  assert.equal(turnProfile([]).peak, undefined)
+})
+
+test('latest load uses one real interval, keeps a zero reading and leaves the other processor blank', () => {
+  const points = [
+    { time: '08:00', cpu: 40, gpu: 25.3 },
+    { time: '08:01', cpu: 0, gpu: null },
+    { time: '08:02', cpu: null, gpu: null }
+  ]
+  assert.equal(latestLoad(points), points[1])
+  assert.equal(latestLoad([points[2]]), undefined)
+  assert.equal(latestLoad([]), undefined)
+  assert.equal(usagePercent(0), '0%')
+  assert.equal(usagePercent(25.3), '25.3%')
+  assert.equal(usagePercent(null), '—')
 })
 
 test('unavailable features do not add links or plans to a restricted dashboard', () => {

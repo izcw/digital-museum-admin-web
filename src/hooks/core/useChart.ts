@@ -392,6 +392,8 @@ export function useChart(options: UseChartOptions = {}) {
             // 使用 requestAnimationFrame 确保在下一帧初始化图表
             requestAnimationFrame(() => {
               if (!isDestroyed && pendingOptions) {
+                // 切换分区可能在下一帧前隐藏容器，保留观察器和配置，等容器重新可见。
+                if (!entry.target.clientWidth || !entry.target.clientHeight) return
                 try {
                   // 元素变为可见，初始化图表
                   if (!chart) {

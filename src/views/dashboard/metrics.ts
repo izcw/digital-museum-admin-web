@@ -21,6 +21,29 @@ export function turnTotals(points: TurnDay[]) {
   )
 }
 
+// The API supplies a bucket for every day, including today and days without activity.
+export function turnProfile(points: TurnDay[]) {
+  const totals = turnTotals(points)
+  const peak = points.reduce<TurnDay | undefined>(
+    (best, day) => (!best || day.turns > best.turns ? day : best),
+    undefined
+  )
+  return {
+    ...totals,
+    average: points.length ? totals.turns / points.length : null,
+    peak
+  }
+}
+
+export function latestLoad(points: NonNullable<DashboardData['load']>['minutes']) {
+  for (let i = points.length - 1; i >= 0; i--) {
+    const point = points[i]
+    if (point.cpu !== null || point.gpu !== null) return point
+  }
+}
+
+export const usagePercent = (value: number | null) => (value === null ? '—' : format(value) + '%')
+
 export function categories(slices: Slice[], total: number) {
   const rest = total - slices.reduce((sum, entry) => sum + entry.value, 0)
   return rest > 0 ? [...slices, { name: '其余分类', value: rest }] : slices

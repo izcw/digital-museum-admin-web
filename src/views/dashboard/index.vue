@@ -57,25 +57,25 @@
       </section>
       <OverviewPanels :data="data" />
 
-      <ElTabs
-        v-if="groups.length"
-        v-model="activeGroup"
+      <div v-if="groups.length > 1" class="board-filter">
+        <h2>业务看板</h2>
+        <ElSegmented
+          v-model="activeGroup"
+          :options="groupOptions"
+          :block="smallScreen"
+          aria-label="筛选业务看板"
+        />
+      </div>
+      <section
+        v-for="group in groups"
+        v-show="activeGroup === 'all' || activeGroup === group.name"
+        :key="group.name"
+        :aria-label="group.label"
         class="art-card board-details"
-        :stretch="smallScreen"
-        :class="{ 'single-group': groups.length === 1 }"
-        aria-label="业务看板"
       >
-        <ElTabPane
-          v-for="group in groups"
-          :key="group.name"
-          :name="group.name"
-          :label="smallScreen ? group.brief : group.label"
-          lazy
-        >
-          <ServicePanels v-if="group.name === 'schools'" :data="data" :plans="plans" />
-          <component :is="views[group.name]" v-else :data="data" />
-        </ElTabPane>
-      </ElTabs>
+        <ServicePanels v-if="group.name === 'schools'" :data="data" :plans="plans" />
+        <component :is="views[group.name]" v-else :data="data" />
+      </section>
       <ElEmpty
         v-if="!cards.length && !groups.length && !data.activity?.calls && !data.devices"
         description="暂无可展示的运营数据"
@@ -91,7 +91,7 @@
 <script setup lang="ts">
   import { useMediaQuery } from '@vueuse/core'
   import { fetchDashboard, type DashboardData, type PeriodDays } from '@/api/dashboard'
-  import { availablePlans, dashboardGroups, type DashboardGroup } from './groups'
+  import { availablePlans, dashboardGroups, resolveFilter, type DashboardFilter } from './groups'
   import { issueText, summaryCards, timeInChina } from './metrics'
   import DashboardLink from './components/DashboardLink.vue'
   import OverviewPanels from './components/OverviewPanels.vue'
@@ -110,7 +110,7 @@
   const failed = ref(false)
   const cards = computed(() => (data.value ? summaryCards(data.value) : []))
   const router = useRouter()
-  const smallScreen = useMediaQuery('(max-width: 620px)')
+  const smallScreen = useMediaQuery('(max-width: 760px)')
   const plans = availablePlans((name) => router.hasRoute(name))
   const views = {
     ai: AiPanels,
@@ -119,10 +119,15 @@
     system: AdminPanels
   }
   const groups = computed(() => (data.value ? dashboardGroups(data.value, plans.length > 0) : []))
-  const selected = ref<DashboardGroup>()
+  const groupOptions = computed(() => [
+    { value: 'all', label: '全部' },
+    ...groups.value.map((g) => ({ value: g.name, label: smallScreen.value ? g.brief : g.label }))
+  ])
+  // Keep a single instance of each panel so filtering preserves its own range and log controls.
+  const selected = ref<DashboardFilter>('all')
   const activeGroup = computed({
-    get: () => groups.value.find((g) => g.name === selected.value)?.name ?? groups.value[0]?.name,
-    set: (name: DashboardGroup | undefined) => {
+    get: () => resolveFilter(groups.value, selected.value),
+    set: (name: DashboardFilter) => {
       selected.value = name
     }
   })

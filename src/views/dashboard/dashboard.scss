@@ -1,11 +1,11 @@
 .museum-dashboard {
-  --board-gap: clamp(14px, 1.1vw, 22px);
-  --board-pad: clamp(18px, 1.5vw, 32px);
+  --board-gap: clamp(14px, 1vw, 18px);
+  --board-pad: clamp(18px, 1.35vw, 26px);
   --board-sub: var(--el-text-color-regular);
   --board-muted: var(--el-text-color-secondary);
   --board-rule: var(--el-border-color-lighter);
-  --trend-height: clamp(180px, 23vh, 308px);
-  --detail-chart-height: clamp(175px, 19vh, 240px);
+  --trend-height: clamp(180px, 20vh, 240px);
+  --detail-chart-height: clamp(160px, 16vh, 195px);
 
   display: flex;
   flex-direction: column;
@@ -88,7 +88,7 @@
     }
 
     .art-card {
-      height: clamp(88px, 9.8vh, 116px);
+      height: clamp(88px, 9vh, 102px);
       padding: 0 clamp(12px, 2.1cqw, 58px);
       background: transparent;
       border: none !important;
@@ -149,6 +149,13 @@
     min-width: 0;
     padding: var(--board-pad);
     container-type: inline-size;
+
+    // Constrain the canvas while the chart redraws after a sidebar or window resize.
+    div:has(> canvas) {
+      max-width: 100%;
+      max-height: 100%;
+      overflow: clip;
+    }
 
     strong {
       font-weight: 500;
@@ -241,7 +248,7 @@
     }
 
     .status-panel {
-      --ring-height: clamp(156px, 17vh, 224px);
+      --ring-height: clamp(156px, 16vh, 188px);
     }
 
     h2 {
@@ -268,7 +275,7 @@
   }
 
   .trend-volume {
-    gap: 22px;
+    gap: 8px clamp(14px, 2.3cqw, 36px);
     font-size: 13px;
     color: var(--board-sub);
 
@@ -314,45 +321,74 @@
     }
   }
 
-  .board-details {
-    --el-tabs-header-height: 50px;
+  .trend-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    align-items: baseline;
+    padding-left: 18px;
+    font-size: 13px;
+    color: var(--board-sub);
+    border-left: 1px solid var(--board-rule);
 
-    overflow: hidden;
+    b {
+      font-weight: 500;
+      color: var(--el-text-color-primary);
+    }
+  }
 
-    > .el-tabs__header {
-      padding: 0 var(--board-pad);
+  .load-values {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+    font-size: 13px;
+    color: var(--board-sub);
+  }
+
+  .board-filter {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    justify-content: space-between;
+
+    h2 {
       margin: 0;
-      border-bottom: 1px solid var(--board-rule);
-    }
-
-    .el-tabs__nav-wrap::after {
-      display: none;
-    }
-
-    .el-tabs__item {
-      font-size: 15px;
-      color: var(--board-sub);
-    }
-
-    .el-tabs__item:hover,
-    .el-tabs__item.is-active {
-      color: var(--el-color-primary);
-    }
-
-    .el-tabs__item.is-active {
+      font-size: 18px;
       font-weight: 600;
     }
 
-    &.single-group > .el-tabs__header {
-      display: none;
+    .el-segmented {
+      --el-segmented-item-selected-color: var(--el-color-primary);
+      --el-segmented-item-selected-bg-color: var(--el-bg-color);
+      --el-segmented-bg-color: var(--el-fill-color);
+      --el-segmented-color: var(--board-sub);
+
+      min-height: 34px;
+      border-radius: 8px;
     }
 
+    .el-segmented__item-selected {
+      border-radius: 6px;
+      box-shadow: var(--el-box-shadow-lighter);
+    }
+
+    .el-segmented__item.is-selected {
+      font-weight: 600;
+    }
+  }
+
+  .board-details {
+    overflow: hidden;
+
     .board-row {
-      padding-block: var(--board-pad);
+      padding-block: var(--board-y, var(--board-pad));
     }
 
     .board-panel {
-      min-height: clamp(212px, 23vh, 270px);
+      min-height: clamp(196px, 18vh, 222px);
       padding-block: 0;
     }
 
@@ -655,10 +691,6 @@
         font-size: 12px;
       }
     }
-
-    .board-details .el-tabs__item {
-      font-size: 14px;
-    }
   }
 
   @container (width < 1060px) {
@@ -747,8 +779,19 @@
       padding-inline: 2.4cqw;
     }
 
-    .board-details .el-tabs__item:not(.is-active) {
-      font-weight: 400;
+    .board-filter {
+      h2 {
+        display: none;
+      }
+
+      .el-segmented {
+        width: 100%;
+      }
+
+      .el-segmented__item {
+        min-width: 0;
+        padding-inline: 3px;
+      }
     }
   }
 
@@ -790,12 +833,6 @@
     }
 
     .board-details {
-      --el-tabs-header-height: 44px;
-
-      .el-tabs__item {
-        padding-inline: 8px;
-      }
-
       .board-row {
         display: block;
       }
@@ -812,6 +849,12 @@
       column-gap: 12px;
     }
 
+    .trend-facts {
+      flex-basis: 100%;
+      padding-left: 0;
+      border-left: none;
+    }
+
     .board-panel .panel-header {
       margin-bottom: 14px;
     }
@@ -823,6 +866,20 @@
   }
 
   @container (width < 350px) {
+    .load-values {
+      column-gap: 6px;
+      font-size: 12px;
+
+      .trend-sources {
+        column-gap: 9px;
+      }
+
+      button {
+        gap: 4px;
+        font-size: 12px;
+      }
+    }
+
     .summary-grid .board-icon {
       width: 28px;
       height: 28px;
@@ -865,6 +922,12 @@
   }
 
   @container (width < 310px) {
+    .panel-header .el-radio-group {
+      flex-basis: 100%;
+      justify-content: flex-start;
+      order: 1;
+    }
+
     .summary-grid .board-icon {
       display: none;
     }
@@ -903,15 +966,15 @@
     }
   }
 
-  // On shorter desktop screens, keep the overview and the business tabs in the same viewport.
-  @media (width >= 1100px) and (height <= 980px) {
-    --board-gap: clamp(12px, 1.6vh, 16px);
-    --board-y: clamp(14px, 4vh - 16px, 22px);
-    --trend-height: clamp(135px, 40vh - 168px, 205px);
-    --detail-chart-height: clamp(150px, 28vh - 60px, 202px);
+  // Keep the charts and all five business rows on the same grid as the screen gets taller.
+  @media (width >= 1100px) {
+    --board-gap: clamp(12px, 2vh - 9px, 18px);
+    --board-y: clamp(12px, 2.8vh - 17px, 24px);
+    --trend-height: clamp(135px, 21vh - 64px, 260px);
+    --detail-chart-height: clamp(145px, 13vh, 195px);
 
     .summary-grid .art-card {
-      height: clamp(72px, 10vh - 4px, 94px);
+      height: clamp(72px, 8vh, 106px);
     }
 
     .main-charts {
@@ -920,54 +983,28 @@
       }
 
       .status-panel {
-        --ring-height: clamp(112px, 32vh - 128px, 172px);
+        --ring-height: clamp(112px, 14vh, 220px);
       }
     }
 
-    .board-details {
-      --el-tabs-header-height: clamp(40px, 5.1vh, 48px);
+    .board-details .board-panel {
+      --ring-height: clamp(130px, 12.5vh, 156px);
 
-      .board-row {
-        padding-block: var(--board-y);
-      }
-
-      .board-panel {
-        min-height: clamp(170px, 22vh, 210px);
-      }
+      min-height: clamp(170px, 16.5vh, 230px);
     }
 
     .panel-header {
-      margin-bottom: 12px;
+      margin-bottom: clamp(9px, 1.1vh, 17px);
     }
 
     .trend-bar {
-      margin-bottom: 6px;
-    }
-
-    .metrics.footer-metrics {
-      padding-top: 10px;
-      margin-top: 10px;
-    }
-
-    .outcome-list {
-      row-gap: 9px;
-      margin-top: 14px;
-    }
-
-    .ranking {
-      gap: 8px;
-    }
-  }
-
-  @media (width >= 1100px) and (height <= 840px) {
-    --board-y: 12px;
-
-    .panel-header {
-      margin-bottom: 9px;
+      margin-bottom: clamp(6px, 0.6vh, 11px);
     }
 
     .metrics.footer-metrics {
       justify-content: space-between;
+      padding-top: clamp(9px, 1vh, 16px);
+      margin-top: clamp(9px, 1vh, 16px);
 
       > * {
         flex: 0 1 auto;
@@ -977,18 +1014,22 @@
       }
 
       small {
-        font-size: 12px;
+        font-size: clamp(12px, 0.9vw, 13px);
       }
 
       strong {
-        font-size: 15px;
+        font-size: clamp(15px, 1vw, 17px);
         font-weight: 600;
       }
     }
 
     .outcome-list {
-      row-gap: 7px;
-      margin-top: 12px;
+      row-gap: clamp(7px, 0.8vh, 13px);
+      margin-top: clamp(12px, 1.2vh, 20px);
+    }
+
+    .ranking {
+      gap: clamp(8px, 1vh, 14px);
     }
   }
 
@@ -998,10 +1039,6 @@
 
     .summary-grid .art-card {
       height: 66px;
-    }
-
-    .board-details {
-      --el-tabs-header-height: 36px;
     }
   }
 }
