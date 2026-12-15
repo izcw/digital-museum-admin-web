@@ -10,7 +10,7 @@
             src="@imgs/user/avatar.webp"
           />
           <h2 class="mt-5 text-xl font-normal">{{ userInfo.userName }}</h2>
-          <p class="mt-5 text-sm">专注于用户体验跟视觉设计</p>
+          <p class="mt-5 text-sm">{{ uiText('专注于用户体验跟视觉设计') }}</p>
 
           <div class="w-75 mx-auto mt-7.5 text-left">
             <div class="mt-2.5">
@@ -19,20 +19,20 @@
             </div>
             <div class="mt-2.5">
               <ArtSvgIcon icon="ri:user-3-line" class="text-g-700" />
-              <span class="ml-2 text-sm">交互专家</span>
+              <span class="ml-2 text-sm">{{ uiText('交互专家') }}</span>
             </div>
             <div class="mt-2.5">
               <ArtSvgIcon icon="ri:map-pin-line" class="text-g-700" />
-              <span class="ml-2 text-sm">广东省深圳市</span>
+              <span class="ml-2 text-sm">{{ uiText('广东省深圳市') }}</span>
             </div>
             <div class="mt-2.5">
               <ArtSvgIcon icon="ri:dribbble-fill" class="text-g-700" />
-              <span class="ml-2 text-sm">字节跳动－某某平台部－UED</span>
+              <span class="ml-2 text-sm">{{ uiText('字节跳动－某某平台部－UED') }}</span>
             </div>
           </div>
 
           <div class="mt-10">
-            <h3 class="text-sm font-medium">标签</h3>
+            <h3 class="text-sm font-medium">{{ uiText('标签') }}</h3>
             <div class="flex flex-wrap justify-center mt-3.5">
               <div
                 v-for="item in lableList"
@@ -47,7 +47,7 @@
       </div>
       <div class="flex-1 overflow-hidden max-md:w-full max-md:mt-3.5">
         <div class="art-card-sm">
-          <h1 class="p-4 text-xl font-normal border-b border-g-300">基本设置</h1>
+          <h1 class="p-4 text-xl font-normal border-b border-g-300">{{ uiText('基本设置') }}</h1>
 
           <ElForm
             :model="form"
@@ -58,10 +58,10 @@
             label-position="top"
           >
             <ElRow>
-              <ElFormItem label="姓名" prop="realName">
+              <ElFormItem :label="uiText('姓名')" prop="realName">
                 <ElInput v-model="form.realName" :disabled="!isEdit" />
               </ElFormItem>
-              <ElFormItem label="性别" prop="sex" class="ml-5">
+              <ElFormItem :label="uiText('性别')" prop="sex" class="ml-5">
                 <ElSelect v-model="form.sex" placeholder="Select" :disabled="!isEdit">
                   <ElOption
                     v-for="item in options"
@@ -74,40 +74,40 @@
             </ElRow>
 
             <ElRow>
-              <ElFormItem label="昵称" prop="nikeName">
+              <ElFormItem :label="uiText('昵称')" prop="nikeName">
                 <ElInput v-model="form.nikeName" :disabled="!isEdit" />
               </ElFormItem>
-              <ElFormItem label="邮箱" prop="email" class="ml-5">
+              <ElFormItem :label="uiText('邮箱')" prop="email" class="ml-5">
                 <ElInput v-model="form.email" :disabled="!isEdit" />
               </ElFormItem>
             </ElRow>
 
             <ElRow>
-              <ElFormItem label="手机" prop="mobile">
+              <ElFormItem :label="uiText('手机')" prop="mobile">
                 <ElInput v-model="form.mobile" :disabled="!isEdit" />
               </ElFormItem>
-              <ElFormItem label="地址" prop="address" class="ml-5">
+              <ElFormItem :label="uiText('地址')" prop="address" class="ml-5">
                 <ElInput v-model="form.address" :disabled="!isEdit" />
               </ElFormItem>
             </ElRow>
 
-            <ElFormItem label="个人介绍" prop="des" class="h-32">
+            <ElFormItem :label="uiText('个人介绍')" prop="des" class="h-32">
               <ElInput type="textarea" :rows="4" v-model="form.des" :disabled="!isEdit" />
             </ElFormItem>
 
             <div class="flex-c justify-end [&_.el-button]:!w-27.5">
               <ElButton type="primary" class="w-22.5" v-ripple @click="edit">
-                {{ isEdit ? '保存' : '编辑' }}
+                {{ isEdit ? uiText('保存') : uiText('编辑') }}
               </ElButton>
             </div>
           </ElForm>
         </div>
 
         <div class="art-card-sm my-5">
-          <h1 class="p-4 text-xl font-normal border-b border-g-300">更改密码</h1>
+          <h1 class="p-4 text-xl font-normal border-b border-g-300">{{ uiText('更改密码') }}</h1>
 
           <ElForm :model="pwdForm" class="box-border p-5" label-width="86px" label-position="top">
-            <ElFormItem label="当前密码" prop="password">
+            <ElFormItem :label="uiText('当前密码')" prop="password">
               <ElInput
                 v-model="pwdForm.password"
                 type="password"
@@ -116,7 +116,7 @@
               />
             </ElFormItem>
 
-            <ElFormItem label="新密码" prop="newPassword">
+            <ElFormItem :label="uiText('新密码')" prop="newPassword">
               <ElInput
                 v-model="pwdForm.newPassword"
                 type="password"
@@ -125,7 +125,7 @@
               />
             </ElFormItem>
 
-            <ElFormItem label="确认新密码" prop="confirmPassword">
+            <ElFormItem :label="uiText('确认新密码')" prop="confirmPassword">
               <ElInput
                 v-model="pwdForm.confirmPassword"
                 type="password"
@@ -136,7 +136,7 @@
 
             <div class="flex-c justify-end [&_.el-button]:!w-27.5">
               <ElButton type="primary" class="w-22.5" v-ripple @click="editPwd">
-                {{ isEditPwd ? '保存' : '编辑' }}
+                {{ isEditPwd ? uiText('保存') : uiText('编辑') }}
               </ElButton>
             </div>
           </ElForm>
@@ -147,6 +147,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { recordStore } from '@/api/admin-data'
   import { apiServerRequest } from '@/api/auth'
   import { ElMessage } from 'element-plus'
@@ -190,25 +191,25 @@
    */
   const rules = reactive<FormRules>({
     realName: [
-      { required: true, message: '请输入姓名', trigger: 'blur' },
-      { min: 2, max: 50, message: '长度在 2 到 50 个字符', trigger: 'blur' }
+      { required: true, message: uiText('请输入姓名'), trigger: 'blur' },
+      { min: 2, max: 50, message: uiText('长度在 2 到 50 个字符'), trigger: 'blur' }
     ],
     nikeName: [
-      { required: true, message: '请输入昵称', trigger: 'blur' },
-      { min: 2, max: 50, message: '长度在 2 到 50 个字符', trigger: 'blur' }
+      { required: true, message: uiText('请输入昵称'), trigger: 'blur' },
+      { min: 2, max: 50, message: uiText('长度在 2 到 50 个字符'), trigger: 'blur' }
     ],
-    email: [{ required: true, message: '请输入邮箱', trigger: 'blur' }],
-    mobile: [{ required: true, message: '请输入手机号码', trigger: 'blur' }],
-    address: [{ required: true, message: '请输入地址', trigger: 'blur' }],
-    sex: [{ required: true, message: '请选择性别', trigger: 'blur' }]
+    email: [{ required: true, message: uiText('请输入邮箱'), trigger: 'blur' }],
+    mobile: [{ required: true, message: uiText('请输入手机号码'), trigger: 'blur' }],
+    address: [{ required: true, message: uiText('请输入地址'), trigger: 'blur' }],
+    sex: [{ required: true, message: uiText('请选择性别'), trigger: 'blur' }]
   })
 
   /**
    * 性别选项
    */
   const options = [
-    { value: '1', label: '男' },
-    { value: '2', label: '女' }
+    { value: '1', label: uiText('男') },
+    { value: '2', label: uiText('女') }
   ]
 
   /**
@@ -228,12 +229,12 @@
   const getDate = () => {
     const h = new Date().getHours()
 
-    if (h >= 6 && h < 9) date.value = '早上好'
-    else if (h >= 9 && h < 11) date.value = '上午好'
-    else if (h >= 11 && h < 13) date.value = '中午好'
-    else if (h >= 13 && h < 18) date.value = '下午好'
-    else if (h >= 18 && h < 24) date.value = '晚上好'
-    else date.value = '很晚了，早点睡'
+    if (h >= 6 && h < 9) date.value = uiText('早上好')
+    else if (h >= 9 && h < 11) date.value = uiText('上午好')
+    else if (h >= 11 && h < 13) date.value = uiText('中午好')
+    else if (h >= 13 && h < 18) date.value = uiText('下午好')
+    else if (h >= 18 && h < 24) date.value = uiText('晚上好')
+    else date.value = uiText('很晚了，早点睡')
   }
 
   /**
@@ -253,17 +254,17 @@
   const editPwd = async () => {
     if (isEditPwd.value) {
       if (pwdForm.newPassword !== pwdForm.confirmPassword)
-        return ElMessage.warning('两次密码不一致')
+        return ElMessage.warning(uiText('两次密码不一致'))
       try {
         await apiServerRequest.post('/admin-data/password', {
           password: pwdForm.password,
           newPassword: pwdForm.newPassword
         })
       } catch {
-        return ElMessage.error('密码保存失败，请核对原密码和新密码长度（8 至 128 位）')
+        return ElMessage.error(uiText('密码保存失败，请核对原密码和新密码长度（8 至 128 位）'))
       }
       Object.assign(pwdForm, { password: '', newPassword: '', confirmPassword: '' })
-      ElMessage.success('密码已更新')
+      ElMessage.success(uiText('密码已更新'))
     }
     isEditPwd.value = !isEditPwd.value
   }

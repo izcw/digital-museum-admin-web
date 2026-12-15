@@ -4,7 +4,7 @@
       <div class="panel-title">
         <h2>{{ title }}</h2>
         <ElTooltip v-if="hint" :content="hint" placement="top" :show-after="180">
-          <button type="button" class="panel-info" :aria-label="title + '，' + hint">
+          <button type="button" class="panel-info" :aria-label="uiText('{0}，{1}', title, hint)">
             <ArtSvgIcon icon="ri:information-line" />
           </button>
         </ElTooltip>
@@ -16,8 +16,8 @@
         :to="to"
         class="panel-more"
         hide-unavailable
-        :aria-label="'查看' + title"
-        :title="'查看' + title"
+        :aria-label="uiText('查看{0}', title)"
+        :title="uiText('查看{0}', title)"
       >
         <slot name="link" />
         <ArtSvgIcon icon="ri:arrow-right-s-line" />
@@ -28,6 +28,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import DashboardLink from './DashboardLink.vue'
   defineProps<{ title: string; note?: string; hint?: string; to?: string | string[] }>()
 </script>

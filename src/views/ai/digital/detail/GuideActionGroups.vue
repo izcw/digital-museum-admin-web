@@ -1,29 +1,34 @@
 <template>
-  <section class="action-library" aria-label="动作组">
+  <section class="action-library" :aria-label="uiText('动作组')">
     <div class="library-heading">
-      <h3>动作组</h3>
-      <ElSwitch v-model="loop" active-text="循环当前组" aria-label="循环当前组" />
+      <h3>{{ uiText('动作组') }}</h3>
+      <ElSwitch
+        v-model="loop"
+        :active-text="uiText('循环当前组')"
+        :aria-label="uiText('循环当前组')"
+      />
       <ElButton
         type="primary"
         plain
         :icon="Plus"
         :disabled="loading || busy || loadFailed"
         @click="editGroup()"
-        >新增专属动作组</ElButton
+        >{{ uiText('新增专属动作组') }}</ElButton
       >
     </div>
     <p v-if="loadFailed" class="library-state" role="alert"
-      >动作组读取失败 <ElButton link type="primary" @click="load">重试</ElButton></p
+      >{{ uiText('动作组读取失败') }}
+      <ElButton link type="primary" @click="load">{{ uiText('重试') }}</ElButton></p
     >
-    <p v-else-if="loading" class="library-state" role="status">正在读取动作组…</p>
-    <p v-else-if="!groups.length" class="library-state">暂无动作组</p>
-    <p v-else-if="groups.some((group) => group.videos.length)" class="hint"
-      >拖动组内视频可调整顺序，首个视频为默认动作。</p
-    >
+    <p v-else-if="loading" class="library-state" role="status">{{ uiText('正在读取动作组…') }}</p>
+    <p v-else-if="!groups.length" class="library-state">{{ uiText('暂无动作组') }}</p>
+    <p v-else-if="groups.some((group) => group.videos.length)" class="hint">{{
+      uiText('拖动组内视频可调整顺序，首个视频为默认动作。')
+    }}</p>
     <article v-for="group in groups" :key="group.id" class="action-group">
       <div class="group-heading">
         <h4
-          >{{ group.name }} <small>{{ group.videos.length }} 段</small></h4
+          >{{ group.name }} <small>{{ uiText('{0} 段', group.videos.length) }}</small></h4
         >
         <ElButton
           v-if="group.videos.length"
@@ -33,7 +38,7 @@
           type="primary"
           :icon="activeGroupId === group.id ? VideoPause : VideoPlay"
           @click="activeGroupId === group.id ? emit('stop') : emit('sequence', group)"
-          >{{ activeGroupId === group.id ? '停止连播' : '按序连播' }}</ElButton
+          >{{ activeGroupId === group.id ? uiText('停止连播') : uiText('按序连播') }}</ElButton
         >
         <ElDropdown trigger="click" :disabled="busy">
           <ElButton
@@ -41,15 +46,17 @@
             circle
             size="small"
             :icon="MoreFilled"
-            :aria-label="group.name + '的更多操作'"
+            :aria-label="group.name + uiText('的更多操作')"
           />
           <template #dropdown
             ><ElDropdownMenu>
-              <ElDropdownItem @click="editGroup(group)">编辑动作组</ElDropdownItem>
-              <ElDropdownItem @click="copyForSkill(group)">复制给技能</ElDropdownItem>
-              <ElDropdownItem v-if="!group.builtin" divided @click="removeGroup(group)"
-                >删除组</ElDropdownItem
-              >
+              <ElDropdownItem @click="editGroup(group)">{{ uiText('编辑动作组') }}</ElDropdownItem>
+              <ElDropdownItem @click="copyForSkill(group)">{{
+                uiText('复制给技能')
+              }}</ElDropdownItem>
+              <ElDropdownItem v-if="!group.builtin" divided @click="removeGroup(group)">{{
+                uiText('删除组')
+              }}</ElDropdownItem>
             </ElDropdownMenu></template
           >
         </ElDropdown>
@@ -74,8 +81,8 @@
           <button
             type="button"
             class="drag-handle"
-            :aria-label="'调整' + video.name + '的顺序，使用上下方向键'"
-            title="拖动排序，也可使用上下方向键"
+            :aria-label="uiText('调整') + video.name + uiText('的顺序，使用上下方向键')"
+            :title="uiText('拖动排序，也可使用上下方向键')"
             @keydown.up.prevent="move(group, index, -1)"
             @keydown.down.prevent="move(group, index, 1)"
             @keydown.left.prevent="move(group, index, -1)"
@@ -84,7 +91,7 @@
           <button
             type="button"
             class="play"
-            :title="'预览：' + video.name"
+            :title="uiText('预览：') + video.name"
             :aria-pressed="activeVideoId === video.id"
             @click="emit('sequence', group, video)"
           >
@@ -97,7 +104,9 @@
           <p v-if="video.description?.trim()" class="clip-description" :title="video.description">{{
             video.description
           }}</p>
-          <ElTag v-if="index === 0" type="primary" size="small" effect="light">默认</ElTag>
+          <ElTag v-if="index === 0" type="primary" size="small" effect="light">{{
+            uiText('默认')
+          }}</ElTag>
           <small
             v-if="typeof video.source === 'string' && mouthStatus[video.source]"
             class="mouth-status"
@@ -109,37 +118,43 @@
               circle
               size="small"
               :icon="MoreFilled"
-              :aria-label="video.name + '的动作菜单'"
+              :aria-label="video.name + uiText('的动作菜单')"
             />
             <template #dropdown
               ><ElDropdownMenu>
-                <ElDropdownItem @click="editVideo(group, video)">编辑</ElDropdownItem>
+                <ElDropdownItem @click="editVideo(group, video)">{{
+                  uiText('编辑')
+                }}</ElDropdownItem>
                 <ElDropdownItem
                   v-if="mouthPath(video.source)"
                   :disabled="mouthStatus[String(video.source)] === '口型识别中'"
                   @click="recognize(String(video.source), true)"
-                  >一键识别口型</ElDropdownItem
+                  >{{ uiText('一键识别口型') }}</ElDropdownItem
                 >
-                <ElDropdownItem @click="copyForSkill(group, video)">复制给技能</ElDropdownItem>
-                <ElDropdownItem @click="downloadVideo(video)">下载</ElDropdownItem>
-                <ElDropdownItem divided @click="removeVideo(group, video)">删除</ElDropdownItem>
+                <ElDropdownItem @click="copyForSkill(group, video)">{{
+                  uiText('复制给技能')
+                }}</ElDropdownItem>
+                <ElDropdownItem @click="downloadVideo(video)">{{ uiText('下载') }}</ElDropdownItem>
+                <ElDropdownItem divided @click="removeVideo(group, video)">{{
+                  uiText('删除')
+                }}</ElDropdownItem>
               </ElDropdownMenu></template
             >
           </ElDropdown>
-          <span v-if="pendingVideoId === video.id && activeVideoId !== video.id" class="queued"
-            >下一段</span
-          >
+          <span v-if="pendingVideoId === video.id && activeVideoId !== video.id" class="queued">{{
+            uiText('下一段')
+          }}</span>
         </div>
         <label class="upload">
           <span class="upload-caption"
-            ><ElIcon><Upload /></ElIcon>添加视频</span
+            ><ElIcon><Upload /></ElIcon>{{ uiText('添加视频') }}</span
           >
           <input
             type="file"
             multiple
             accept=".webm"
             :disabled="busy"
-            :aria-label="'为' + group.name + '添加视频'"
+            :aria-label="uiText('为') + group.name + uiText('添加视频')"
             @change="addVideos(group.id, $event)"
           />
         </label>
@@ -148,7 +163,7 @@
     <ElDialog
       v-model="videoEditorOpen"
       class="action-editor"
-      title="编辑动作"
+      :title="uiText('编辑动作')"
       width="min(460px, 92vw)"
       append-to-body
       destroy-on-close
@@ -164,25 +179,30 @@
             <span></span>
           </ActionThumbnail>
           <div class="editor-file">
-            <strong>{{ replacement ? '待替换视频' : '当前视频' }}</strong>
+            <strong>{{ replacement ? uiText('待替换视频') : uiText('当前视频') }}</strong>
             <span :title="videoFilename">{{ videoFilename }}</span>
           </div>
           <label class="replace-file">
-            <ElIcon><Upload /></ElIcon>替换视频
-            <input type="file" accept=".webm" aria-label="替换视频" @change="chooseReplacement" />
+            <ElIcon><Upload /></ElIcon>{{ uiText('替换视频') }}
+            <input
+              type="file"
+              accept=".webm"
+              :aria-label="uiText('替换视频')"
+              @change="chooseReplacement"
+            />
           </label>
         </div>
         <ElFormItem
           v-if="groups.find((g) => g.id === editGroupId)?.phase === 'pointing'"
-          label="指引方向（观众视角）"
+          :label="uiText('指引方向（观众视角）')"
         >
           <ElRadioGroup v-model="editDirection"
-            ><ElRadioButton value="">无方向</ElRadioButton
-            ><ElRadioButton value="left">观众左侧</ElRadioButton
-            ><ElRadioButton value="right">观众右侧</ElRadioButton></ElRadioGroup
+            ><ElRadioButton value="">{{ uiText('无方向') }}</ElRadioButton
+            ><ElRadioButton value="left">{{ uiText('观众左侧') }}</ElRadioButton
+            ><ElRadioButton value="right">{{ uiText('观众右侧') }}</ElRadioButton></ElRadioGroup
           >
         </ElFormItem>
-        <ElFormItem label="手势到位时间">
+        <ElFormItem :label="uiText('手势到位时间')">
           <video
             v-if="editorUrl"
             ref="timingVideo"
@@ -193,58 +213,65 @@
             preload="metadata"
             style="width: 100%; height: 160px"
           />
-          <ElButton @click="markPeak">标记当前帧</ElButton>
-          <span>{{ editPeak == null ? '未标记' : editPeak.toFixed(2) + ' 秒' }}</span>
-          <ElButton v-if="editPeak != null" link @click="editPeak = undefined">清除</ElButton>
+          <ElButton @click="markPeak">{{ uiText('标记当前帧') }}</ElButton>
+          <span>{{
+            editPeak == null ? uiText('未标记') : editPeak.toFixed(2) + uiText(' 秒')
+          }}</span>
+          <ElButton v-if="editPeak != null" link @click="editPeak = undefined">{{
+            uiText('清除')
+          }}</ElButton>
         </ElFormItem>
-        <ElFormItem label="动作名称" required><ElInput v-model="videoName" /></ElFormItem>
-        <ElFormItem label="动作说明">
+        <ElFormItem :label="uiText('动作名称')" required
+          ><ElInput v-model="videoName"
+        /></ElFormItem>
+        <ElFormItem :label="uiText('动作说明')">
           <ElInput
             v-model="videoDescription"
             type="textarea"
             :rows="3"
-            placeholder="描述动作姿态和适用场景"
+            :placeholder="uiText('描述动作姿态和适用场景')"
           />
         </ElFormItem>
       </ElForm>
       <template #footer>
-        <ElButton @click="videoEditorOpen = false">取消</ElButton>
-        <ElButton type="primary" :disabled="!videoName.trim()" :loading="busy" @click="saveVideo"
-          >保存</ElButton
-        >
+        <ElButton @click="videoEditorOpen = false">{{ uiText('取消') }}</ElButton>
+        <ElButton type="primary" :disabled="!videoName.trim()" :loading="busy" @click="saveVideo">{{
+          uiText('保存')
+        }}</ElButton>
       </template>
     </ElDialog>
     <ElDialog
       v-model="editorOpen"
-      :title="editingId ? '编辑动作组' : '新增专属动作组'"
+      :title="editingId ? uiText('编辑动作组') : uiText('新增专属动作组')"
       class="action-group-editor"
       width="min(560px, 94vw)"
       align-center
       append-to-body
     >
       <ElForm class="group-form" label-position="top" @submit.prevent="saveGroup">
-        <ElFormItem label="动作组名称" required
-          ><ElInput v-model="name" placeholder="例如：执笔题诗"
+        <ElFormItem :label="uiText('动作组名称')" required
+          ><ElInput v-model="name" :placeholder="uiText('例如：执笔题诗')"
         /></ElFormItem>
-        <ElFormItem label="用途描述"
+        <ElFormItem :label="uiText('用途描述')"
           ><ElInput
             v-model="description"
             type="textarea"
             :rows="3"
-            placeholder="说明什么时候使用这组动作"
+            :placeholder="uiText('说明什么时候使用这组动作')"
         /></ElFormItem>
       </ElForm>
       <template #footer
-        ><ElButton @click="editorOpen = false">取消</ElButton>
-        <ElButton type="primary" :loading="busy" :disabled="!name.trim()" @click="saveGroup"
-          >保存</ElButton
-        ></template
+        ><ElButton @click="editorOpen = false">{{ uiText('取消') }}</ElButton>
+        <ElButton type="primary" :loading="busy" :disabled="!name.trim()" @click="saveGroup">{{
+          uiText('保存')
+        }}</ElButton></template
       >
     </ElDialog>
   </section>
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { createGuideId } from './guide-uuid'
   import { computed, onMounted, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
   import { MoreFilled, Plus, Upload, VideoPause, VideoPlay } from '@element-plus/icons-vue'
@@ -286,7 +313,7 @@
   }
   async function recognize(source: string, retry = false) {
     if (disposed || !mouthPath(source)) return
-    mouthStatus.value[source] = '口型识别中'
+    mouthStatus.value[source] = uiText('口型识别中')
     try {
       const { data } = await apiServerRequest.post<{ status: string }>(mouthPath(source), null, {
         params: retry ? { retry: 1 } : {}
@@ -298,9 +325,11 @@
           void recognize(source)
         }, 1500)
         timers.add(timer)
-      } else mouthStatus.value[source] = data.status === 'ready' ? '口型已识别' : '口型识别失败'
+      } else
+        mouthStatus.value[source] =
+          data.status === 'ready' ? uiText('口型已识别') : uiText('口型识别失败')
     } catch {
-      mouthStatus.value[source] = '口型识别失败'
+      mouthStatus.value[source] = uiText('口型识别失败')
     }
   }
   watch(groups, (current) => {
@@ -317,7 +346,7 @@
   const { copy } = useClipboard({ legacy: true })
   async function copyForSkill(group: ActionGroup, video?: ActionVideo) {
     if (!guideUuid.value) {
-      ElMessage.error('未取得数字人唯一标识，请刷新后重试')
+      ElMessage.error(uiText('未取得数字人唯一标识，请刷新后重试'))
       return
     }
     const url = new URL(
@@ -352,9 +381,11 @@
     ]
     try {
       await copy(lines.join('\n'))
-      ElMessage.success(video ? '已复制修改当前动作的提示词' : '已复制组内新增动作的提示词')
+      ElMessage.success(
+        video ? uiText('已复制修改当前动作的提示词') : uiText('已复制组内新增动作的提示词')
+      )
     } catch {
-      ElMessage.error('复制失败，请检查浏览器剪贴板权限')
+      ElMessage.error(uiText('复制失败，请检查浏览器剪贴板权限'))
     }
   }
   const loading = ref(true),
@@ -421,7 +452,7 @@
     if (!file) return
     if (!isVideo(file)) {
       input.value = ''
-      ElMessage.warning('动作视频仅支持 .webm 格式')
+      ElMessage.warning(uiText('动作视频仅支持 .webm 格式'))
       return
     }
     editPeak.value = undefined
@@ -433,7 +464,7 @@
     if (!name) return
     const saved = await save((current) => {
       const video = findGroup(current, editGroupId).videos.find((item) => item.id === editVideoId)
-      if (!video) throw new Error('动作已删除，请重新选择')
+      if (!video) throw new Error(uiText('动作已删除，请重新选择'))
       video.direction = editDirection.value || undefined
       video.peakSeconds = editPeak.value
       video.name = name
@@ -477,7 +508,7 @@
   }
   function findGroup(current: ActionGroup[], id: string) {
     const group = current.find((item) => item.id === id)
-    if (!group) throw new Error('动作组已删除，请重新选择')
+    if (!group) throw new Error(uiText('动作组已删除，请重新选择'))
     return group
   }
   async function save(change: (current: ActionGroup[]) => void) {
@@ -490,7 +521,7 @@
       ElMessage.error(
         error instanceof Error && !(error instanceof DOMException)
           ? error.message
-          : '保存失败，请检查服务端连接后重试'
+          : uiText('保存失败，请检查服务端连接后重试')
       )
       await load()
       return false
@@ -521,7 +552,10 @@
   }
   async function removeGroup(group: ActionGroup) {
     if (
-      !(await ElMessageBox.confirm(`删除「${group.name}」及组内的视频动作？`, '删除动作组').then(
+      !(await ElMessageBox.confirm(
+        uiText('删除「{0}」及组内的视频动作？', group.name),
+        uiText('删除动作组')
+      ).then(
         () => true,
         () => false
       ))
@@ -536,7 +570,7 @@
     const files = Array.from(input.files || [])
     input.value = ''
     const videos = files.filter(isVideo)
-    if (videos.length !== files.length) ElMessage.warning('动作视频仅支持 .webm 格式')
+    if (videos.length !== files.length) ElMessage.warning(uiText('动作视频仅支持 .webm 格式'))
     if (videos.length)
       await save((current) => {
         findGroup(current, id).videos.push(
@@ -551,8 +585,8 @@
   async function removeVideo(group: ActionGroup, video: ActionVideo) {
     if (
       !(await ElMessageBox.confirm(
-        `从「${group.name}」移除「${video.name}」？`,
-        '移除视频动作'
+        uiText('从「{0}」移除「{1}」？', group.name, video.name),
+        uiText('移除视频动作')
       ).then(
         () => true,
         () => false
@@ -571,7 +605,7 @@
         target.videos.length !== group.videos.length ||
         target.videos.some((video, index) => video.id !== group.videos[index].id)
       )
-        throw new Error('组内视频已更新，请重新排序')
+        throw new Error(uiText('组内视频已更新，请重新排序'))
       const byId = new Map(target.videos.map((video) => [video.id, video]))
       target.videos = ordered.map((video) => byId.get(video.id)!)
     })

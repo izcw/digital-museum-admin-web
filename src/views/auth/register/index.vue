@@ -74,7 +74,7 @@
 
             <div class="mt-5 text-sm text-g-600">
               <span>{{ $t('register.hasAccount') }}</span>
-              <RouterLink class="text-theme" :to="{ name: 'Login' }">{{
+              <RouterLink class="ml-1 text-theme" :to="{ name: 'Login' }">{{
                 $t('register.toLogin')
               }}</RouterLink>
             </div>
@@ -86,6 +86,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { useI18n } from 'vue-i18n'
   import type { FormInstance, FormRules } from 'element-plus'
 
@@ -216,7 +217,7 @@
       // 模拟注册请求
       setTimeout(() => {
         loading.value = false
-        ElMessage.success('注册成功')
+        ElMessage.success(uiText('注册成功'))
         toLogin()
       }, REDIRECT_DELAY)
     } catch (error) {

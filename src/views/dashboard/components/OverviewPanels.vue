@@ -3,30 +3,36 @@
     <DashboardPanel
       v-if="calls"
       class="art-card trend-panel"
-      title="问答趋势"
-      hint="按提问时间统计全部来源，日均包含今天和没有问答的日期。点击图例可切换曲线显示。"
-      :note="'近 ' + data.days + ' 天'"
+      :title="uiText('问答趋势')"
+      :hint="
+        uiText('按提问时间统计全部来源，日均包含今天和没有问答的日期。点击图例可切换曲线显示。')
+      "
+      :note="uiText('近 {0} 天', data.days)"
       :to="['AiUsageStats', 'AiConversationRecords']"
     >
-      <template #link>查看详情</template>
+      <template #link>{{ uiText('查看详情') }}</template>
       <div class="trend-bar">
         <div class="trend-volume">
           <span
-            ><strong>{{ format(totals.turns) }}</strong> 轮问答</span
+            ><strong>{{ format(totals.turns) }}</strong> {{ uiText('轮问答') }}</span
           >
           <span
-            ><strong>{{ format(calls.sessions) }}</strong> 次会话</span
+            ><strong>{{ format(calls.sessions) }}</strong> {{ uiText('次会话') }}</span
           >
           <div v-if="totals.peak" class="trend-facts">
             <span
-              >日均 <b>{{ format(totals.average) }}</b> 轮</span
+              >{{ uiText('日均') }} <b>{{ format(totals.average) }}</b> {{ uiText('轮') }}</span
             >
             <span :title="totals.peak.turns ? totals.peak.day : undefined">
-              单日最高 <b>{{ format(totals.peak.turns) }}</b> 轮
+              {{ uiText('单日最高') }} <b>{{ format(totals.peak.turns) }}</b> {{ uiText('轮') }}
             </span>
           </div>
         </div>
-        <SeriesLegend v-model="hidden" :items="sources" aria-label="显示或隐藏问答来源" />
+        <SeriesLegend
+          v-model="hidden"
+          :items="sources"
+          :aria-label="uiText('显示或隐藏问答来源')"
+        />
       </div>
       <ArtLineChart
         v-if="shown.some((item) => totals[item.key])"
@@ -49,10 +55,10 @@
         class="empty-trend"
         :description="
           !shown.length
-            ? '请点选上方的问答来源'
+            ? uiText('请点选上方的问答来源')
             : totals.turns
-              ? '所选来源暂无问答'
-              : '该时段暂无问答'
+              ? uiText('所选来源暂无问答')
+              : uiText('该时段暂无问答')
         "
         :image-size="66"
       />
@@ -60,20 +66,20 @@
     <DashboardPanel
       v-if="devices"
       class="art-card status-panel"
-      title="设备在线率"
-      hint="最近 60 秒内收到心跳的设备视为在线。"
+      :title="uiText('设备在线率')"
+      :hint="uiText('最近 60 秒内收到心跳的设备视为在线。')"
       to="DeviceList"
     >
-      <template #link>设备列表</template>
+      <template #link>{{ uiText('设备列表') }}</template>
       <BreakdownRing
         :items="[
-          { name: '在线', value: devices.online },
-          { name: '离线', value: devices.offline },
-          { name: '未上报', value: devices.unknown }
+          { name: uiText('在线'), value: devices.online },
+          { name: uiText('离线'), value: devices.offline },
+          { name: uiText('未上报'), value: devices.unknown }
         ]"
         :colors="['#14b8a6', '#a4b5cf', '#e3e8f1']"
         :center="ratio(devices.online, devices.total)"
-        label="在线率"
+        :label="uiText('在线率')"
       />
       <DeviceCounts :data="data" class="footer-metrics" />
     </DashboardPanel>
@@ -81,6 +87,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import type { DashboardData } from '@/api/dashboard'
   import { useSettingStore } from '@/store/modules/setting'
   import { format, ratio, turnProfile } from '../metrics'
@@ -98,10 +105,11 @@
   const hidden = ref<string[]>([])
   const sources = computed(() => {
     const list: { key: Source; name: string; color: string }[] = [
-      { key: 'terminal', name: '设备问答', color: '#14b8a6' },
-      { key: 'debug', name: '调试问答', color: setting.systemThemeColor }
+      { key: 'terminal', name: uiText('设备问答'), color: '#14b8a6' },
+      { key: 'debug', name: uiText('调试问答'), color: setting.systemThemeColor }
     ]
-    if (totals.value.archive) list.push({ key: 'archive', name: '历史归档', color: '#e8a342' })
+    if (totals.value.archive)
+      list.push({ key: 'archive', name: uiText('历史归档'), color: '#e8a342' })
     return list.map((item) => ({ ...item, value: format(totals.value[item.key]) }))
   })
   const shown = computed(() => sources.value.filter((item) => !hidden.value.includes(item.key)))

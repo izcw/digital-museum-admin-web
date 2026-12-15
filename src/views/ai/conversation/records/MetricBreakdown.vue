@@ -15,13 +15,14 @@
     </div>
     <dl>
       <div v-for="(item, index) in parts" :key="item.label">
-        <dt><i :style="{ background: colors[index % colors.length] }" />{{ item.label }}</dt
+        <dt><i :style="{ background: colors[index % colors.length] }" />{{ uiText(item.label) }}</dt
         ><dd>{{ format(item.value) }}</dd>
       </div>
     </dl>
   </figure>
 </template>
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { computed } from 'vue'
   import { known, knownSum, type ChartPart } from './analytics'
   const props = defineProps<{

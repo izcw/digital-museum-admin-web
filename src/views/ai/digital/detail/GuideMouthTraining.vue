@@ -2,7 +2,7 @@
   <section class="mouth-training" aria-labelledby="mouth-heading">
     <header>
       <div class="training-heading">
-        <h3 id="mouth-heading">口型训练</h3>
+        <h3 id="mouth-heading">{{ uiText('口型训练') }}</h3>
         <ElTag
           v-if="available"
           size="small"
@@ -11,12 +11,12 @@
         >
           {{
             busy
-              ? '训练中'
+              ? uiText('训练中')
               : !trainedSlots
-                ? '待训练'
+                ? uiText('待训练')
                 : changed
-                  ? '素材已更新，待重新训练'
-                  : '已训练'
+                  ? uiText('素材已更新，待重新训练')
+                  : uiText('已训练')
           }}
         </ElTag>
       </div>
@@ -25,10 +25,12 @@
         :loading="busy"
         :disabled="!available || uploading !== undefined || !complete"
         @click="train"
-        >{{ busy ? '训练中' : trainedSlots ? '重新训练' : '训练口型' }}</ElButton
+        >{{
+          busy ? uiText('训练中') : trainedSlots ? uiText('重新训练') : uiText('训练口型')
+        }}</ElButton
       >
     </header>
-    <p v-if="available && !complete">请补齐十张口型素材后开始训练。</p>
+    <p v-if="available && !complete">{{ uiText('请补齐十张口型素材后开始训练。') }}</p>
     <div class="mouth-grid">
       <GuidePhotoCard
         v-for="(name, i) in images"
@@ -48,6 +50,7 @@
   </section>
 </template>
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import GuidePhotoCard from './GuidePhotoCard.vue'
   import { apiServerRequest } from '@/api/auth'
   import { useUserStore } from '@/store/modules/user'
@@ -93,7 +96,7 @@
       !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) ||
       file.size > 8 * 1024 * 1024
     ) {
-      notice.value = '请选择 8 MB 以内的 PNG、JPG 或 WebP 图片。'
+      notice.value = uiText('请选择 8 MB 以内的 PNG、JPG 或 WebP 图片。')
       return
     }
     uploading.value = i
@@ -104,7 +107,7 @@
       slots.value = data.slots
       notice.value = ''
     } catch (e) {
-      notice.value = failure(e, '照片上传失败，请重试。')
+      notice.value = failure(e, uiText('照片上传失败，请重试。'))
     } finally {
       uploading.value = undefined
     }
@@ -120,7 +123,7 @@
       const { data } = await apiServerRequest.post(api + 'train', {}, { timeout: 240000 })
       trainedSlots.value = data.training.slots ?? {}
     } catch (e) {
-      notice.value = failure(e, '训练未完成，请稍后重试。')
+      notice.value = failure(e, uiText('训练未完成，请稍后重试。'))
     } finally {
       busy.value = false
     }
@@ -135,7 +138,7 @@
       trainedSlots.value = data.training ? (data.training.slots ?? {}) : undefined
       available.value = true
     } catch {
-      notice.value = '暂时无法读取口型素材状态。'
+      notice.value = uiText('暂时无法读取口型素材状态。')
     }
   })
 </script>

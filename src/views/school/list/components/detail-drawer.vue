@@ -1,66 +1,99 @@
 <template>
   <ElDrawer
     v-model="visible"
-    title="学校详情"
+    :title="uiText('学校详情')"
     direction="rtl"
     size="min(860px, 100vw)"
     destroy-on-close
   >
     <ElSkeleton v-if="loading" :rows="8" animated />
     <ElEmpty v-else-if="loadError" :description="loadError"
-      ><ElButton @click="loadDetail">重试</ElButton></ElEmpty
+      ><ElButton @click="loadDetail">{{ uiText('重试') }}</ElButton></ElEmpty
     >
     <template v-else-if="school">
-      <ElDescriptions title="学校信息" :column="width < 600 ? 1 : 2" border>
-        <ElDescriptionsItem label="学校名称">{{ school.name }}</ElDescriptionsItem>
-        <ElDescriptionsItem label="学校编码">{{ school.code }}</ElDescriptionsItem>
-        <ElDescriptionsItem label="所在地区">{{ school.region }}</ElDescriptionsItem>
-        <ElDescriptionsItem label="状态">
+      <ElDescriptions :title="uiText('学校信息')" :column="width < 600 ? 1 : 2" border>
+        <ElDescriptionsItem :label="uiText('学校名称')">{{ school.name }}</ElDescriptionsItem>
+        <ElDescriptionsItem :label="uiText('学校编码')">{{ school.code }}</ElDescriptionsItem>
+        <ElDescriptionsItem :label="uiText('所在地区')">{{ school.region }}</ElDescriptionsItem>
+        <ElDescriptionsItem :label="uiText('状态')">
           <ElTag :type="school.status === 'enabled' ? 'success' : 'info'">
-            {{ school.status === 'enabled' ? '启用' : '停用' }}
+            {{ school.status === 'enabled' ? uiText('启用') : uiText('停用') }}
           </ElTag>
         </ElDescriptionsItem>
-        <ElDescriptionsItem label="学校地址" :span="2">{{ school.address }}</ElDescriptionsItem>
-        <ElDescriptionsItem label="创建时间">{{
+        <ElDescriptionsItem :label="uiText('学校地址')" :span="2">{{
+          school.address
+        }}</ElDescriptionsItem>
+        <ElDescriptionsItem :label="uiText('创建时间')">{{
           formatDateTime(school.createTime)
         }}</ElDescriptionsItem>
-        <ElDescriptionsItem label="更新时间">{{
+        <ElDescriptionsItem :label="uiText('更新时间')">{{
           formatDateTime(school.updateTime)
         }}</ElDescriptionsItem>
-        <ElDescriptionsItem label="备注" :span="2">{{ school.remark || '—' }}</ElDescriptionsItem>
+        <ElDescriptionsItem :label="uiText('备注')" :span="2">{{
+          school.remark || '—'
+        }}</ElDescriptionsItem>
       </ElDescriptions>
 
       <section class="mt-6">
         <div class="mb-4 flex items-center justify-between">
-          <h3 class="text-base font-semibold">关联学校管理员</h3>
+          <h3 class="text-base font-semibold">{{ uiText('关联学校管理员') }}</h3>
           <div class="flex items-center gap-3">
-            <ElTag type="info">共 {{ adminTotal }} 人</ElTag>
+            <ElTag type="info">{{ uiText('共 {0} 人', adminTotal) }}</ElTag>
             <ElButton
               type="primary"
               v-if="canManageAdmins"
               :disabled="school.status === 'disabled'"
-              :title="school.status === 'disabled' ? '请先启用学校再新增管理员' : '新增管理员'"
+              :title="
+                school.status === 'disabled'
+                  ? uiText('请先启用学校再新增管理员')
+                  : uiText('新增管理员')
+              "
               @click="openAdmin()"
-              >新增管理员</ElButton
+              >{{ uiText('新增管理员') }}</ElButton
             >
           </div>
         </div>
         <ElTable v-if="relatedAdmins.length" :data="relatedAdmins" row-key="id" border>
-          <ElTableColumn prop="userName" label="用户名" min-width="160" show-overflow-tooltip />
-          <ElTableColumn prop="name" label="姓名" min-width="100" show-overflow-tooltip />
-          <ElTableColumn prop="phone" label="联系电话" min-width="170" show-overflow-tooltip />
-          <ElTableColumn prop="email" label="邮箱" min-width="200" show-overflow-tooltip />
-          <ElTableColumn prop="status" label="状态" width="90">
+          <ElTableColumn
+            prop="userName"
+            :label="uiText('用户名')"
+            min-width="160"
+            show-overflow-tooltip
+          />
+          <ElTableColumn
+            prop="name"
+            :label="uiText('姓名')"
+            min-width="100"
+            show-overflow-tooltip
+          />
+          <ElTableColumn
+            prop="phone"
+            :label="uiText('联系电话')"
+            min-width="170"
+            show-overflow-tooltip
+          />
+          <ElTableColumn
+            prop="email"
+            :label="uiText('邮箱')"
+            min-width="200"
+            show-overflow-tooltip
+          />
+          <ElTableColumn prop="status" :label="uiText('状态')" width="90">
             <template #default="{ row }">
               <ElTag :type="row.status === 'enabled' ? 'success' : 'info'">
-                {{ row.status === 'enabled' ? '启用' : '停用' }}
+                {{ row.status === 'enabled' ? uiText('启用') : uiText('停用') }}
               </ElTag>
             </template>
           </ElTableColumn>
-          <ElTableColumn prop="remark" label="备注" min-width="160" show-overflow-tooltip />
-          <ElTableColumn v-if="canManageAdmins" label="操作" width="80" fixed="right">
+          <ElTableColumn
+            prop="remark"
+            :label="uiText('备注')"
+            min-width="160"
+            show-overflow-tooltip
+          />
+          <ElTableColumn v-if="canManageAdmins" :label="uiText('操作')" width="80" fixed="right">
             <template #default="{ row }">
-              <ElButton link type="primary" @click="openAdmin(row)">编辑</ElButton>
+              <ElButton link type="primary" @click="openAdmin(row)">{{ uiText('编辑') }}</ElButton>
             </template>
           </ElTableColumn>
         </ElTable>
@@ -78,15 +111,15 @@
           v-if="!relatedAdmins.length"
           :description="
             school.status === 'disabled'
-              ? '暂无关联管理员，请先启用学校再添加'
-              : '暂无关联管理员，可点击上方新增管理员添加'
+              ? uiText('暂无关联管理员，请先启用学校再添加')
+              : uiText('暂无关联管理员，可点击上方新增管理员添加')
           "
         />
       </section>
     </template>
-    <ElEmpty v-else description="学校信息不存在" />
+    <ElEmpty v-else :description="uiText('学校信息不存在')" />
     <template #footer>
-      <ElButton @click="visible = false">关闭</ElButton>
+      <ElButton @click="visible = false">{{ uiText('关闭') }}</ElButton>
     </template>
   </ElDrawer>
   <AdminDialog
@@ -99,6 +132,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { useWindowSize } from '@vueuse/core'
   import { ElMessage } from 'element-plus'
   import { formatDateTime } from '@/utils/date'
@@ -154,7 +188,8 @@
         await loadDetail()
       }
     } catch (error) {
-      if (version === requestVersion) loadError.value = schoolError(error, '学校详情加载失败')
+      if (version === requestVersion)
+        loadError.value = schoolError(error, uiText('学校详情加载失败'))
     } finally {
       if (version === requestVersion) loading.value = false
     }
@@ -173,7 +208,7 @@
     try {
       await saveSchoolAdmin(payload, currentAdmin.value?.id)
       adminVisible.value = false
-      ElMessage.success('学校管理员已保存')
+      ElMessage.success(uiText('学校管理员已保存'))
       await loadDetail()
       emit('saved')
     } catch (error) {

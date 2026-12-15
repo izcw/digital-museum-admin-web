@@ -18,7 +18,9 @@
         <!-- 系统信息  -->
         <div class="flex-c c-p" @click="toHome" v-if="isTopMenu">
           <ArtLogo class="pl-4.5" />
-          <p v-if="width >= 1400" class="my-0 mx-2 ml-2 text-lg">{{ AppConfig.systemInfo.name }}</p>
+          <p v-if="width >= 1400" class="my-0 mx-2 ml-2 text-lg">{{
+            uiText(AppConfig.systemInfo.name.trim())
+          }}</p>
         </div>
 
         <ArtLogo
@@ -93,7 +95,11 @@
           popper-class="langDropDownStyle"
           v-if="shouldShowLanguage"
         >
-          <ArtIconButton icon="ri:translate-2" class="language-btn text-[19px]" />
+          <ArtIconButton
+            icon="ri:translate-2"
+            class="language-btn text-[19px]"
+            :aria-label="$t('topBar.language')"
+          />
           <template #dropdown>
             <ElDropdownMenu>
               <div v-for="item in languageOptions" :key="item.value" class="lang-btn-item">
@@ -101,7 +107,7 @@
                   :command="item.value"
                   :class="{ 'is-selected': locale === item.value }"
                 >
-                  <span class="menu-txt">{{ item.label }}</span>
+                  <span class="menu-txt" :lang="item.lang">{{ item.label }}</span>
                   <ArtSvgIcon icon="ri:check-fill" v-if="locale === item.value" />
                 </ElDropdownItem>
               </div>
@@ -170,7 +176,7 @@
   import { useUserStore } from '@/store/modules/user'
   import { useMenuStore } from '@/store/modules/menu'
   import AppConfig from '@/config'
-  import { languageOptions } from '@/locales'
+  import { languageOptions, uiText } from '@/locales'
   import { mittBus } from '@/utils/sys'
   import { themeAnimation } from '@/utils/ui/animation'
   import { useCommon } from '@/hooks/core/useCommon'
@@ -209,7 +215,6 @@
 
   const { menuOpen, menuType, isDark, tabStyle } = storeToRefs(settingStore)
 
-  const { language } = storeToRefs(userStore)
   const { menuList } = storeToRefs(menuStore)
 
   const showNotice = ref(false)
@@ -227,7 +232,6 @@
   const { isFullscreen, toggle: toggleFullscreen } = useFullscreen()
 
   onMounted(() => {
-    initLanguage()
     document.addEventListener('click', bodyCloseNotice)
   })
 
@@ -270,19 +274,11 @@
   }
 
   /**
-   * 初始化语言设置
-   */
-  const initLanguage = (): void => {
-    locale.value = language.value
-  }
-
-  /**
    * 切换系统语言
    * @param {LanguageEnum} lang - 目标语言类型
    */
   const changeLanguage = (lang: LanguageEnum): void => {
     if (locale.value === lang) return
-    locale.value = lang
     userStore.setLanguage(lang)
     reload(50)
   }

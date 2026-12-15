@@ -1,5 +1,5 @@
 <template>
-  <section ref="stage" class="preview-stage" aria-label="数字人调试">
+  <section ref="stage" class="preview-stage" :aria-label="uiText('数字人调试')">
     <iframe
       v-if="attempt && previewStatus !== 'failed'"
       :key="attempt"
@@ -7,7 +7,7 @@
       class="client-screen"
       :class="{ ready: previewStatus === 'ready' }"
       :src="previewUrl"
-      title="一体机数字人交互预览"
+      :title="uiText('一体机数字人交互预览')"
       @error="previewStatus = 'failed'"
     />
     <div v-if="previewStatus !== 'ready'" class="preview-status" role="status">
@@ -16,9 +16,11 @@
         ><p>{{ displayTurn.reply }}</p>
       </div>
       <template v-else>{{
-        previewStatus === 'failed' ? '一体机预览加载失败' : '正在加载一体机预览…'
+        previewStatus === 'failed' ? uiText('一体机预览加载失败') : uiText('正在加载一体机预览…')
       }}</template>
-      <ElButton v-if="previewStatus === 'failed'" @click="loadPreview">重新加载预览</ElButton>
+      <ElButton v-if="previewStatus === 'failed'" @click="loadPreview">{{
+        uiText('重新加载预览')
+      }}</ElButton>
     </div>
     <GuideInteractionSettings
       edit-narration
@@ -34,25 +36,25 @@
       <label
         v-if="guideId === 'zhi-jin' && motion?.speaking?.length && motion?.idle?.length"
         class="debug-motion-choice"
-        >播报动作
+        >{{ uiText('播报动作') }}
         <select v-model="speechMotion"
-          ><option value="auto">随回答内容切换</option
-          ><option value="speaking">抬手讲解</option
-          ><option value="idle">自然站立</option></select
+          ><option value="auto">{{ uiText('随回答内容切换') }}</option
+          ><option value="speaking">{{ uiText('抬手讲解') }}</option
+          ><option value="idle">{{ uiText('自然站立') }}</option></select
         >
       </label>
       <label v-if="guideId === 'zhi-jin'" class="debug-motion-choice">
-        调试口型权重
+        {{ uiText('调试口型权重') }}
         <select v-model="mouthWeights" :disabled="phase !== 'idle' || streaming || !!capture">
-          <option value="tuned">十图微调（默认）</option>
-          <option value="original">原始权重</option>
+          <option value="tuned">{{ uiText('十图微调（默认）') }}</option>
+          <option value="original">{{ uiText('原始权重') }}</option>
         </select>
       </label>
-      <small v-if="mouthError" role="status">口型提示 · {{ mouthError }}</small>
+      <small v-if="mouthError" role="status">{{ uiText('口型提示 · {0}', mouthError) }}</small>
       <div v-if="(liveNotice && capture) || diagnostic" class="turn-status">
         <small v-if="liveNotice && capture">{{ liveNotice }}</small>
         <details v-if="diagnostic" class="diagnostic">
-          <summary>查看错误详情</summary>
+          <summary>{{ uiText('查看错误详情') }}</summary>
           <p>{{ diagnostic }}</p>
         </details>
       </div>
@@ -73,7 +75,7 @@
         :preload="audioUrl.startsWith('blob:') ? 'auto' : 'none'"
         controls
         class="reply-player"
-        aria-label="回答语音"
+        :aria-label="uiText('回答语音')"
         @canplay="readyAudio"
         @playing="playing"
         @waiting="pauseAudio()"
@@ -102,6 +104,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { apiServerRequest } from '@/api/auth'
   import { cachedDebugSpeechUrl } from '@/api/guide-debug'
   import { ayangMouthApi, useAyangMouth } from './use-ayang-mouth'
@@ -296,7 +299,11 @@
   let releasedWhileOpening = false
   const microphoneHint = ref('')
   const recordingStatus = computed(() =>
-    finalizingVoice.value ? '正在确认转写…' : recording.value ? '正在聆听…' : '正在打开麦克风…'
+    finalizingVoice.value
+      ? uiText('正在确认转写…')
+      : recording.value
+        ? uiText('正在聆听…')
+        : uiText('正在打开麦克风…')
   )
   const localError = ref('')
   const locked = computed(() => !visitKey() || busy.value || !!capture.value)
@@ -304,7 +311,7 @@
     current.value?.status === 'failed' ? current.value : undefined
   )
   function questionLabel(text?: string) {
-    return text && text !== '等待语音转写' ? text : '录音提问'
+    return text && text !== '等待语音转写' ? text : uiText('录音提问')
   }
   const recognitionError = computed(() =>
     failedTurn.value?.question === '等待语音转写' ||
@@ -314,7 +321,7 @@
   )
   const previousAsrFailure = computed(() =>
     !canRetry.value && /^调试语音识别模型尚未配置[。.]?$/.test(recognitionError.value || '')
-      ? '上次录音未能转写，可以使用当前的模型重新录制。'
+      ? uiText('上次录音未能转写，可以使用当前的模型重新录制。')
       : ''
   )
   const visibleError = computed(
@@ -346,18 +353,18 @@
   const statusText = computed(
     () =>
       ({
-        restoring: '正在恢复对话…',
-        preparing: '正在准备知识资料…',
-        asking: '正在处理提问…',
-        speech: '正在合成语音…',
-        playing: '正在播放回答',
+        restoring: uiText('正在恢复对话…'),
+        preparing: uiText('正在准备知识资料…'),
+        asking: uiText('正在处理提问…'),
+        speech: uiText('正在合成语音…'),
+        playing: uiText('正在播放回答'),
         idle: ''
       })[phase.value]
   )
   const displayTurn = computed(() => {
     if (capture.value)
       return finalizingVoice.value && liveText.value
-        ? { question: liveText.value, reply: '正在确认转写…', instant: true }
+        ? { question: liveText.value, reply: uiText('正在确认转写…'), instant: true }
         : undefined
     if (
       (!current.value ||
@@ -366,7 +373,9 @@
     )
       return {
         turnId: streamingId.value,
-        question: questionLabel(pendingQuestion.value || current.value?.question || '录音提问'),
+        question: questionLabel(
+          pendingQuestion.value || current.value?.question || uiText('录音提问')
+        ),
         motionPlan: motionPlan.value,
         reply: streamingAnswer.value
       }
@@ -472,19 +481,23 @@
     error: visibleError.value || undefined,
     turns: [...turns.value].reverse().map((t) => ({
       id: t.turnId,
-      label: '第 ' + (t.number ?? '—') + ' 轮 · ' + questionLabel(t.question)
+      label: uiText('第 ') + (t.number ?? '—') + uiText(' 轮 · ') + questionLabel(t.question)
     })),
     turnId: current.value?.turnId,
     canCancel: phase.value === 'speech' || phase.value === 'playing',
     canRetry:
       !!(error.value || current.value?.status === 'failed') &&
       current.value?.status !== 'completed',
-    retryLabel: previousAsrFailure.value ? '重新录制' : canRetry.value ? '重试本轮' : '刷新记录',
+    retryLabel: previousAsrFailure.value
+      ? uiText('重新录制')
+      : canRetry.value
+        ? uiText('重试本轮')
+        : uiText('刷新记录'),
     canReplay:
       current.value?.status === 'completed' &&
       phase.value !== 'speech' &&
       (!audioUrl.value || !!current.value.speechError),
-    replayLabel: current.value?.speechError ? '重新合成' : '播放回答'
+    replayLabel: current.value?.speechError ? uiText('重新合成') : uiText('播放回答')
   }))
   function settingsAction(action: GuideSettingsAction) {
     switch (action.type) {
@@ -505,7 +518,7 @@
         try {
           void send('upload', '', validatedRecording(action.file), action.durationMs)
         } catch (e) {
-          localError.value = e instanceof Error ? e.message : '录音文件无效。'
+          localError.value = e instanceof Error ? e.message : uiText('录音文件无效。')
         }
         break
       case 'record':
@@ -549,7 +562,7 @@
     localError.value = ''
     liveText.value = ''
     liveNotice.value = ''
-    microphoneHint.value = '正在启动麦克风，如浏览器询问，请允许录音。'
+    microphoneHint.value = uiText('正在启动麦克风，如浏览器询问，请允许录音。')
     releasedWhileOpening = false
     const request = { ...nextTurn(), ...chatAccess.value }
     let connected = false
@@ -580,11 +593,11 @@
                 if (capture.value === operation && liveClock.value)
                   liveClock.value.asrEnd = performance.now()
                 if (capture.value === operation)
-                  liveNotice.value = reason + '。停止后将使用录音转写。'
+                  liveNotice.value = reason + uiText('。停止后将使用录音转写。')
               }
             )
           } catch {
-            liveNotice.value = '实时转写无法连接。停止后将使用录音转写。'
+            liveNotice.value = uiText('实时转写无法连接。停止后将使用录音转写。')
           }
         }
         live?.write(samples)
@@ -617,7 +630,7 @@
       if (capture.value !== operation) return
       if (releasedWhileOpening) {
         releaseCapture()
-        microphoneHint.value = '麦克风已就绪，请再次按住说话，或轻点舞台麦克风录音。'
+        microphoneHint.value = uiText('麦克风已就绪，请再次按住说话，或轻点舞台麦克风录音。')
         return
       }
       microphoneHint.value = ''
@@ -638,7 +651,7 @@
       capture.value?.stop()
     } else {
       releasedWhileOpening = true
-      microphoneHint.value = '已松开语音键，等待麦克风就绪。'
+      microphoneHint.value = uiText('已松开语音键，等待麦克风就绪。')
     }
   }
   function viewSavedTurn(id: string) {
@@ -778,12 +791,12 @@
         typeof text !== 'string' ||
         typeof comment !== 'string'
       ) {
-        reply(false, '请重新选择本轮回答中的原文。')
+        reply(false, uiText('请重新选择本轮回答中的原文。'))
         return
       }
       void sendGuideFeedback(turnId, text, comment).then(
         () => reply(true),
-        () => reply(false, '反馈未保存，请重试。')
+        () => reply(false, uiText('反馈未保存，请重试。'))
       )
       return
     }
@@ -796,7 +809,7 @@
     if (event.data.action === 'stop') finishRecording()
     if (event.data.action === 'cancel-recording' && capture.value && !finalizingVoice.value) {
       releaseCapture()
-      microphoneHint.value = '录音已中断，请再次按住说话，或轻点舞台麦克风录音。'
+      microphoneHint.value = uiText('录音已中断，请再次按住说话，或轻点舞台麦克风录音。')
     }
   }
   watch(

@@ -1,25 +1,34 @@
 <template>
   <div class="prompt-versions">
     <ElAlert
-      title="发布后生成新版本。数字人调试使用已发布的规则，每轮对话会记录所用版本。"
+      :title="uiText('发布后生成新版本。数字人调试使用已发布的规则，每轮对话会记录所用版本。')"
       type="info"
       :closable="false"
     />
-    <ElInput v-model="note" placeholder="本次修改说明" maxlength="300" style="margin: 12px 0" />
+    <ElInput
+      v-model="note"
+      :placeholder="uiText('本次修改说明')"
+      maxlength="300"
+      style="margin: 12px 0"
+    />
     <ElButton
       type="primary"
       :loading="saving"
       :disabled="!note.trim() || !row.content?.trim()"
       @click="publish"
-      >发布规则版本</ElButton
+      >{{ uiText('发布规则版本') }}</ElButton
     >
     <ElTable :data="row.releases || []" style="margin-top: 16px"
-      ><ElTableColumn label="版本" width="80"
+      ><ElTableColumn :label="uiText('版本')" width="80"
         ><template #default="{ row: r }">V{{ r.version }}</template></ElTableColumn
-      ><ElTableColumn prop="note" label="说明" /><ElTableColumn label="操作" width="180"
+      ><ElTableColumn prop="note" :label="uiText('说明')" /><ElTableColumn
+        :label="uiText('操作')"
+        width="180"
         ><template #default="{ row: r }"
-          ><ElButton link @click="compare = r">对比</ElButton
-          ><ElButton link type="primary" @click="restore(r)">恢复草稿</ElButton></template
+          ><ElButton link @click="compare = r">{{ uiText('对比') }}</ElButton
+          ><ElButton link type="primary" @click="restore(r)">{{
+            uiText('恢复草稿')
+          }}</ElButton></template
         ></ElTableColumn
       ></ElTable
     >
@@ -28,12 +37,14 @@
         ><h4>V{{ compare.version }}</h4
         ><pre>{{ compare.config.content }}</pre></section
       ><section
-        ><h4>当前草稿</h4><pre>{{ row.content }}</pre>
+        ><h4>{{ uiText('当前草稿') }}</h4
+        ><pre>{{ row.content }}</pre>
       </section></div
     >
   </div>
 </template>
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import { clone, type ConfigRow, type Release } from './ai-store'
   const props = defineProps<{ row: ConfigRow; persist: (row: ConfigRow) => Promise<boolean> }>()
@@ -49,7 +60,7 @@
       )
     ]
     if (names.some((name) => !row.variableDefs?.some((v: any) => v.name === name)))
-      return void ElMessage.warning('请先在规则编辑中保存变量定义')
+      return void ElMessage.warning(uiText('请先在规则编辑中保存变量定义'))
     const version = Math.max(0, ...(row.releases || []).map((r: Release) => r.version)) + 1
     row.releases ??= []
     row.releases.unshift({
@@ -70,18 +81,21 @@
     try {
       if (!(await props.persist(row))) return
       note.value = ''
-      ElMessage.success(`已发布 V${version}`)
+      ElMessage.success(uiText('已发布 V{0}', version))
     } finally {
       saving.value = false
     }
   }
   async function restore(r: Release) {
     try {
-      await ElMessageBox.confirm(`使用 V${r.version} 覆盖草稿？不会改变已发布内容。`, '恢复草稿')
+      await ElMessageBox.confirm(
+        uiText('使用 V{0} 覆盖草稿？不会改变已发布内容。', r.version),
+        uiText('恢复草稿')
+      )
       const updated = Object.assign(clone(props.row), clone(r.config), {
         updatedAt: new Date().toISOString()
       })
-      if (await props.persist(updated)) ElMessage.success('已恢复草稿')
+      if (await props.persist(updated)) ElMessage.success(uiText('已恢复草稿'))
     } catch {
       /* 用户取消 */
     }

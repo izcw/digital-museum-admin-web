@@ -2,29 +2,29 @@
   <section class="token-history">
     <section class="history-card usage-bars">
       <header
-        ><h3>Token 用量</h3>
+        ><h3>{{ uiText('Token 用量') }}</h3>
         <div class="controls">
-          <ElRadioGroup v-model="period" size="small" aria-label="统计粒度">
+          <ElRadioGroup v-model="period" size="small" :aria-label="uiText('统计粒度')">
             <ElRadioButton v-for="p in periods" :key="p" :value="p">{{
-              p === '每日' ? '最近一周' : '最近一年'
+              p === '每日' ? uiText('最近一周') : uiText('最近一年')
             }}</ElRadioButton>
           </ElRadioGroup>
         </div>
       </header>
       <p class="usage-total"
-        ><small>历史累计 Token</small> <strong>{{ display(total) }}</strong></p
+        ><small>{{ uiText('历史累计 Token') }}</small> <strong>{{ display(total) }}</strong></p
       >
       <UsageTrend
         bars
         :data="chart.map((x) => x.value)"
         :labels="chart.map((x) => x.label)"
-        :label="period + ' Token'"
+        :label="uiText(period) + ' Token'"
       />
     </section>
     <section class="history-card heatmap">
       <header
-        ><h3>调用热力图</h3
-        ><small>{{ calendar[0].day }} – {{ history.asOf }} · 北京时间</small></header
+        ><h3>{{ uiText('调用热力图') }}</h3
+        ><small>{{ uiText('{0} – {1} · 北京时间', calendar[0].day, history.asOf) }}</small></header
       >
       <div class="scroll"
         ><div class="calendar">
@@ -41,7 +41,7 @@
                 i % 7 === 0 && (i === 0 || cell.day.slice(5, 7) !== calendar[i - 7].day.slice(5, 7))
               "
               :style="{ gridColumn: column(i), gridRow: 1 }"
-              >{{ Number(cell.day.slice(5, 7)) }}月</small
+              >{{ monthLabel(Number(cell.day.slice(5, 7))) }}</small
             >
             <span
               class="cell"
@@ -58,8 +58,9 @@
           </template> </div
       ></div>
       <div class="legend"
-        ><span>少</span><i v-for="n in 5" :key="n" :data-level="n - 1" /><span>多</span
-        ><i data-level="unknown" /><span>用量未记录</span></div
+        ><span>{{ uiText('少') }}</span
+        ><i v-for="n in 5" :key="n" :data-level="n - 1" /><span>{{ uiText('多') }}</span
+        ><i data-level="unknown" /><span>{{ uiText('用量未记录') }}</span></div
       >
       <ElTooltip
         virtual-triggering
@@ -72,15 +73,15 @@
       <footer>
         <div
           ><strong>{{ display(measuredDays.length || !activeDays ? rangeTotal : null) }}</strong
-          ><small>区间累计 Token</small></div
+          ><small>{{ uiText('区间累计 Token') }}</small></div
         >
         <div
           ><strong>{{ display(measuredDays.length || !activeDays ? peak : null) }}</strong
-          ><small>单日峰值 Token</small></div
+          ><small>{{ uiText('单日峰值 Token') }}</small></div
         >
         <div
           ><strong>{{ activeDays }}</strong
-          ><small>有问答的天数</small></div
+          ><small>{{ uiText('有问答的天数') }}</small></div
         >
       </footer>
     </section>
@@ -88,6 +89,9 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
+  import { displayLanguage } from '@/locales/languages'
+  import { LanguageEnum } from '@/enums/appEnum'
   import { computed, ref, shallowRef } from 'vue'
   import type { TokenDay, UsageSummary } from '@/api/conversation-records'
   import UsageTrend from './UsageTrend.vue'
@@ -96,6 +100,11 @@
     history: NonNullable<UsageSummary['tokenHistory']>
     total: number | null
   }>()
+  const months = new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' })
+  const monthLabel = (month: number) =>
+    displayLanguage.value === LanguageEnum.EN
+      ? months.format(Date.UTC(2000, month - 1, 1))
+      : uiText('{0}月', month)
   const periods = ['每日', '每月'] as const
   const period = ref<(typeof periods)[number]>('每日')
   const anchor = shallowRef<HTMLElement>()
@@ -107,7 +116,15 @@
   function hideDay(event: Event) {
     if (anchor.value === event.currentTarget) hoverDay.value = undefined
   }
-  const weekdays = ['一', '二', '三', '四', '五', '六', '日']
+  const weekdays = [
+    uiText('一'),
+    uiText('二'),
+    uiText('三'),
+    uiText('四'),
+    uiText('五'),
+    uiText('六'),
+    uiText('日')
+  ]
   const dayMs = 86400000
   const dateKey = (ms: number) => new Date(ms).toISOString().slice(0, 10)
   const column = (i: number) => Math.floor(i / 7) + 2
@@ -136,7 +153,7 @@
           7
         )
         const sum = sums.get(key)
-        return { label: Number(key.slice(5)) + '月', value: sum ? measured(sum) : 0 }
+        return { label: monthLabel(Number(key.slice(5))), value: sum ? measured(sum) : 0 }
       })
     }
     const end = Date.parse(props.history.asOf)
@@ -164,10 +181,12 @@
     return (
       d.day +
       ' · ' +
-      d.turns +
-      ' 轮问答 · ' +
-      (measured(d) === null ? 'Token 用量未记录' : display(d.tokens) + ' Token') +
-      (d.tokenTurns < d.turns ? '（' + d.tokenTurns + ' 轮有用量记录）' : '')
+      uiText(
+        '{0} 轮问答 · {1}',
+        d.turns,
+        measured(d) === null ? uiText('Token 用量未记录') : display(d.tokens) + ' Token'
+      ) +
+      (d.tokenTurns < d.turns ? uiText('（{0} 轮有用量记录）', d.tokenTurns) : '')
     )
   }
 </script>
@@ -253,7 +272,13 @@
     max-width: 562px;
   }
 
+  .calendar:lang(en) {
+    grid-template-columns: 29px repeat(26, minmax(9px, 18px));
+  }
+
   .calendar small {
+    justify-self: start;
+    width: max-content;
     white-space: nowrap;
   }
 

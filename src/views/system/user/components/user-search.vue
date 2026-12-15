@@ -11,6 +11,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   interface Props {
     modelValue: Api.SystemManage.UserSearchParams
   }
@@ -35,48 +36,48 @@
   }
 
   const statusOptions = [
-    { label: '启用', value: 'enabled' },
-    { label: '停用', value: 'disabled' }
+    { label: uiText('启用'), value: 'enabled' },
+    { label: uiText('停用'), value: 'disabled' }
   ]
   // 表单配置
   const formItems = computed(() => [
     {
-      label: '用户名',
+      label: uiText('用户名'),
       key: 'userName',
       type: 'input',
-      placeholder: '请输入用户名',
+      placeholder: uiText('请输入用户名'),
       clearable: true
     },
     {
-      label: '手机号',
+      label: uiText('手机号'),
       key: 'userPhone',
       type: 'input',
-      props: { placeholder: '请输入手机号', maxlength: '11' }
+      props: { placeholder: uiText('请输入手机号'), maxlength: '11' }
     },
     {
-      label: '邮箱',
+      label: uiText('邮箱'),
       key: 'userEmail',
       type: 'input',
-      props: { placeholder: '请输入邮箱' }
+      props: { placeholder: uiText('请输入邮箱') }
     },
     {
-      label: '状态',
+      label: uiText('状态'),
       key: 'status',
       type: 'select',
       props: {
-        placeholder: '请选择状态',
+        placeholder: uiText('请选择状态'),
         options: statusOptions
       }
     },
     {
-      label: '性别',
+      label: uiText('性别'),
       key: 'userGender',
       type: 'radiogroup',
       props: {
         options: [
-          { label: '未知', value: 'unknown' },
-          { label: '男', value: 'male' },
-          { label: '女', value: 'female' }
+          { label: uiText('未知'), value: 'unknown' },
+          { label: uiText('男'), value: 'male' },
+          { label: uiText('女'), value: 'female' }
         ]
       }
     }

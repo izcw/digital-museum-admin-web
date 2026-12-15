@@ -64,8 +64,10 @@ export enum MenuWidth {
  * 语言类型
  */
 export enum LanguageEnum {
-  /** 中文 */
+  /** 简体中文 */
   ZH = 'zh',
+  /** 繁体中文（香港粤语） */
+  YUE = 'yue-HK',
   /** 英文 */
   EN = 'en'
 }

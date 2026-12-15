@@ -36,9 +36,9 @@
               :percentage="available ? panel.progress : 0"
               :format="(n) => (available ? `${n}%` : '待上报')"
             />
-            <p>{{ available ? panel.taskNote : '等待设备上报任务与数量' }}</p>
+            <p>{{ available ? panel.taskNote : uiText('等待设备上报任务与数量') }}</p>
           </div>
-          <h4>运行状态</h4>
+          <h4>{{ uiText('运行状态') }}</h4>
           <ElDescriptions :column="1" border size="small">
             <ElDescriptionsItem
               v-for="item in panel.states"
@@ -53,12 +53,12 @@
           >
           <ElTable
             :data="available ? panel.stock : []"
-            empty-text="等待耗材 / 库存上报"
+            :empty-text="uiText('等待耗材 / 库存上报')"
             size="small"
           >
-            <ElTableColumn prop="name" label="名称" min-width="140" />
-            <ElTableColumn prop="remaining" label="剩余数量" min-width="100" />
-            <ElTableColumn label="状态" min-width="90"
+            <ElTableColumn prop="name" :label="uiText('名称')" min-width="140" />
+            <ElTableColumn prop="remaining" :label="uiText('剩余数量')" min-width="100" />
+            <ElTableColumn :label="uiText('状态')" min-width="90"
               ><template #default="{ row }"
                 ><ElTag :type="row.warning ? 'warning' : 'success'" size="small">{{
                   row.status
@@ -68,7 +68,7 @@
           </ElTable>
           <div class="warning"
             ><ElAlert
-              :title="available ? panel.warning : '暂无告警数据，等待设备上报'"
+              :title="available ? panel.warning : uiText('暂无告警数据，等待设备上报')"
               :type="available ? 'warning' : 'info'"
               :closable="false"
               show-icon
@@ -80,81 +80,102 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { computed } from 'vue'
   const props = defineProps<{ device: { realDevice?: boolean; state: string } }>()
   const available = computed(() => !props.device.realDevice && props.device.state !== 'unknown')
-  const value = (text: string) => (available.value ? text : '待上报')
+  const value = (text: string) => (available.value ? text : uiText('待上报'))
   const notice = computed(() =>
     !available.value
-      ? '打印机与奖励机监控等待设备接入，暂无硬件上报数据。'
+      ? uiText('打印机与奖励机监控等待设备接入，暂无硬件上报数据。')
       : props.device.state === 'offline'
-        ? '以下为离线前最后一次示例快照，不代表设备当前状态。'
-        : '以下为演示数据。奖励机在扭蛋成功后自动出货奖励，不涉及支付。'
+        ? uiText('以下为离线前最后一次示例快照，不代表设备当前状态。')
+        : uiText('以下为演示数据。奖励机在扭蛋成功后自动出货奖励，不涉及支付。')
   )
   const panels = [
     {
-      name: '3D 打印机',
+      name: uiText('3D 打印机'),
       icon: 'ri:printer-line',
       type: 'primary' as const,
       status: '打印中',
-      description: '文物模型与学生文创作品 · 封闭式 PLA 打印单元',
+      description: uiText('文物模型与学生文创作品 · 封闭式 PLA 打印单元'),
       stats: [
-        { label: '今日完成', value: '6 件' },
-        { label: '累计完成', value: '128 件' },
-        { label: '今日耗材', value: '108 g' },
-        { label: '今日失败', value: '1 次' }
+        { label: uiText('今日完成'), value: '6 件' },
+        { label: uiText('累计完成'), value: '128 件' },
+        { label: uiText('今日耗材'), value: '108 g' },
+        { label: uiText('今日失败'), value: '1 次' }
       ],
-      taskLabel: '当前打印进度',
-      task: '青铜鼎 · 文创缩小模型',
+      taskLabel: uiText('当前打印进度'),
+      task: uiText('青铜鼎 · 文创缩小模型'),
       progress: 64,
-      taskNote: '已打印 128 / 200 层 · 预计剩余 28 分钟 · 另有 1 项任务待教师确认',
+      taskNote: uiText('已打印 128 / 200 层 · 预计剩余 28 分钟 · 另有 1 项任务待教师确认'),
       states: [
-        { label: '喷嘴 / 热床温度', value: '205°C / 55°C' },
-        { label: '机柜门 / 安全联锁', value: '已关闭 / 已启用' },
-        { label: '急停 / 散热风扇', value: '未触发 / 正常' },
-        { label: '耗材检测 / 进料', value: '有料 / 正常' },
-        { label: '最近维护', value: '示例 · 09-08 清洁喷嘴与平台' }
+        { label: uiText('喷嘴 / 热床温度'), value: '205°C / 55°C' },
+        { label: uiText('机柜门 / 安全联锁'), value: '已关闭 / 已启用' },
+        { label: uiText('急停 / 散热风扇'), value: '未触发 / 正常' },
+        { label: uiText('耗材检测 / 进料'), value: '有料 / 正常' },
+        { label: uiText('最近维护'), value: '示例 · 09-08 清洁喷嘴与平台' }
       ],
-      stockTitle: '打印材料',
-      stockSummary: '2 卷 · 剩余 700 g',
+      stockTitle: uiText('打印材料'),
+      stockSummary: uiText('2 卷 · 剩余 700 g'),
       stock: [
-        { name: 'PLA 米白 · 使用中', remaining: '620 g', status: '充足', warning: false },
-        { name: 'PLA 青铜色 · 备用', remaining: '80 g', status: '余量偏低', warning: true }
+        { name: uiText('PLA 米白 · 使用中'), remaining: '620 g', status: '充足', warning: false },
+        { name: uiText('PLA 青铜色 · 备用'), remaining: '80 g', status: '余量偏低', warning: true }
       ],
-      warning: '备用青铜色 PLA 仅剩 80 g，低于 100 g 提醒线，请及时补充。'
+      warning: uiText('备用青铜色 PLA 仅剩 80 g，低于 100 g 提醒线，请及时补充。')
     },
     {
-      name: '扭蛋奖励售货机',
+      name: uiText('扭蛋奖励售货机'),
       icon: 'ri:gift-line',
       type: 'warning' as const,
       status: '待补货',
-      description: '扭蛋成功 → 生成奖励任务 → 自动出货 → 掉落确认',
+      description: uiText('扭蛋成功 → 生成奖励任务 → 自动出货 → 掉落确认'),
       stats: [
-        { label: '今日扭蛋成功', value: '18 次' },
-        { label: '今日已出货', value: '16 件' },
-        { label: '待出货', value: '1 件' },
-        { label: '出货异常', value: '1 件' }
+        { label: uiText('今日扭蛋成功'), value: '18 次' },
+        { label: uiText('今日已出货'), value: '16 件' },
+        { label: uiText('待出货'), value: '1 件' },
+        { label: uiText('出货异常'), value: '1 件' }
       ],
-      taskLabel: '奖励库存余量',
-      task: '42 / 80 件',
+      taskLabel: uiText('奖励库存余量'),
+      task: uiText('42 / 80 件'),
       progress: 52.5,
-      taskNote: '累计出货 386 件 · 今日 18 项奖励任务：16 项完成、1 项排队、1 项异常待处理',
+      taskNote: uiText('累计出货 386 件 · 今日 18 项奖励任务：16 项完成、1 项排队、1 项异常待处理'),
       states: [
-        { label: '出货电机 / 掉落传感器', value: '待机 / 正常' },
-        { label: '柜门 / 取货口', value: '已关闭 / 无遮挡' },
-        { label: '货道状态', value: '4 个货道 · 3 个有货 · 1 个缺货' },
-        { label: '最近出货', value: '示例 · 10:28 文物徽章，已确认掉落' },
-        { label: '异常奖励任务', value: 'REWARD-DEMO-017 · 掉落确认超时，待核查' }
+        { label: uiText('出货电机 / 掉落传感器'), value: '待机 / 正常' },
+        { label: uiText('柜门 / 取货口'), value: '已关闭 / 无遮挡' },
+        { label: uiText('货道状态'), value: '4 个货道 · 3 个有货 · 1 个缺货' },
+        { label: uiText('最近出货'), value: '示例 · 10:28 文物徽章，已确认掉落' },
+        { label: uiText('异常奖励任务'), value: 'REWARD-DEMO-017 · 掉落确认超时，待核查' }
       ],
-      stockTitle: '奖励货道库存',
-      stockSummary: '每货道容量 20 件',
+      stockTitle: uiText('奖励货道库存'),
+      stockSummary: uiText('每货道容量 20 件'),
       stock: [
-        { name: 'A1 · 文物徽章', remaining: '20 件', status: '充足', warning: false },
-        { name: 'A2 · 文化贴纸', remaining: '18 件', status: '充足', warning: false },
-        { name: 'A3 · 文创书签', remaining: '4 件', status: '库存偏低', warning: true },
-        { name: 'A4 · 迷你文物模型', remaining: '0 件', status: '缺货', warning: true }
+        {
+          name: uiText('A1 · 文物徽章'),
+          remaining: uiText('20 件'),
+          status: '充足',
+          warning: false
+        },
+        {
+          name: uiText('A2 · 文化贴纸'),
+          remaining: uiText('18 件'),
+          status: '充足',
+          warning: false
+        },
+        {
+          name: uiText('A3 · 文创书签'),
+          remaining: uiText('4 件'),
+          status: '库存偏低',
+          warning: true
+        },
+        {
+          name: uiText('A4 · 迷你文物模型'),
+          remaining: uiText('0 件'),
+          status: '缺货',
+          warning: true
+        }
       ],
-      warning: 'A3 库存低于 5 件，A4 已缺货；1 项任务掉落确认超时，请核查实物与任务记录。'
+      warning: uiText('A3 库存低于 5 件，A4 已缺货；1 项任务掉落确认超时，请核查实物与任务记录。')
     }
   ]
 </script>

@@ -9,9 +9,9 @@
     <ElCard class="art-table-card">
       <ArtTableHeader v-model:columns="columnChecks" :loading="loading" @refresh="refreshData">
         <template #left
-          ><ElButton v-if="canManage" v-ripple @click="showDialog()"
-            >新增学校管理员</ElButton
-          ></template
+          ><ElButton v-if="canManage" v-ripple @click="showDialog()">{{
+            uiText('新增学校管理员')
+          }}</ElButton></template
         >
       </ArtTableHeader>
       <ArtTable
@@ -32,6 +32,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import { $t, uiText } from '@/locales'
   import { ElButton, ElMessage, ElMessageBox, ElTag } from 'element-plus'
   import { useUserStore } from '@/store/modules/user'
   import { useTable } from '@/hooks/core/useTable'
@@ -57,38 +58,42 @@
   const searchItems = computed(() => [
     {
       key: 'userName',
-      label: '用户名',
+      label: uiText('用户名'),
       type: 'input',
-      props: { clearable: true, placeholder: '请输入用户名' }
+      props: { clearable: true, placeholder: uiText('请输入用户名') }
     },
     {
       key: 'name',
-      label: '姓名',
+      label: uiText('姓名'),
       type: 'input',
-      props: { clearable: true, placeholder: '请输入姓名' }
+      props: { clearable: true, placeholder: uiText('请输入姓名') }
     },
     {
       key: 'phone',
-      label: '联系电话',
+      label: uiText('联系电话'),
       type: 'input',
-      props: { clearable: true, placeholder: '请输入联系电话' }
+      props: { clearable: true, placeholder: uiText('请输入联系电话') }
     },
     {
       key: 'schoolId',
-      label: '所属学校',
+      label: uiText('所属学校'),
       type: 'select',
       props: {
         clearable: true,
         filterable: true,
-        placeholder: '请选择学校',
+        placeholder: uiText('请选择学校'),
         options: schools.map((school) => ({ label: school.name, value: school.id }))
       }
     },
     {
       key: 'status',
-      label: '状态',
+      label: uiText('状态'),
       type: 'select',
-      props: { clearable: true, placeholder: '请选择状态', options: statusOptions }
+      props: {
+        clearable: true,
+        placeholder: uiText('请选择状态'),
+        options: statusOptions.map((option) => ({ ...option, label: uiText(option.label) }))
+      }
     }
   ])
   const saving = ref(false)
@@ -114,44 +119,44 @@
       apiFn: listAdmins,
       apiParams: { current: 1, size: 20 },
       columnsFactory: () => [
-        { type: 'index', width: 70, label: '序号' },
-        { prop: 'userName', label: '用户名', minWidth: 160 },
-        { prop: 'name', label: '姓名', minWidth: 100 },
+        { type: 'index', width: 70, label: uiText('序号') },
+        { prop: 'userName', label: uiText('用户名'), minWidth: 160 },
+        { prop: 'name', label: uiText('姓名'), minWidth: 100 },
         {
           prop: 'schoolId',
-          label: '所属学校',
+          label: uiText('所属学校'),
           minWidth: 220,
           formatter: (row) => row.schoolName
         },
-        { prop: 'phone', label: '联系电话', minWidth: 160 },
-        { prop: 'email', label: '邮箱', minWidth: 200 },
+        { prop: 'phone', label: uiText('联系电话'), minWidth: 160 },
+        { prop: 'email', label: uiText('邮箱'), minWidth: 200 },
         {
           prop: 'status',
-          label: '状态',
+          label: uiText('状态'),
           width: 100,
           formatter: (row) =>
             h(ElTag, { type: row.status === 'enabled' ? 'success' : 'info' }, () =>
-              row.status === 'enabled' ? '启用' : '停用'
+              row.status === 'enabled' ? uiText('启用') : uiText('停用')
             )
         },
-        { prop: 'remark', label: '备注', minWidth: 180 },
+        { prop: 'remark', label: uiText('备注'), minWidth: 180 },
         {
           prop: 'createTime',
-          label: '创建时间',
+          label: uiText('创建时间'),
           minWidth: 180,
           sortable: true,
           formatter: (row) => formatDateTime(row.createTime)
         },
         {
           prop: 'updateTime',
-          label: '更新时间',
+          label: uiText('更新时间'),
           minWidth: 180,
           sortable: true,
           formatter: (row) => formatDateTime(row.updateTime)
         },
         {
           prop: 'operation',
-          label: '操作',
+          label: uiText('操作'),
           width: 200,
           fixed: 'right',
           formatter: (row) =>
@@ -164,7 +169,7 @@
                   disabled: !canManage.value,
                   onClick: () => showDialog(row)
                 },
-                () => '编辑'
+                () => uiText('编辑')
               ),
               h(
                 ElButton,
@@ -174,7 +179,7 @@
                   disabled: !canManage.value,
                   onClick: () => toggleStatus(row)
                 },
-                () => (row.status === 'enabled' ? '停用' : '启用')
+                () => (row.status === 'enabled' ? $t('common.disable') : $t('common.enable'))
               ),
               h(
                 ElButton,
@@ -182,10 +187,10 @@
                   link: true,
                   type: 'danger',
                   disabled: !canManage.value || row.status === 'enabled',
-                  title: row.status === 'enabled' ? '请先停用学校管理员' : '',
+                  title: row.status === 'enabled' ? uiText('请先停用学校管理员') : '',
                   onClick: () => handleDelete(row)
                 },
-                () => '删除'
+                () => uiText('删除')
               )
             ])
         }
@@ -208,7 +213,7 @@
       dialogVisible.value = false
       if (currentRow.value) await refreshUpdate()
       else await refreshCreate()
-      ElMessage.success('学校管理员已保存')
+      ElMessage.success(uiText('学校管理员已保存'))
     } catch (error) {
       ElMessage.error(schoolError(error))
     } finally {
@@ -216,15 +221,20 @@
     }
   }
   async function toggleStatus(row: SchoolAdmin) {
-    const action = row.status === 'enabled' ? '停用' : '启用'
+    const action = row.status === 'enabled' ? $t('common.disable') : $t('common.enable')
     try {
       await ElMessageBox.confirm(
-        `确定${action}“${row.userName}”吗？${row.status === 'enabled' ? '停用后无法登录，已有会话将失效。' : ''}`,
-        `${action}学校管理员`,
+        uiText(
+          '确定{0}“{1}”吗？{2}',
+          action,
+          row.userName,
+          row.status === 'enabled' ? uiText('停用后无法登录，已有会话将失效。') : ''
+        ),
+        uiText('{0}学校管理员', action),
         {
           type: 'warning',
-          confirmButtonText: `确定${action}`,
-          cancelButtonText: '取消'
+          confirmButtonText: uiText('确定{0}', action),
+          cancelButtonText: uiText('取消')
         }
       )
     } catch {
@@ -233,7 +243,7 @@
     try {
       await saveSchoolAdmin({ status: row.status === 'enabled' ? 'disabled' : 'enabled' }, row.id)
       await refreshUpdate()
-      ElMessage.success(`已${action}`)
+      ElMessage.success(row.status === 'enabled' ? uiText('已停用') : uiText('已启用'))
     } catch (error) {
       ElMessage.error(schoolError(error))
     }
@@ -241,9 +251,9 @@
   async function handleDelete(row: SchoolAdmin) {
     try {
       await ElMessageBox.confirm(
-        `确定删除已停用的学校管理员“${row.userName}”吗？删除后该账号将无法恢复。`,
-        '删除学校管理员',
-        { type: 'warning', confirmButtonText: '确定删除', cancelButtonText: '取消' }
+        uiText('确定删除已停用的学校管理员“{0}”吗？删除后该账号将无法恢复。', row.userName),
+        uiText('删除学校管理员'),
+        { type: 'warning', confirmButtonText: uiText('确定删除'), cancelButtonText: uiText('取消') }
       )
     } catch {
       return
@@ -251,15 +261,17 @@
     try {
       await removeSchoolAdmin(row.id)
       await refreshRemove()
-      ElMessage.success('学校管理员已删除')
+      ElMessage.success(uiText('学校管理员已删除'))
     } catch (error) {
-      ElMessage.error(schoolError(error, '学校管理员删除失败'))
+      ElMessage.error(schoolError(error, uiText('学校管理员删除失败')))
     }
   }
 
   // 路由使用 keep-alive；再次进入时同步另一个页面的学校和管理员修改。
   onActivated(() => {
     refreshData()
-    loadSchoolOptions().catch((error) => ElMessage.error(schoolError(error, '学校选项加载失败')))
+    loadSchoolOptions().catch((error) =>
+      ElMessage.error(schoolError(error, uiText('学校选项加载失败')))
+    )
   })
 </script>

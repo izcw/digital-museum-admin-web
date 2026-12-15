@@ -11,7 +11,7 @@
     />
     <ElDialog
       :model-value="!!publishingId"
-      title="发布与版本"
+      :title="uiText('发布与版本')"
       width="min(800px, 94vw)"
       @close="publishingId = ''"
     >
@@ -20,6 +20,7 @@
   </main>
 </template>
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { computed } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { ElMessage, ElMessageBox } from 'element-plus'
@@ -87,7 +88,7 @@
         (r) => r.guideId === id && !sceneState.withdrawnGuideReleases.includes(r.id)
       )
     ) {
-      ElMessage.warning('此数字人有已发布版本，请先撤回发布')
+      ElMessage.warning(uiText('此数字人有已发布版本，请先撤回发布'))
       return
     }
 
@@ -96,12 +97,15 @@
     )
     if (scripts.length) {
       ElMessage.warning(
-        `请先调整此数字人的专属话术：${scripts.map((script) => script.name).join('、')}`
+        uiText('请先调整此数字人的专属话术：{0}', scripts.map((script) => script.name).join('、'))
       )
       return
     }
     try {
-      await ElMessageBox.confirm('删除此数字人草稿？已发布快照仍保留。', '删除数字人')
+      await ElMessageBox.confirm(
+        uiText('删除此数字人草稿？已发布快照仍保留。'),
+        uiText('删除数字人')
+      )
     } catch {
       return
     }
@@ -111,7 +115,7 @@
       delete sceneState.guideDeviceCodes[id]
       sceneState.identities = sceneState.identities.filter((p) => p.id !== id)
     } catch {
-      ElMessage.error('数字人草稿删除失败，请重试')
+      ElMessage.error(uiText('数字人草稿删除失败，请重试'))
     }
   }
 </script>

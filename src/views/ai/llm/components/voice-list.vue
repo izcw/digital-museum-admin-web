@@ -1,7 +1,7 @@
 <template>
   <ElDrawer
     :model-value="true"
-    :title="model.name + ' · 音色列表'"
+    :title="model.name + uiText(' · 音色列表')"
     size="min(900px, 100vw)"
     header-class="voice-library-header"
     body-class="voice-library-body"
@@ -12,72 +12,77 @@
       <div class="library-title">
         <span class="wave-mark" aria-hidden="true"><i /><i /><i /><i /><i /></span>
         <div
-          ><h2 :id="titleId">{{ picker ? picker.label + '音色' : '音色列表' }}</h2
+          ><h2 :id="titleId">{{ picker ? picker.label + uiText('音色') : uiText('音色列表') }}</h2
           ><span>{{ model.name }}</span></div
         >
       </div>
     </template>
-    <section class="filter-panel" aria-label="搜索与筛选">
+    <section class="filter-panel" :aria-label="uiText('搜索与筛选')">
       <div class="voice-toolbar">
         <ElInput
           v-model="query"
           :prefix-icon="Search"
-          placeholder="搜索音色名称或 ID"
+          :placeholder="uiText('搜索音色名称或 ID')"
           clearable
-          aria-label="搜索音色"
+          :aria-label="uiText('搜索音色')"
         />
         <ElButton
           :class="{ 'filters-open': filtersOpen }"
           :icon="Filter"
           :aria-expanded="filtersOpen"
           @click="filtersOpen = !filtersOpen"
-          >筛选</ElButton
+          >{{ uiText('筛选') }}</ElButton
         >
-        <ElButton :icon="Refresh" :loading="state.loading" @click="emit('refresh')"
-          >刷新音色</ElButton
-        >
+        <ElButton :icon="Refresh" :loading="state.loading" @click="emit('refresh')">{{
+          uiText('刷新音色')
+        }}</ElButton>
       </div>
       <div v-show="filtersOpen" class="voice-filters">
         <label
-          >语言
-          <ElSelect v-model="language" clearable placeholder="全部语言" aria-label="语言">
-            <ElOption v-for="item in languages" :key="item" :label="item" :value="item" />
+          >{{ uiText('语言') }}
+          <ElSelect
+            v-model="language"
+            clearable
+            :placeholder="uiText('全部语言')"
+            :aria-label="uiText('语言')"
+          >
+            <ElOption v-for="item in languages" :key="item" :label="uiText(item)" :value="item" />
           </ElSelect>
         </label>
         <label
-          >口音
+          >{{ uiText('口音') }}
           <ElSelect
             v-model="accent"
             clearable
-            placeholder="口音"
-            no-data-text="无对应选项"
-            aria-label="口音"
+            :placeholder="uiText('口音')"
+            :no-data-text="uiText('无对应选项')"
+            :aria-label="uiText('口音')"
           >
             <ElOption
               v-for="item in accents"
               :key="item.label"
-              :label="item.label"
+              :label="uiText(item.label)"
               :value="item.label"
             />
           </ElSelect>
         </label>
         <div
-          ><span>性别</span>
-          <ElRadioGroup v-model="gender" aria-label="性别" size="small">
+          ><span>{{ uiText('性别') }}</span>
+          <ElRadioGroup v-model="gender" :aria-label="uiText('性别')" size="small">
             <ElRadioButton v-for="item in ['', '男', '女']" :key="item" :value="item">{{
-              item || '全部'
+              uiText(item || '全部')
             }}</ElRadioButton>
           </ElRadioGroup>
         </div>
         <div
-          ><span>年龄</span>
-          <div class="age-options" role="group" aria-label="年龄">
+          ><span>{{ uiText('年龄') }}</span>
+          <div class="age-options" role="group" :aria-label="uiText('年龄')">
             <ElCheckTag
               v-for="item in ageOptions"
               :key="item"
               :checked="ages.includes(item)"
               @change="toggleAge(item)"
-              >{{ item }}</ElCheckTag
+              >{{ uiText(item) }}</ElCheckTag
             >
           </div>
         </div>
@@ -87,18 +92,20 @@
       <span class="result-count"
         ><strong>{{ rows.length }}</strong>
         {{
-          rows.length === allVoices.length ? '个音色' : ' / ' + allVoices.length + ' 个音色'
+          rows.length === allVoices.length
+            ? uiText('个音色')
+            : ' / ' + allVoices.length + uiText(' 个音色')
         }}</span
       >
       <ElButton
         v-if="query || language || accent || gender || ages.length"
         link
         @click="clearFilters"
-        >清除筛选</ElButton
+        >{{ uiText('清除筛选') }}</ElButton
       >
       <span class="sync-time"
-        ><ElIcon aria-hidden="true"><Clock /></ElIcon>上次同步
-        {{ formatDateTime(state.catalog.syncedAt) }}</span
+        ><ElIcon aria-hidden="true"><Clock /></ElIcon
+        >{{ uiText('上次同步 {0}', formatDateTime(state.catalog.syncedAt)) }}</span
       >
     </div>
     <ElAlert
@@ -107,9 +114,9 @@
       type="warning"
       show-icon
       :closable="false"
-      :description="state.catalog ? '当前显示上次成功获取的列表。' : undefined"
+      :description="state.catalog ? uiText('当前显示上次成功获取的列表。') : undefined"
     />
-    <div v-if="rows.length" class="voice-grid" role="group" aria-label="可选音色">
+    <div v-if="rows.length" class="voice-grid" role="group" :aria-label="uiText('可选音色')">
       <VoiceCard
         v-for="voice in rows"
         :key="voice.id"
@@ -121,25 +128,33 @@
     <ElEmpty
       v-else-if="!state.error || state.catalog"
       :description="
-        state.loading ? '正在获取音色…' : allVoices.length ? '没有匹配的音色' : '暂无可用音色'
+        state.loading
+          ? uiText('正在获取音色…')
+          : allVoices.length
+            ? uiText('没有匹配的音色')
+            : uiText('暂无可用音色')
       "
     />
     <template #footer>
-      <section class="preview" aria-label="音色试听">
+      <section class="preview" :aria-label="uiText('音色试听')">
         <div class="preview-heading">
           <div class="preview-title"
-            ><ElIcon aria-hidden="true"><Headset /></ElIcon><h3>音色试听</h3>
+            ><ElIcon aria-hidden="true"><Headset /></ElIcon><h3>{{ uiText('音色试听') }}</h3>
             <span class="current-voice" :title="selected?.name">{{
-              selected?.name || '请先选择音色'
+              selected?.name || uiText('请先选择音色')
             }}</span>
           </div>
           <div class="preview-language">
-            <label for="preview-language">生成语种</label>
-            <ElSelect id="preview-language" v-model="previewLanguage" aria-label="生成语种">
+            <label for="preview-language">{{ uiText('生成语种') }}</label>
+            <ElSelect
+              id="preview-language"
+              v-model="previewLanguage"
+              :aria-label="uiText('生成语种')"
+            >
               <ElOption
                 v-for="item in previewLanguages"
                 :key="item.value"
-                :label="item.label"
+                :label="uiText(item.label)"
                 :value="item.value"
               />
             </ElSelect>
@@ -154,8 +169,8 @@
             :maxlength="200"
             show-word-limit
             resize="none"
-            placeholder="输入要合成的文字"
-            aria-label="试听文本"
+            :placeholder="uiText('输入要合成的文字')"
+            :aria-label="uiText('试听文本')"
           />
           <ElButton
             type="primary"
@@ -163,7 +178,7 @@
             :loading="generating"
             :disabled="!selected || !script.trim()"
             @click="generate"
-            >生成语音</ElButton
+            >{{ uiText('生成语音') }}</ElButton
           >
         </div>
         <span v-if="previewError" role="alert" class="preview-error">{{ previewError }}</span>
@@ -172,7 +187,7 @@
           ref="player"
           :src="audioUrl"
           controls
-          aria-label="合成语音试听"
+          :aria-label="uiText('合成语音试听')"
         ></audio>
       </section>
     </template>
@@ -180,6 +195,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { Clock, Filter, Headset, Refresh, Search, VideoPlay } from '@element-plus/icons-vue'
   import VoiceCard from './voice-card.vue'
   import { ElMessage } from 'element-plus'
@@ -228,7 +244,10 @@
         label: '中国-南方',
         pattern: /中国-南方|南方(?:口音|普通话|小哥)|^南方$|southern mandarin/i
       },
-      { label: '中国-北方', pattern: /中国-北方|北方(?:口音|普通话)|^北方$|northern mandarin/i }
+      {
+        label: '中国-北方',
+        pattern: /中国-北方|北方(?:口音|普通话)|^北方$|northern mandarin/i
+      }
     ],
     英语: [
       {
@@ -243,7 +262,10 @@
         label: '英语-澳洲口音',
         pattern: /(?:澳洲|澳大利亚)(?:口音|英语)|\baustralian(?: accent| english|$)/i
       },
-      { label: '英语-印度口音', pattern: /印度(?:口音|英语)|\bindian(?: accent| english|$)/i }
+      {
+        label: '英语-印度口音',
+        pattern: /印度(?:口音|英语)|\bindian(?: accent| english|$)/i
+      }
     ]
   }
   const accents = computed(() => accentsByLanguage[language.value] ?? [])
@@ -266,9 +288,9 @@
   const previewLanguages = computed(
     () =>
       selected.value?.previewLanguages ?? [
-        { label: '中文（普通话）', value: 'Chinese' },
-        { label: '中文 (粤语)', value: 'Chinese,Yue' },
-        { label: '英语', value: 'English' }
+        { label: uiText('中文（普通话）'), value: 'Chinese' },
+        { label: uiText('中文 (粤语)'), value: 'Chinese,Yue' },
+        { label: uiText('英语'), value: 'English' }
       ]
   )
   watch(
@@ -299,7 +321,7 @@
     const picker = props.picker
     const supported = allVoices.value.find((v) => v.id === id)?.previewLanguages
     if (picker && supported && !supported.some((lang) => lang.value === picker.language)) {
-      ElMessage.info('该音色不支持' + picker.label + '，请选择其他音色。')
+      ElMessage.info(uiText('该音色不支持{0}，请选择其他音色。', uiText(picker.label)))
       return
     }
     selectedId.value = id
@@ -326,9 +348,9 @@
       } else {
         await navigator.clipboard.writeText(id)
       }
-      ElMessage.success({ message: '已复制音色 ID', grouping: true })
+      ElMessage.success({ message: uiText('已复制音色 ID'), grouping: true })
     } catch {
-      ElMessage.warning({ message: '音色已选中，浏览器未允许复制 ID。', grouping: true })
+      ElMessage.warning({ message: uiText('音色已选中，浏览器未允许复制 ID。'), grouping: true })
     }
   }
 
@@ -373,12 +395,13 @@
       await nextTick()
       if (audioUrl.value === url) {
         void player.value?.play().catch(() => {
-          if (audioUrl.value === url) ElMessage.info('语音已生成，点击播放器即可试听。')
+          if (audioUrl.value === url) ElMessage.info(uiText('语音已生成，点击播放器即可试听。'))
         })
       }
     } catch (error) {
       if (!active.signal.aborted)
-        previewError.value = error instanceof Error ? error.message : '语音合成失败，请重试。'
+        previewError.value =
+          error instanceof Error ? error.message : uiText('语音合成失败，请重试。')
     } finally {
       if (request === active) {
         request = undefined

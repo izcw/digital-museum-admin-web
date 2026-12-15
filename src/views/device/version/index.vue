@@ -3,13 +3,13 @@
     <header class="page-heading">
       <div>
         <div class="title-line">
-          <h1>版本与更新</h1>
+          <h1>{{ uiText('版本与更新') }}</h1>
         </div>
-        <p>集中管理 Client 安装包，按关联学校执行灰度发布并跟踪升级进度。</p>
+        <p>{{ uiText('集中管理 Client 安装包，按关联学校执行灰度发布并跟踪升级进度。') }}</p>
       </div>
       <ElButton type="primary" @click="openCreateDialog">
         <ArtSvgIcon icon="ri:upload-cloud-2-line" />
-        上传新版本
+        {{ uiText('上传新版本') }}
       </ElButton>
     </header>
 
@@ -41,16 +41,18 @@
             <ElInput
               v-model="searchForm.keyword"
               clearable
-              placeholder="搜索版本号、文件名或更新说明"
+              :placeholder="uiText('搜索版本号、文件名或更新说明')"
               class="keyword-input"
               @keyup.enter="applySearch"
             >
               <template #prefix><ArtSvgIcon icon="ri:search-line" /></template>
             </ElInput>
-            <ElButton type="primary" @click="applySearch">查询</ElButton>
-            <ElButton @click="resetSearch">重置</ElButton>
+            <ElButton type="primary" @click="applySearch">{{ uiText('查询') }}</ElButton>
+            <ElButton @click="resetSearch">{{ uiText('重置') }}</ElButton>
           </div>
-          <ElButton @click="refreshData()"><ArtSvgIcon icon="ri:refresh-line" />刷新</ElButton>
+          <ElButton @click="refreshData()"
+            ><ArtSvgIcon icon="ri:refresh-line" />{{ uiText('刷新') }}</ElButton
+          >
         </div>
       </div>
 
@@ -67,26 +69,26 @@
 
     <ElDialog
       v-model="createDialogVisible"
-      :title="editingRecord ? '编辑未发布版本' : '上传软件版本'"
+      :title="editingRecord ? uiText('编辑未发布版本') : uiText('上传软件版本')"
       width="680px"
       align-center
       :close-on-click-modal="false"
       @closed="resetCreateForm"
     >
       <ElForm ref="formRef" :model="form" :rules="formRules" label-width="96px">
-        <ElFormItem label="版本号" prop="version">
-          <ElInput v-model="form.version" placeholder="如 0.0.1" maxlength="40" />
+        <ElFormItem :label="uiText('版本号')" prop="version">
+          <ElInput v-model="form.version" :placeholder="uiText('如 0.0.1')" maxlength="40" />
         </ElFormItem>
-        <ElFormItem label="版本文件" prop="fileName">
+        <ElFormItem :label="uiText('版本文件')" prop="fileName">
           <div class="package-editor">
             <div v-if="editingRecord" class="current-package">
               <ArtSvgIcon icon="ri:file-download-line" class="current-package-icon" />
               <div class="current-package-info">
-                <span>当前安装包</span>
+                <span>{{ uiText('当前安装包') }}</span>
                 <strong :title="editingRecord.fileName">{{ editingRecord.fileName }}</strong>
                 <small>{{ formatFileSize(editingRecord.fileSize) }}</small>
               </div>
-              <ElTag type="info" effect="plain">已上传</ElTag>
+              <ElTag type="info" effect="plain">{{ uiText('已上传') }}</ElTag>
             </div>
             <ElUpload
               v-model:file-list="uploadFiles"
@@ -100,55 +102,67 @@
             >
               <ArtSvgIcon icon="ri:upload-cloud-2-line" class="upload-icon" />
               <div class="el-upload__text">
-                {{ editingRecord ? '拖放新安装包到这里，或' : '拖放文件到这里，或' }}
-                <em>点击选择</em>
+                {{
+                  editingRecord ? uiText('拖放新安装包到这里，或') : uiText('拖放文件到这里，或')
+                }}
+                <em>{{ uiText('点击选择') }}</em>
               </div>
               <template #tip>
                 <div class="el-upload__tip">
                   {{
                     editingRecord
-                      ? '选择新文件后，保存修改将替换当前安装包；不选择则保留原安装包'
-                      : '只需上传一个 EXE 安装包，系统自动校验并提取升级程序，最大 2 GB'
+                      ? uiText('选择新文件后，保存修改将替换当前安装包；不选择则保留原安装包')
+                      : uiText('只需上传一个 EXE 安装包，系统自动校验并提取升级程序，最大 2 GB')
                   }}
                 </div>
               </template>
             </ElUpload>
           </div>
         </ElFormItem>
-        <ElFormItem label="更新说明" prop="releaseNotes">
+        <ElFormItem :label="uiText('更新说明')" prop="releaseNotes">
           <ElInput
             v-model="form.releaseNotes"
             type="textarea"
             :rows="4"
             maxlength="500"
             show-word-limit
-            placeholder="说明本次新增功能、修复问题及升级注意事项"
+            :placeholder="uiText('说明本次新增功能、修复问题及升级注意事项')"
           />
         </ElFormItem>
       </ElForm>
       <ElAlert
-        title="只上传一个 EXE。系统将校验内置清单、提取升级程序并计算 SHA-512；成功后生成草稿，不会立即下发。"
+        :title="
+          uiText(
+            '只上传一个 EXE。系统将校验内置清单、提取升级程序并计算 SHA-512；成功后生成草稿，不会立即下发。'
+          )
+        "
         type="info"
         :closable="false"
         show-icon
       />
       <template #footer>
-        <ElButton @click="createDialogVisible = false">取消</ElButton>
+        <ElButton @click="createDialogVisible = false">{{ uiText('取消') }}</ElButton>
         <ElButton type="primary" :loading="savingDraft" @click="submitDraft">
-          {{ savingDraft ? '正在上传并校验…' : editingRecord ? '保存修改' : '保存草稿' }}
+          {{
+            savingDraft
+              ? uiText('正在上传并校验…')
+              : editingRecord
+                ? uiText('保存修改')
+                : uiText('保存草稿')
+          }}
         </ElButton>
       </template>
     </ElDialog>
 
     <ElDialog
       v-model="publishDialogVisible"
-      :title="`发布版本 ${currentRecord?.version ?? ''}`"
+      :title="uiText('发布版本 {0}', currentRecord?.version ?? '')"
       width="680px"
       align-center
       :close-on-click-modal="false"
     >
       <ElForm :model="publishForm" label-width="106px">
-        <ElFormItem label="关联学校" required>
+        <ElFormItem :label="uiText('关联学校')" required>
           <ElSelect
             v-model="publishForm.schoolIds"
             @change="handleSchoolSelection"
@@ -156,42 +170,46 @@
             collapse-tags
             collapse-tags-tooltip
             class="w-full"
-            placeholder="请选择关联学校"
+            :placeholder="uiText('请选择关联学校')"
             :loading="targetsLoading"
             :disabled="targetsLoading || targetsFailed"
           >
-            <ElOption label="全部" :value="0" />
+            <ElOption :label="uiText('全部')" :value="0" />
             <ElOption
               v-for="school in publishSchools"
               :key="school.id"
-              :label="`${school.name}（${schoolDeviceCount(school.id)} 台）`"
+              :label="uiText('{0}（{1} 台）', school.name, schoolDeviceCount(school.id))"
               :value="school.id"
             />
           </ElSelect>
         </ElFormItem>
-        <ElButton v-if="targetsFailed" link type="primary" @click="loadPublishTargets"
-          >学校及设备加载失败，点击重试</ElButton
-        >
-        <ElFormItem label="灰度比例">
+        <ElButton v-if="targetsFailed" link type="primary" @click="loadPublishTargets">{{
+          uiText('学校及设备加载失败，点击重试')
+        }}</ElButton>
+        <ElFormItem :label="uiText('灰度比例')">
           <div class="rollout-field">
             <ElSlider v-model="publishForm.rolloutPercentage" :step="10" :min="10" show-stops />
             <span>{{ publishForm.rolloutPercentage }}%</span>
           </div>
         </ElFormItem>
-        <ElFormItem label="执行方式">
+        <ElFormItem :label="uiText('执行方式')">
           <ElRadioGroup v-model="publishForm.scheduleMode">
-            <ElRadio value="immediate">立即下发</ElRadio>
-            <ElRadio value="scheduled">定时下发</ElRadio>
+            <ElRadio value="immediate">{{ uiText('立即下发') }}</ElRadio>
+            <ElRadio value="scheduled">{{ uiText('定时下发') }}</ElRadio>
           </ElRadioGroup>
         </ElFormItem>
-        <ElFormItem v-if="publishForm.scheduleMode === 'scheduled'" label="执行时间" required>
+        <ElFormItem
+          v-if="publishForm.scheduleMode === 'scheduled'"
+          :label="uiText('执行时间')"
+          required
+        >
           <div class="schedule-field">
             <div class="schedule-inputs">
               <ElDatePicker
                 v-model="publishForm.scheduledDate"
                 type="date"
                 format="YYYY-MM-DD"
-                placeholder="选择日期"
+                :placeholder="uiText('选择日期')"
                 :editable="false"
                 :disabled-date="disabledScheduleDate"
                 @change="handleScheduledDateChange"
@@ -200,7 +218,7 @@
                 <div class="schedule-time-part">
                   <ElSelect
                     v-model="publishForm.scheduledHour"
-                    placeholder="小时"
+                    :placeholder="uiText('小时')"
                     :disabled="!publishForm.scheduledDate"
                     @change="handleScheduledHourChange"
                   >
@@ -212,12 +230,12 @@
                       :disabled="isScheduleHourDisabled(hour)"
                     />
                   </ElSelect>
-                  <span>时</span>
+                  <span>{{ uiText('时') }}</span>
                 </div>
                 <div class="schedule-time-part">
                   <ElSelect
                     v-model="publishForm.scheduledMinute"
-                    placeholder="分钟"
+                    :placeholder="uiText('分钟')"
                     :disabled="
                       !publishForm.scheduledDate || publishForm.scheduledHour === undefined
                     "
@@ -230,37 +248,37 @@
                       :disabled="isScheduleMinuteDisabled(minute)"
                     />
                   </ElSelect>
-                  <span>分</span>
+                  <span>{{ uiText('分') }}</span>
                 </div>
               </div>
             </div>
-            <span class="field-help">仅可选择未来时间，分钟以 5 分钟为间隔</span>
+            <span class="field-help">{{ uiText('仅可选择未来时间，分钟以 5 分钟为间隔') }}</span>
           </div>
         </ElFormItem>
       </ElForm>
       <ElAlert
         :title="
           estimatedDeviceCount
-            ? `预计覆盖 ${estimatedDeviceCount} 台设备；离线设备将在恢复连接后接收任务。`
-            : '当前没有可更新设备，本次将仅发布版本；有设备注册后可再新建更新任务。'
+            ? uiText('预计覆盖 {0} 台设备；离线设备将在恢复连接后接收任务。', estimatedDeviceCount)
+            : uiText('当前没有可更新设备，本次将仅发布版本；有设备注册后可再新建更新任务。')
         "
         type="info"
         :closable="false"
         show-icon
       />
       <template #footer>
-        <ElButton @click="publishDialogVisible = false">取消</ElButton>
+        <ElButton @click="publishDialogVisible = false">{{ uiText('取消') }}</ElButton>
         <ElButton
           type="primary"
           :loading="publishing"
           :disabled="targetsLoading || targetsFailed"
           @click="submitPublish"
-          >确认发布</ElButton
+          >{{ uiText('确认发布') }}</ElButton
         >
       </template>
     </ElDialog>
 
-    <ElDrawer v-model="detailVisible" title="版本详情" size="min(560px, 100vw)">
+    <ElDrawer v-model="detailVisible" :title="uiText('版本详情')" size="min(560px, 100vw)">
       <template v-if="currentRecord">
         <div class="detail-version">
           <div class="package-icon">
@@ -276,30 +294,34 @@
         </div>
 
         <ElDescriptions :column="1" border class="detail-descriptions">
-          <ElDescriptionsItem label="文件大小">{{
+          <ElDescriptionsItem :label="uiText('文件大小')">{{
             formatFileSize(currentRecord.fileSize)
           }}</ElDescriptionsItem>
-          <ElDescriptionsItem label="文件校验">{{ currentRecord.checksum }}</ElDescriptionsItem>
-          <ElDescriptionsItem label="创建人">{{ currentRecord.createdBy }}</ElDescriptionsItem>
-          <ElDescriptionsItem label="创建时间">{{
+          <ElDescriptionsItem :label="uiText('文件校验')">{{
+            currentRecord.checksum
+          }}</ElDescriptionsItem>
+          <ElDescriptionsItem :label="uiText('创建人')">{{
+            currentRecord.createdBy
+          }}</ElDescriptionsItem>
+          <ElDescriptionsItem :label="uiText('创建时间')">{{
             formatDateTime(currentRecord.createdAt)
           }}</ElDescriptionsItem>
-          <ElDescriptionsItem label="发布时间">{{
+          <ElDescriptionsItem :label="uiText('发布时间')">{{
             currentRecord.publishedAt ? formatDateTime(currentRecord.publishedAt) : '-'
           }}</ElDescriptionsItem>
-          <ElDescriptionsItem label="关联学校">{{
-            currentDetailTask?.targetGroups.join('、') || '尚未设置'
+          <ElDescriptionsItem :label="uiText('关联学校')">{{
+            currentDetailTask?.targetGroups.join('、') || uiText('尚未设置')
           }}</ElDescriptionsItem>
-          <ElDescriptionsItem label="更新策略">{{
-            currentDetailTask ? `${currentDetailTask.rolloutPercentage}% 灰度` : '-'
+          <ElDescriptionsItem :label="uiText('更新策略')">{{
+            currentDetailTask ? uiText('{0}% 灰度', currentDetailTask.rolloutPercentage) : '-'
           }}</ElDescriptionsItem>
-          <ElDescriptionsItem v-if="currentDetailTask?.scheduledAt" label="计划执行">{{
+          <ElDescriptionsItem v-if="currentDetailTask?.scheduledAt" :label="uiText('计划执行')">{{
             formatDateTime(currentDetailTask.scheduledAt)
           }}</ElDescriptionsItem>
         </ElDescriptions>
 
         <section class="detail-section">
-          <h3>更新说明</h3>
+          <h3>{{ uiText('更新说明') }}</h3>
           <p>{{ currentRecord.releaseNotes }}</p>
           <ElButton
             tag="a"
@@ -307,30 +329,39 @@
             :href="getVersionDownloadUrl(currentRecord.id)"
             target="_blank"
             rel="noopener"
-            >下载此版本</ElButton
+            >{{ uiText('下载此版本') }}</ElButton
           >
         </section>
 
         <section v-if="currentDetailTask?.deviceResults.length" class="detail-section">
           <div class="section-heading">
-            <h3>设备更新进度</h3>
+            <h3>{{ uiText('设备更新进度') }}</h3>
             <strong>{{ formatUpgradeProgress(currentDetailTask) }}</strong>
           </div>
           <div class="progress-summary">
             <span
-              ><i class="dot success"></i>已完成 {{ taskInstalledCount(currentDetailTask) }}</span
+              ><i class="dot success"></i
+              >{{ uiText('已完成 {0}', taskInstalledCount(currentDetailTask)) }}</span
             >
-            <span><i class="dot waiting"></i>待更新 {{ taskPendingCount(currentDetailTask) }}</span>
-            <span><i class="dot failed"></i>失败 {{ taskFailedCount(currentDetailTask) }}</span>
+            <span
+              ><i class="dot waiting"></i
+              >{{ uiText('待更新 {0}', taskPendingCount(currentDetailTask)) }}</span
+            >
+            <span
+              ><i class="dot failed"></i
+              >{{ uiText('失败 {0}', taskFailedCount(currentDetailTask)) }}</span
+            >
           </div>
           <ElTable :data="currentDetailTask.deviceResults" size="small" class="device-result-table">
-            <ElTableColumn label="设备" min-width="180">
+            <ElTableColumn :label="uiText('设备')" min-width="180">
               <template #default="{ row }">
-                <div>{{ getDevice(row.deviceId)?.deviceName || `设备 ${row.deviceId}` }}</div>
+                <div>{{
+                  getDevice(row.deviceId)?.deviceName || uiText('设备 {0}', row.deviceId)
+                }}</div>
                 <small>{{ getDevice(row.deviceId)?.deviceCode || '-' }}</small>
               </template>
             </ElTableColumn>
-            <ElTableColumn label="上次任务状态" width="112">
+            <ElTableColumn :label="uiText('上次任务状态')" width="112">
               <template #default="{ row }">
                 <ElTag
                   :type="deviceStatusConfig[row.status as DeviceUpdateStatus].type"
@@ -340,16 +371,16 @@
                 </ElTag>
               </template>
             </ElTableColumn>
-            <ElTableColumn label="状态更新时间" min-width="150">
+            <ElTableColumn :label="uiText('状态更新时间')" min-width="150">
               <template #default="{ row }">{{ formatDateTime(row.updatedAt) }}</template>
             </ElTableColumn>
-            <ElTableColumn prop="errorMessage" label="结果说明" min-width="150">
+            <ElTableColumn prop="errorMessage" :label="uiText('结果说明')" min-width="150">
               <template #default="{ row }">{{
                 row.errorMessage ||
-                (row.status === 'downloading' ? '已上报开始下载，等待安装结果' : '-')
+                (row.status === 'downloading' ? uiText('已上报开始下载，等待安装结果') : '-')
               }}</template>
             </ElTableColumn>
-            <ElTableColumn label="操作" width="70" fixed="right">
+            <ElTableColumn :label="uiText('操作')" width="70" fixed="right">
               <template #default="{ row }">
                 <ElButton
                   v-if="
@@ -361,7 +392,7 @@
                   type="primary"
                   @click="handleRetryDevice(row.deviceId)"
                 >
-                  重试
+                  {{ uiText('重试') }}
                 </ElButton>
               </template>
             </ElTableColumn>
@@ -369,11 +400,13 @@
         </section>
 
         <section v-if="currentVersionTasks.length" class="detail-section">
-          <h3>发布任务记录</h3>
+          <h3>{{ uiText('发布任务记录') }}</h3>
           <div v-for="task in currentVersionTasks" :key="task.id" class="task-history-item">
             <div>
               <strong>#{{ task.id }} · {{ task.targetGroups.join('、') }}</strong>
-              <p>{{ formatDateTime(task.createdAt) }} · {{ task.rolloutPercentage }}% 灰度</p>
+              <p>{{
+                uiText('{0} · {1}% 灰度', formatDateTime(task.createdAt), task.rolloutPercentage)
+              }}</p>
             </div>
             <ElTag :type="taskStatusConfig[task.status].type" size="small">
               {{ taskStatusConfig[task.status].label }}
@@ -386,6 +419,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import axios from 'axios'
   import { compareVersions, isValidInstallerSize } from './version-utils'
   import {
@@ -430,28 +464,28 @@
   defineOptions({ name: 'DeviceVersion' })
 
   const statusConfig: Record<VersionStatus, { label: string; type: TagProps['type'] }> = {
-    draft: { label: '草稿', type: 'info' },
-    scheduled: { label: '定时发布', type: 'warning' },
-    releasing: { label: '发布中', type: 'warning' },
-    paused: { label: '已暂停', type: 'warning' },
-    published: { label: '已发布', type: 'success' },
-    partial_failed: { label: '部分失败', type: 'danger' },
-    archived: { label: '已归档', type: 'info' }
+    draft: { label: uiText('草稿'), type: 'info' },
+    scheduled: { label: uiText('定时发布'), type: 'warning' },
+    releasing: { label: uiText('发布中'), type: 'warning' },
+    paused: { label: uiText('已暂停'), type: 'warning' },
+    published: { label: uiText('已发布'), type: 'success' },
+    partial_failed: { label: uiText('部分失败'), type: 'danger' },
+    archived: { label: uiText('已归档'), type: 'info' }
   }
   const taskStatusConfig: Record<ReleaseTaskStatus, { label: string; type: TagProps['type'] }> = {
-    scheduled: { label: '待执行', type: 'warning' },
-    releasing: { label: '执行中', type: 'warning' },
-    paused: { label: '已暂停', type: 'warning' },
-    completed: { label: '已完成', type: 'success' },
-    partial_failed: { label: '部分失败', type: 'danger' },
-    cancelled: { label: '已取消', type: 'info' }
+    scheduled: { label: uiText('待执行'), type: 'warning' },
+    releasing: { label: uiText('执行中'), type: 'warning' },
+    paused: { label: uiText('已暂停'), type: 'warning' },
+    completed: { label: uiText('已完成'), type: 'success' },
+    partial_failed: { label: uiText('部分失败'), type: 'danger' },
+    cancelled: { label: uiText('已取消'), type: 'info' }
   }
   const deviceStatusConfig: Record<DeviceUpdateStatus, { label: string; type: TagProps['type'] }> =
     {
-      pending: { label: '等待更新', type: 'info' },
-      downloading: { label: '下载中', type: 'warning' },
-      installed: { label: '已完成', type: 'success' },
-      failed: { label: '失败', type: 'danger' }
+      pending: { label: uiText('等待更新'), type: 'info' },
+      downloading: { label: uiText('下载中'), type: 'warning' },
+      installed: { label: uiText('已完成'), type: 'success' },
+      failed: { label: uiText('失败'), type: 'danger' }
     }
   type StatusTab = 'unpublished' | 'published' | 'archived'
 
@@ -570,16 +604,16 @@
 
   const formRules: FormRules = {
     version: [
-      { required: true, message: '请输入版本号', trigger: 'blur' },
+      { required: true, message: uiText('请输入版本号'), trigger: 'blur' },
       {
         pattern:
           /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/,
-        message: '请输入软件版本号，例如 1.2.3 或 1.2.3-beta.1',
+        message: uiText('请输入软件版本号，例如 1.2.3 或 1.2.3-beta.1'),
         trigger: 'blur'
       }
     ],
-    fileName: [{ required: true, message: '请选择版本文件', trigger: 'change' }],
-    releaseNotes: [{ required: true, message: '请填写更新说明', trigger: 'blur' }]
+    fileName: [{ required: true, message: uiText('请选择版本文件'), trigger: 'change' }],
+    releaseNotes: [{ required: true, message: uiText('请填写更新说明'), trigger: 'blur' }]
   }
 
   const publishSchools = ref<Array<{ id: number; name: string }>>([])
@@ -643,25 +677,25 @@
   )
   const statsCards = computed(() => [
     {
-      label: '最新软件版本',
+      label: uiText('最新软件版本'),
       value: `v${latestSoftware.value?.version ?? '-'}`,
       icon: 'ri:windows-line',
       iconStyle: 'bg-theme'
     },
     {
-      label: '纳管设备',
+      label: uiText('纳管设备'),
       value: `${publishTargets.value.length} 台`,
       icon: 'ri:computer-line',
       iconStyle: 'bg-secondary'
     },
     {
-      label: '待更新设备',
+      label: uiText('待更新设备'),
       value: `${pendingDevices.value} 台`,
       icon: 'ri:download-cloud-2-line',
       iconStyle: 'bg-warning'
     },
     {
-      label: '累计更新成功率',
+      label: uiText('累计更新成功率'),
       value: `${successRate.value}%`,
       icon: 'ri:checkbox-circle-line',
       iconStyle: 'bg-success'
@@ -670,20 +704,20 @@
 
   const statusTabs = computed(() => [
     {
-      label: '未发布',
+      label: uiText('未发布'),
       value: 'unpublished' as const,
       count: versionRecords.value.filter((item) => ['draft', 'scheduled'].includes(item.status))
         .length
     },
     {
-      label: '已发布',
+      label: uiText('已发布'),
       value: 'published' as const,
       count: versionRecords.value.filter((item) =>
         ['releasing', 'paused', 'published', 'partial_failed'].includes(item.status)
       ).length
     },
     {
-      label: '归档',
+      label: uiText('归档'),
       value: 'archived' as const,
       count: versionRecords.value.filter((item) => item.status === 'archived').length
     }
@@ -718,23 +752,23 @@
     { immediate: true }
   )
   const { columns } = useTableColumns<VersionRecord>(() => [
-    { type: 'globalIndex', label: '序号', width: 70, fixed: 'left' },
+    { type: 'globalIndex', label: uiText('序号'), width: 70, fixed: 'left' },
     {
       prop: 'version',
-      label: '版本号',
+      label: uiText('版本号'),
       minWidth: 150,
       fixed: 'left',
       formatter: (row) =>
         h('div', { class: 'version-cell' }, [
           h('strong', {}, `v${row.version}`),
           row.id === latestSoftware.value?.id
-            ? h(ElTag, { size: 'small', type: 'success', effect: 'plain' }, () => '当前')
+            ? h(ElTag, { size: 'small', type: 'success', effect: 'plain' }, () => uiText('当前'))
             : null
         ])
     },
     {
       prop: 'fileName',
-      label: '版本文件',
+      label: uiText('版本文件'),
       minWidth: 270,
       showOverflowTooltip: true,
       formatter: (row) =>
@@ -745,20 +779,20 @@
     },
     {
       prop: 'releaseNotes',
-      label: '更新说明',
+      label: uiText('更新说明'),
       minWidth: 260,
       showOverflowTooltip: true
     },
     {
       prop: 'targetGroups',
-      label: '关联学校',
+      label: uiText('关联学校'),
       minWidth: 180,
       showOverflowTooltip: true,
       formatter: (row) => row.targetGroups?.join('、') || '-'
     },
     {
       prop: 'status',
-      label: '发布状态',
+      label: uiText('发布状态'),
       minWidth: 210,
       formatter: (row) => {
         const scheduledAt = getLatestTask(row.id)?.scheduledAt
@@ -767,33 +801,33 @@
             h(ElTag, { type: statusConfig[row.status].type }, () => statusConfig[row.status].label)
           ]),
           row.status === 'scheduled'
-            ? h('small', {}, `发布时间：${formatDateTime(scheduledAt, '待确认')}`)
+            ? h('small', {}, uiText('发布时间：{0}', formatDateTime(scheduledAt, '待确认')))
             : null
         ])
       }
     },
     {
       prop: 'progress',
-      label: '升级进度',
+      label: uiText('升级进度'),
       minWidth: 190,
       formatter: (row) => {
         const task = getLatestTask(row.id)
         return task?.deviceResults.length
           ? h('span', { class: 'upgrade-progress-text' }, formatUpgradeProgress(task))
-          : h('span', { class: 'text-g-400' }, '尚未发布')
+          : h('span', { class: 'text-g-400' }, uiText('尚未发布'))
       }
     },
-    { prop: 'createdBy', label: '创建人', width: 110 },
+    { prop: 'createdBy', label: uiText('创建人'), width: 110 },
     {
       prop: 'createdAt',
-      label: '创建时间',
+      label: uiText('创建时间'),
       width: 180,
       sortable: true,
       formatter: (row) => formatDateTime(row.createdAt)
     },
     {
       prop: 'operation',
-      label: '操作',
+      label: uiText('操作'),
       width: 300,
       fixed: 'right',
       disabled: true,
@@ -809,60 +843,50 @@
               target: '_blank',
               rel: 'noopener'
             },
-            () => '下载'
+            () => uiText('下载')
           ),
-          h(
-            ElButton,
-            { link: true, type: 'primary', onClick: () => openDetail(row) },
-            () => '详情'
+          h(ElButton, { link: true, type: 'primary', onClick: () => openDetail(row) }, () =>
+            uiText('详情')
           ),
           ['draft', 'published', 'partial_failed'].includes(row.status)
             ? h(
                 ElButton,
                 { link: true, type: 'primary', onClick: () => openPublishDialog(row) },
-                () => (row.status === 'draft' ? '发布' : '新建任务')
+                () => (row.status === 'draft' ? uiText('发布') : uiText('新建任务'))
               )
             : null,
           row.status === 'releasing'
-            ? h(
-                ElButton,
-                { link: true, type: 'warning', onClick: () => handlePause(row) },
-                () => '暂停'
+            ? h(ElButton, { link: true, type: 'warning', onClick: () => handlePause(row) }, () =>
+                uiText('暂停')
               )
             : null,
           row.status === 'paused'
-            ? h(
-                ElButton,
-                { link: true, type: 'primary', onClick: () => handleResume(row) },
-                () => '继续'
+            ? h(ElButton, { link: true, type: 'primary', onClick: () => handleResume(row) }, () =>
+                uiText('继续')
               )
             : null,
           ['scheduled', 'paused'].includes(row.status)
             ? h(
                 ElButton,
                 { link: true, type: 'danger', onClick: () => handleCancelTask(row) },
-                () => '取消任务'
+                () => uiText('取消任务')
               )
             : null,
           ['published', 'partial_failed'].includes(row.status)
-            ? h(
-                ElButton,
-                { link: true, type: 'danger', onClick: () => handleArchive(row) },
-                () => '归档'
+            ? h(ElButton, { link: true, type: 'danger', onClick: () => handleArchive(row) }, () =>
+                uiText('归档')
               )
             : null,
           row.status === 'draft'
-            ? h(
-                ElButton,
-                { link: true, type: 'primary', onClick: () => openEditDialog(row) },
-                () => '编辑'
+            ? h(ElButton, { link: true, type: 'primary', onClick: () => openEditDialog(row) }, () =>
+                uiText('编辑')
               )
             : null,
           row.status === 'draft'
             ? h(
                 ElButton,
                 { link: true, type: 'danger', onClick: () => handleDeleteDraft(row) },
-                () => '删除'
+                () => uiText('删除')
               )
             : null
         ])
@@ -892,7 +916,7 @@
     const total = task.deviceResults.length
     const installed = taskInstalledCount(task)
     const percentage = total ? Math.round((installed / total) * 100) : 0
-    return `${percentage}% / ${installed}/${total} 台`
+    return uiText('{0}% / {1}/{2} 台', percentage, installed, total)
   }
 
   function getDevice(deviceId: number): Device | undefined {
@@ -919,7 +943,7 @@
       await loadPublishTargets()
       await loadVersions()
       applySearch()
-      if (showMessage) ElMessage.success('版本数据已刷新')
+      if (showMessage) ElMessage.success(uiText('版本数据已刷新'))
     } catch (error) {
       showRequestError(error)
     } finally {
@@ -968,13 +992,13 @@
     const file = uploadFile.raw
     if (!file) return
     if (!file.name.toLowerCase().endsWith('.exe')) {
-      ElMessage.warning('请选择当前打包流程生成的 EXE 软件安装包')
+      ElMessage.warning(uiText('请选择当前打包流程生成的 EXE 软件安装包'))
       uploadFiles.value = []
       Object.assign(form, { fileName: '', fileSize: 0 })
       return
     }
     if (!isValidInstallerSize(file.size)) {
-      ElMessage.warning('软件安装包不能为空且不能超过 2 GB')
+      ElMessage.warning(uiText('软件安装包不能为空且不能超过 2 GB'))
       uploadFiles.value = []
       Object.assign(form, { fileName: '', fileSize: 0 })
       return
@@ -1002,9 +1026,9 @@
           item.id !== editingRecord.value?.id &&
           item.version.toLowerCase() === form.version.trim().toLowerCase()
       )
-      if (duplicated) return void ElMessage.warning('该版本号已存在')
+      if (duplicated) return void ElMessage.warning(uiText('该版本号已存在'))
       const file = uploadFiles.value[0]?.raw
-      if (!editingRecord.value && !file) return void ElMessage.warning('请选择版本文件')
+      if (!editingRecord.value && !file) return void ElMessage.warning(uiText('请选择版本文件'))
       const draft = {
         version: form.version.trim(),
         releaseNotes: form.releaseNotes.trim(),
@@ -1015,7 +1039,7 @@
       createDialogVisible.value = false
       activeStatusTab.value = 'unpublished'
       resetSearch()
-      ElMessage.success(editingRecord.value ? '版本草稿已更新' : '版本草稿已保存')
+      ElMessage.success(editingRecord.value ? uiText('版本草稿已更新') : uiText('版本草稿已保存'))
     } catch (error) {
       showRequestError(error)
     } finally {
@@ -1041,14 +1065,14 @@
   async function submitPublish() {
     if (publishing.value || targetsLoading.value || targetsFailed.value || !currentRecord.value)
       return
-    if (!publishForm.schoolIds.length) return void ElMessage.warning('请选择关联学校或全部')
+    if (!publishForm.schoolIds.length) return void ElMessage.warning(uiText('请选择关联学校或全部'))
     const scheduledAt = getScheduledAt()
     if (publishForm.scheduleMode === 'scheduled') {
-      if (!scheduledAt) return void ElMessage.warning('请选择完整的定时下发日期和时间')
+      if (!scheduledAt) return void ElMessage.warning(uiText('请选择完整的定时下发日期和时间'))
       if (scheduledAt.getTime() <= Date.now())
-        return void ElMessage.warning('定时下发时间必须晚于当前时间')
+        return void ElMessage.warning(uiText('定时下发时间必须晚于当前时间'))
       if (scheduledAt.getMinutes() % 5 !== 0)
-        return void ElMessage.warning('定时下发时间须按 5 分钟间隔选择，秒数固定为 00')
+        return void ElMessage.warning(uiText('定时下发时间须按 5 分钟间隔选择，秒数固定为 00'))
     }
     publishing.value = true
     try {
@@ -1062,7 +1086,9 @@
       publishDialogVisible.value = false
       activeStatusTab.value = publishForm.scheduleMode === 'scheduled' ? 'unpublished' : 'published'
       ElMessage.success(
-        publishForm.scheduleMode === 'scheduled' ? '定时更新任务已创建' : '更新任务已开始下发'
+        publishForm.scheduleMode === 'scheduled'
+          ? uiText('定时更新任务已创建')
+          : uiText('更新任务已开始下发')
       )
     } catch (error) {
       showRequestError(error)
@@ -1083,7 +1109,7 @@
   async function handlePause(row: VersionRecord) {
     try {
       await pauseReleaseTask(row.id)
-      ElMessage.success('发布任务已暂停，不再向新设备下发')
+      ElMessage.success(uiText('发布任务已暂停，不再向新设备下发'))
     } catch (error) {
       showRequestError(error)
     }
@@ -1092,7 +1118,7 @@
   async function handleResume(row: VersionRecord) {
     try {
       await resumeReleaseTask(row.id)
-      ElMessage.success('发布任务已继续执行')
+      ElMessage.success(uiText('发布任务已继续执行'))
     } catch (error) {
       showRequestError(error)
     }
@@ -1102,7 +1128,7 @@
     if (!currentRecord.value) return
     try {
       currentRecord.value = await retryDeviceUpdate(currentRecord.value.id, deviceId)
-      ElMessage.success('已重新加入更新队列')
+      ElMessage.success(uiText('已重新加入更新队列'))
     } catch (error) {
       showRequestError(error)
     }
@@ -1111,12 +1137,12 @@
   async function handleCancelTask(row: VersionRecord) {
     try {
       await ElMessageBox.confirm(
-        '取消后不会再向未开始更新的设备下发；已经完成更新的设备不会回滚。',
-        `取消版本 ${row.version} 的发布任务`,
+        uiText('取消后不会再向未开始更新的设备下发；已经完成更新的设备不会回滚。'),
+        uiText('取消版本 {0} 的发布任务', row.version),
         { type: 'warning' }
       )
       await cancelReleaseTask(row.id)
-      ElMessage.success('发布任务已取消')
+      ElMessage.success(uiText('发布任务已取消'))
     } catch (error) {
       if (error !== 'cancel' && error !== 'close') showRequestError(error)
     }
@@ -1124,11 +1150,15 @@
 
   async function handleDeleteDraft(row: VersionRecord) {
     try {
-      await ElMessageBox.confirm(`删除后将无法恢复版本“${row.version}”的草稿。`, '删除草稿', {
-        type: 'warning'
-      })
+      await ElMessageBox.confirm(
+        uiText('删除后将无法恢复版本“{0}”的草稿。', row.version),
+        uiText('删除草稿'),
+        {
+          type: 'warning'
+        }
+      )
       await deleteVersionDraft(row.id)
-      ElMessage.success('版本草稿已删除')
+      ElMessage.success(uiText('版本草稿已删除'))
     } catch (error) {
       if (error !== 'cancel' && error !== 'close') showRequestError(error)
     }
@@ -1137,13 +1167,13 @@
   async function handleArchive(row: VersionRecord) {
     try {
       await ElMessageBox.confirm(
-        `归档后版本“${row.version}”不能再新建发布任务，已安装设备不会回滚。`,
-        '归档版本',
+        uiText('归档后版本“{0}”不能再新建发布任务，已安装设备不会回滚。', row.version),
+        uiText('归档版本'),
         { type: 'warning' }
       )
       await archiveVersion(row.id)
       activeStatusTab.value = 'archived'
-      ElMessage.success('版本已归档')
+      ElMessage.success(uiText('版本已归档'))
     } catch (error) {
       if (error !== 'cancel' && error !== 'close') showRequestError(error)
     }
@@ -1154,7 +1184,7 @@
       ? String(error.response?.data?.message || error.message)
       : error instanceof Error
         ? error.message
-        : '操作失败，请稍后重试'
+        : uiText('操作失败，请稍后重试')
     ElMessage.error(message)
   }
 

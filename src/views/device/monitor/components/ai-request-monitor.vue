@@ -4,9 +4,11 @@
       :title="
         available
           ? device.state === 'offline'
-            ? '设备已离线，以下为历史模拟请求。'
-            : '以下为独立调优样本，图表由下方全部样本统计，不代表今日全部调用。问题、回答及引用内容均为演示。'
-          : '等待接入 AI 请求日志，暂无调用趋势或问答记录。'
+            ? uiText('设备已离线，以下为历史模拟请求。')
+            : uiText(
+                '以下为独立调优样本，图表由下方全部样本统计，不代表今日全部调用。问题、回答及引用内容均为演示。'
+              )
+          : uiText('等待接入 AI 请求日志，暂无调用趋势或问答记录。')
       "
       type="info"
       :closable="false"
@@ -17,36 +19,38 @@
         ><div class="tuning-stat"
           ><span>{{ item.label }}</span
           ><strong>{{ available ? item.value : '—' }}</strong
-          ><small>{{ available ? item.note : '等待日志上报' }}</small></div
+          ><small>{{ available ? item.note : uiText('等待日志上报') }}</small></div
         ></ElCol
       >
       <ElCol :xs="24" :sm="24" :md="12" :lg="12" :xl="12"
         ><ElCard shadow="never"
-          ><h3>请求结果分布 · 次</h3
+          ><h3>{{ uiText('请求结果分布 · 次') }}</h3
           ><ArtLineChart
             v-if="available"
             :data="requestSeries"
             :x-axis-data="times"
             :show-legend="true"
-            height="240px" /><ElEmpty v-else description="暂无请求数据" /></ElCard
+            height="240px" /><ElEmpty v-else :description="uiText('暂无请求数据')" /></ElCard
       ></ElCol>
       <ElCol :xs="24" :sm="24" :md="12" :lg="12" :xl="12"
         ><ElCard shadow="never"
-          ><h3>请求耗时 · ms</h3
+          ><h3>{{ uiText('请求耗时 · ms') }}</h3
           ><ArtLineChart
             v-if="available"
             :data="latencySeries"
             :x-axis-data="times"
             :show-legend="true"
-            height="240px" /><ElEmpty v-else description="暂无耗时数据" /></ElCard
+            height="240px" /><ElEmpty v-else :description="uiText('暂无耗时数据')" /></ElCard
       ></ElCol>
       <ElCol :span="24">
         <ElCard shadow="never" class="token-card">
           <div class="token-heading"
             ><div
-              ><h3>Token 使用情况 · 每次请求</h3
-              ><p>输入包含系统提示、对话上下文和检索片段；输出为模型生成内容。</p></div
-            ><ElTag type="info">演示用量</ElTag></div
+              ><h3>{{ uiText('Token 使用情况 · 每次请求') }}</h3
+              ><p>{{
+                uiText('输入包含系统提示、对话上下文和检索片段；输出为模型生成内容。')
+              }}</p></div
+            ><ElTag type="info">{{ uiText('演示用量') }}</ElTag></div
           >
           <ElRow :gutter="10" class="token-summary">
             <ElCol
@@ -71,33 +75,35 @@
             :smooth="false"
             height="260px"
           />
-          <ElEmpty v-else description="暂无 Token 使用数据" />
-          <p class="chart-note"
-            >失败且未返回 Token 用量的请求在图中记为 0，仅用于保持请求时间轴完整。</p
-          >
+          <ElEmpty v-else :description="uiText('暂无 Token 使用数据')" />
+          <p class="chart-note">{{
+            uiText('失败且未返回 Token 用量的请求在图中记为 0，仅用于保持请求时间轴完整。')
+          }}</p>
         </ElCard>
       </ElCol>
     </ElRow>
     <ElCard shadow="never">
       <div class="toolbar"
         ><h3
-          >请求记录 <small>{{ filtered.length }} 条</small></h3
+          >{{ uiText('请求记录') }} <small>{{ uiText('{0} 条', filtered.length) }}</small></h3
         ><div class="filters"
           ><ElButton :disabled="!filtered.length" @click="exportRecords"
-            ><ArtSvgIcon icon="ri:download-line" />导出调优记录</ElButton
+            ><ArtSvgIcon icon="ri:download-line" />{{ uiText('导出调优记录') }}</ElButton
           ><ElInput
             v-model="keyword"
             clearable
-            placeholder="搜索请求 ID、问题、回答、知识库"
-            aria-label="搜索请求记录" /><ElSelect v-model="status" aria-label="请求状态"
-            ><ElOption label="全部状态" value="all" /><ElOption
-              label="成功"
-              value="success" /><ElOption label="失败" value="failed" /></ElSelect></div
+            :placeholder="uiText('搜索请求 ID、问题、回答、知识库')"
+            :aria-label="uiText('搜索请求记录')" /><ElSelect
+            v-model="status"
+            :aria-label="uiText('请求状态')"
+            ><ElOption :label="uiText('全部状态')" value="all" /><ElOption
+              :label="uiText('成功')"
+              value="success" /><ElOption :label="uiText('失败')" value="failed" /></ElSelect></div
       ></div>
       <ElTable
         :data="filtered"
         row-key="id"
-        empty-text="暂无匹配的请求记录"
+        :empty-text="uiText('暂无匹配的请求记录')"
         :expand-row-keys="expanded"
         @expand-change="onExpand"
       >
@@ -105,20 +111,27 @@
           ><template #default="{ row }"
             ><div class="request-detail">
               <ElDescriptions :column="1" border size="small"
-                ><ElDescriptionsItem label="请求 ID">{{ row.id }}</ElDescriptionsItem
-                ><ElDescriptionsItem label="模型 / 提示词版本"
+                ><ElDescriptionsItem :label="uiText('请求 ID')">{{ row.id }}</ElDescriptionsItem
+                ><ElDescriptionsItem :label="uiText('模型 / 提示词版本')"
                   >museum-assistant-demo / prompt-v3</ElDescriptionsItem
-                ><ElDescriptionsItem label="耗时分解"
-                  >检索 {{ row.retrieval }} ms · 生成 {{ row.total - row.retrieval }} ms · 总计
-                  {{ row.total }} ms</ElDescriptionsItem
-                ><ElDescriptionsItem label="Token 用量">{{
+                ><ElDescriptionsItem :label="uiText('耗时分解')">{{
+                  uiText(
+                    '检索 {0} ms · 生成 {1} ms · 总计 {2} ms',
+                    row.retrieval,
+                    row.total - row.retrieval,
+                    row.total
+                  )
+                }}</ElDescriptionsItem
+                ><ElDescriptionsItem :label="uiText('Token 用量')">{{
                   row.tokens === null
-                    ? '失败请求未返回用量'
-                    : `输入 ${row.tokens[0]} / 输出 ${row.tokens[1]}`
+                    ? uiText('失败请求未返回用量')
+                    : uiText('输入 {0} / 输出 {1}', row.tokens[0], row.tokens[1])
                 }}</ElDescriptionsItem></ElDescriptions
               >
-              <h4>问题</h4><p class="text-block">{{ row.question }}</p
-              ><h4>回答</h4><p class="text-block">{{ row.answer || '未生成回答' }}</p>
+              <h4>{{ uiText('问题') }}</h4
+              ><p class="text-block">{{ row.question }}</p
+              ><h4>{{ uiText('回答') }}</h4
+              ><p class="text-block">{{ row.answer || uiText('未生成回答') }}</p>
               <ElAlert
                 v-if="row.error"
                 :title="row.error"
@@ -126,53 +139,69 @@
                 :closable="false"
                 show-icon
               />
-              <h4>引用知识库与片段</h4
-              ><ElEmpty v-if="!row.sources.length" description="未引用知识库" :image-size="48" />
+              <h4>{{ uiText('引用知识库与片段') }}</h4
+              ><ElEmpty
+                v-if="!row.sources.length"
+                :description="uiText('未引用知识库')"
+                :image-size="48"
+              />
               <div v-for="source in row.sources" :key="source.chunk" class="citation"
                 ><div class="toolbar"
                   ><strong>{{ source.kb }} / {{ source.document }}</strong
-                  ><ElTag size="small">{{ source.used ? '已引用' : '已检索 · 未引用' }}</ElTag></div
-                ><small
-                  >{{ source.chunk }} · 版本 {{ source.version }} · 检索相似度
-                  {{ source.score }}（非答案正确率）</small
+                  ><ElTag size="small">{{
+                    source.used ? uiText('已引用') : uiText('已检索 · 未引用')
+                  }}</ElTag></div
+                ><small>{{
+                  uiText(
+                    '{0} · 版本 {1} · 检索相似度 {2}（非答案正确率）',
+                    source.chunk,
+                    source.version,
+                    source.score
+                  )
+                }}</small
                 ><p>{{ source.text }}</p></div
               >
             </div></template
           ></ElTableColumn
         >
-        <ElTableColumn prop="time" label="请求时间（示例）" width="165" /><ElTableColumn
+        <ElTableColumn prop="time" :label="uiText('请求时间（示例）')" width="165" /><ElTableColumn
           prop="id"
-          label="请求 ID"
+          :label="uiText('请求 ID')"
           width="155"
         />
         <ElTableColumn
           prop="question"
-          label="问题"
+          :label="uiText('问题')"
           min-width="210"
           show-overflow-tooltip
-        /><ElTableColumn prop="answer" label="回答" min-width="240" show-overflow-tooltip />
-        <ElTableColumn label="知识库" min-width="160"
+        /><ElTableColumn
+          prop="answer"
+          :label="uiText('回答')"
+          min-width="240"
+          show-overflow-tooltip
+        />
+        <ElTableColumn :label="uiText('知识库')" min-width="160"
           ><template #default="{ row }">{{
-            row.sources.map((s: Source) => s.kb).join('、') || '无命中'
+            row.sources.map((s: Source) => s.kb).join('、') || uiText('无命中')
           }}</template></ElTableColumn
         >
-        <ElTableColumn label="耗时" width="100"
+        <ElTableColumn :label="uiText('耗时')" width="100"
           ><template #default="{ row }">{{ row.total }} ms</template></ElTableColumn
         >
-        <ElTableColumn label="状态" width="90"
+        <ElTableColumn :label="uiText('状态')" width="90"
           ><template #default="{ row }"
             ><ElTag :type="row.status === 'success' ? 'success' : 'danger'">{{
-              row.status === 'success' ? '成功' : '失败'
+              row.status === 'success' ? uiText('成功') : uiText('失败')
             }}</ElTag></template
           ></ElTableColumn
         >
-        <ElTableColumn label="操作" width="100" fixed="right"
+        <ElTableColumn :label="uiText('操作')" width="100" fixed="right"
           ><template #default="{ row }"
             ><ElButton
               link
               type="primary"
               @click="expanded = expanded.includes(row.id) ? [] : [row.id]"
-              >{{ expanded.includes(row.id) ? '收起' : '查看详情' }}</ElButton
+              >{{ expanded.includes(row.id) ? uiText('收起') : uiText('查看详情') }}</ElButton
             ></template
           ></ElTableColumn
         >
@@ -181,6 +210,7 @@
   </section>
 </template>
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { computed, ref, watch } from 'vue'
   import ArtLineChart from '@/components/core/charts/art-line-chart/index.vue'
   const props = defineProps<{ device: { id: number; realDevice?: boolean; state: string } }>()
@@ -278,19 +308,19 @@
   const times = samples.map((row) => row.time.split(' ')[1])
   const requestSeries = computed(() =>
     ['success', 'failed'].map((state) => ({
-      name: state === 'success' ? '成功' : '失败',
+      name: state === 'success' ? uiText('成功') : uiText('失败'),
       data: logs.value.map((row) => (row.status === state ? 1 : 0))
     }))
   )
   const latencySeries = computed(() => [
-    { name: '请求总耗时（含超时）', data: logs.value.map((row) => row.total) },
-    { name: '知识检索耗时', data: logs.value.map((row) => row.retrieval) }
+    { name: uiText('请求总耗时（含超时）'), data: logs.value.map((row) => row.total) },
+    { name: uiText('知识检索耗时'), data: logs.value.map((row) => row.retrieval) }
   ])
   const tokenSeries = computed(() => [
-    { name: '输入 Token', data: logs.value.map((row) => row.tokens?.[0] ?? 0) },
-    { name: '输出 Token', data: logs.value.map((row) => row.tokens?.[1] ?? 0) },
+    { name: uiText('输入 Token'), data: logs.value.map((row) => row.tokens?.[0] ?? 0) },
+    { name: uiText('输出 Token'), data: logs.value.map((row) => row.tokens?.[1] ?? 0) },
     {
-      name: '总 Token',
+      name: uiText('总 Token'),
       data: logs.value.map((row) => (row.tokens ? row.tokens[0] + row.tokens[1] : 0))
     }
   ])
@@ -299,10 +329,13 @@
     const input = measured.reduce((sum, row) => sum + (row.tokens?.[0] ?? 0), 0)
     const output = measured.reduce((sum, row) => sum + (row.tokens?.[1] ?? 0), 0)
     return [
-      { label: '累计输入', value: `${input} Token` },
-      { label: '累计输出', value: `${output} Token` },
-      { label: '累计总量', value: `${input + output} Token` },
-      { label: '平均每次', value: `${Math.round((input + output) / measured.length)} Token` }
+      { label: uiText('累计输入'), value: `${input} Token` },
+      { label: uiText('累计输出'), value: `${output} Token` },
+      { label: uiText('累计总量'), value: `${input + output} Token` },
+      {
+        label: uiText('平均每次'),
+        value: `${Math.round((input + output) / measured.length)} Token`
+      }
     ]
   })
   const tuningStats = computed(() => {
@@ -310,21 +343,21 @@
     const noHit = success.filter((row) => !row.sources.length).length
     return [
       {
-        label: '平均响应耗时',
+        label: uiText('平均响应耗时'),
         value: `${Math.round(samples.reduce((sum, row) => sum + row.total, 0) / samples.length)} ms`,
-        note: '包含超时请求'
+        note: uiText('包含超时请求')
       },
       {
-        label: '请求失败率',
+        label: uiText('请求失败率'),
         value: `${Math.round((samples.filter((row) => row.status === 'failed').length / samples.length) * 100)}%`,
-        note: '失败 / 全部样本'
+        note: uiText('失败 / 全部样本')
       },
       {
-        label: '知识库无命中率',
+        label: uiText('知识库无命中率'),
         value: `${Math.round((noHit / success.length) * 100)}%`,
-        note: '成功回答中的无引用样本'
+        note: uiText('成功回答中的无引用样本')
       },
-      { label: '用户满意度', value: '67%', note: '2 个有帮助 / 3 个已反馈' }
+      { label: uiText('用户满意度'), value: '67%', note: uiText('2 个有帮助 / 3 个已反馈') }
     ]
   })
   function exportRecords() {

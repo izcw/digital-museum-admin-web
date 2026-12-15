@@ -10,6 +10,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   type SearchForm = Api.SystemManage.LoginLogSearchParams & { daterange?: string[] }
   const props = defineProps<{ modelValue: SearchForm }>()
   const emit = defineEmits<{
@@ -24,48 +25,48 @@
   })
   const formItems = computed(() => [
     {
-      label: '关键字',
+      label: uiText('关键字'),
       key: 'keyword',
       type: 'input',
-      placeholder: '访问编号或用户名',
+      placeholder: uiText('访问编号或用户名'),
       clearable: true
     },
     {
-      label: '访问事件',
+      label: uiText('访问事件'),
       key: 'event',
       type: 'select',
       props: {
         clearable: true,
-        placeholder: '全部事件',
+        placeholder: uiText('全部事件'),
         options: [
-          { label: '登录', value: 'LOGIN' },
-          { label: '退出', value: 'LOGOUT' }
+          { label: uiText('登录'), value: 'LOGIN' },
+          { label: uiText('退出'), value: 'LOGOUT' }
         ]
       }
     },
     {
-      label: '状态',
+      label: uiText('状态'),
       key: 'status',
       type: 'select',
       props: {
         clearable: true,
-        placeholder: '全部状态',
+        placeholder: uiText('全部状态'),
         options: [
-          { label: '成功', value: 'success' },
-          { label: '失败', value: 'failure' }
+          { label: uiText('成功'), value: 'success' },
+          { label: uiText('失败'), value: 'failure' }
         ]
       }
     },
     {
-      label: '访问日期',
+      label: uiText('访问日期'),
       key: 'daterange',
       type: 'datetime',
       props: {
         style: { width: '100%' },
         type: 'daterange',
-        rangeSeparator: '至',
-        startPlaceholder: '开始日期',
-        endPlaceholder: '结束日期',
+        rangeSeparator: uiText('至'),
+        startPlaceholder: uiText('开始日期'),
+        endPlaceholder: uiText('结束日期'),
         valueFormat: 'YYYY-MM-DD'
       }
     }

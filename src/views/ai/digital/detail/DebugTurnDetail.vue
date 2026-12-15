@@ -1,6 +1,6 @@
 <template>
-  <section class="debug-turn-detail" aria-label="本轮问答详情">
-    <h3>问答详情</h3>
+  <section class="debug-turn-detail" :aria-label="uiText('本轮问答详情')">
+    <h3>{{ uiText('问答详情') }}</h3>
     <TurnDetail
       v-if="record"
       :key="record.id"
@@ -13,16 +13,18 @@
     <GuideTurnTimeline v-else-if="live" :live="live" :trace="{ analytics: liveMetrics }" />
     <template v-else>
       <p role="status">{{
-        pending ? '等待本轮问答数据…' : '提交提问或讲解稿后可查看本轮分析。'
+        pending ? uiText('等待本轮问答数据…') : uiText('提交提问或讲解稿后可查看本轮分析。')
       }}</p>
     </template>
     <p v-if="archiveFailed" role="status"
-      >归档详情暂未取得。<button type="button" @click="attempt++">重新读取</button></p
+      >{{ uiText('归档详情暂未取得。')
+      }}<button type="button" @click="attempt++">{{ uiText('重新读取') }}</button></p
     >
   </section>
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import GuideTurnTimeline from '@/guide-sdk/GuideTurnTimeline.vue'
   import type { TurnAnalytics } from '@/guide-sdk/analysis'
   import type { LiveTurnClock } from '@/guide-sdk/turnTimeline'

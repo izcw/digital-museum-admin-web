@@ -9,7 +9,9 @@
     <ElCard class="art-table-card">
       <ArtTableHeader v-model:columns="columnChecks" :loading="loading" @refresh="refreshData">
         <template #left
-          ><ElButton v-if="canManage" v-ripple @click="showDialog()">新增学校</ElButton></template
+          ><ElButton v-if="canManage" v-ripple @click="showDialog()">{{
+            uiText('新增学校')
+          }}</ElButton></template
         >
       </ArtTableHeader>
       <ArtTable
@@ -19,8 +21,8 @@
         :pagination="pagination"
         :empty-text="
           hasSearch
-            ? '没有匹配的学校，请调整条件或重置筛选'
-            : '尚未添加学校，点击上方新增学校开始添加'
+            ? uiText('没有匹配的学校，请调整条件或重置筛选')
+            : uiText('尚未添加学校，点击上方新增学校开始添加')
         "
         @pagination:size-change="handleSizeChange"
         @pagination:current-change="handleCurrentChange"
@@ -40,6 +42,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import { $t, uiText } from '@/locales'
   import { ElButton, ElMessage, ElMessageBox, ElTag } from 'element-plus'
   import { useUserStore } from '@/store/modules/user'
   import { useTable } from '@/hooks/core/useTable'
@@ -64,28 +67,32 @@
   const searchItems = computed(() => [
     {
       key: 'name',
-      label: '学校名称',
+      label: uiText('学校名称'),
       type: 'input',
-      props: { clearable: true, placeholder: '请输入学校名称' }
+      props: { clearable: true, placeholder: uiText('请输入学校名称') }
     },
     {
       key: 'code',
-      label: '学校编码',
+      label: uiText('学校编码'),
       type: 'input',
-      props: { clearable: true, placeholder: '请输入学校编码' }
+      props: { clearable: true, placeholder: uiText('请输入学校编码') }
     },
     {
       key: 'region',
-      label: '所在地区',
+      label: uiText('所在地区'),
       type: 'input',
-      props: { clearable: true, placeholder: '请输入所在地区' }
+      props: { clearable: true, placeholder: uiText('请输入所在地区') }
     },
 
     {
       key: 'status',
-      label: '状态',
+      label: uiText('状态'),
       type: 'select',
-      props: { clearable: true, placeholder: '请选择状态', options: statusOptions }
+      props: {
+        clearable: true,
+        placeholder: uiText('请选择状态'),
+        options: statusOptions.map((option) => ({ ...option, label: uiText(option.label) }))
+      }
     }
   ])
 
@@ -115,52 +122,50 @@
       apiFn: listSchools,
       apiParams: { current: 1, size: 20 },
       columnsFactory: () => [
-        { type: 'index', width: 70, label: '序号' },
-        { prop: 'name', label: '学校名称', minWidth: 240 },
-        { prop: 'code', label: '学校编码', minWidth: 120 },
-        { prop: 'region', label: '所在地区', minWidth: 160 },
-        { prop: 'address', label: '学校地址', minWidth: 240 },
+        { type: 'index', width: 70, label: uiText('序号') },
+        { prop: 'name', label: uiText('学校名称'), minWidth: 240 },
+        { prop: 'code', label: uiText('学校编码'), minWidth: 120 },
+        { prop: 'region', label: uiText('所在地区'), minWidth: 160 },
+        { prop: 'address', label: uiText('学校地址'), minWidth: 240 },
         {
           prop: 'adminCount',
-          label: '管理员数量',
+          label: uiText('管理员数量'),
           width: 120,
           formatter: (row) => row.adminCount
         },
         {
           prop: 'status',
-          label: '状态',
+          label: uiText('状态'),
           width: 100,
           formatter: (row) =>
             h(ElTag, { type: row.status === 'enabled' ? 'success' : 'info' }, () =>
-              row.status === 'enabled' ? '启用' : '停用'
+              row.status === 'enabled' ? uiText('启用') : uiText('停用')
             )
         },
-        { prop: 'remark', label: '备注', minWidth: 180 },
+        { prop: 'remark', label: uiText('备注'), minWidth: 180 },
         {
           prop: 'createTime',
-          label: '创建时间',
+          label: uiText('创建时间'),
           minWidth: 180,
           sortable: true,
           formatter: (row) => formatDateTime(row.createTime)
         },
         {
           prop: 'updateTime',
-          label: '更新时间',
+          label: uiText('更新时间'),
           minWidth: 180,
           sortable: true,
           formatter: (row) => formatDateTime(row.updateTime)
         },
         {
           prop: 'operation',
-          label: '操作',
+          label: uiText('操作'),
           width: 270,
           fixed: 'right',
           formatter: (row) =>
             h('div', { class: 'flex items-center' }, [
-              h(
-                ElButton,
-                { link: true, type: 'primary', onClick: () => showDetail(row) },
-                () => '查看详情'
+              h(ElButton, { link: true, type: 'primary', onClick: () => showDetail(row) }, () =>
+                uiText('查看详情')
               ),
               h(
                 ElButton,
@@ -170,7 +175,7 @@
                   disabled: !canManage.value,
                   onClick: () => showDialog(row)
                 },
-                () => '编辑'
+                () => uiText('编辑')
               ),
               h(
                 ElButton,
@@ -180,7 +185,7 @@
                   disabled: !canManage.value,
                   onClick: () => toggleStatus(row)
                 },
-                () => (row.status === 'enabled' ? '停用' : '启用')
+                () => (row.status === 'enabled' ? $t('common.disable') : $t('common.enable'))
               ),
               h(
                 ElButton,
@@ -188,10 +193,10 @@
                   link: true,
                   type: 'danger',
                   disabled: !canManage.value || row.status === 'enabled',
-                  title: row.status === 'enabled' ? '请先停用学校' : '',
+                  title: row.status === 'enabled' ? uiText('请先停用学校') : '',
                   onClick: () => handleDelete(row)
                 },
-                () => '删除'
+                () => uiText('删除')
               )
             ])
         }
@@ -223,7 +228,7 @@
       dialogVisible.value = false
       if (currentRow.value) await refreshUpdate()
       else await refreshCreate()
-      ElMessage.success('学校已保存')
+      ElMessage.success(uiText('学校已保存'))
     } catch (error) {
       ElMessage.error(schoolError(error))
     } finally {
@@ -231,15 +236,22 @@
     }
   }
   async function toggleStatus(row: School) {
-    const action = row.status === 'enabled' ? '停用' : '启用'
+    const action = row.status === 'enabled' ? $t('common.disable') : $t('common.enable')
     try {
       await ElMessageBox.confirm(
-        `确定${action}“${row.name}”吗？${row.status === 'enabled' ? '停用后所属管理员无法登录，已有会话将失效。' : '启用后，启用状态的管理员可重新登录。'}`,
-        `${action}学校`,
+        uiText(
+          '确定{0}“{1}”吗？{2}',
+          action,
+          row.name,
+          row.status === 'enabled'
+            ? uiText('停用后所属管理员无法登录，已有会话将失效。')
+            : uiText('启用后，启用状态的管理员可重新登录。')
+        ),
+        uiText('{0}学校', action),
         {
           type: 'warning',
-          confirmButtonText: `确定${action}`,
-          cancelButtonText: '取消'
+          confirmButtonText: uiText('确定{0}', action),
+          cancelButtonText: uiText('取消')
         }
       )
     } catch {
@@ -248,7 +260,7 @@
     try {
       await saveSchool({ status: row.status === 'enabled' ? 'disabled' : 'enabled' }, row.id)
       await refreshUpdate()
-      ElMessage.success(`已${action}`)
+      ElMessage.success(row.status === 'enabled' ? uiText('已停用') : uiText('已启用'))
     } catch (error) {
       ElMessage.error(schoolError(error))
     }
@@ -256,9 +268,9 @@
   async function handleDelete(row: School) {
     try {
       await ElMessageBox.confirm(
-        `确定删除已停用的学校“${row.name}”吗？有关联的管理员或设备时将无法删除。`,
-        '删除学校',
-        { type: 'warning', confirmButtonText: '确定删除', cancelButtonText: '取消' }
+        uiText('确定删除已停用的学校“{0}”吗？有关联的管理员或设备时将无法删除。', row.name),
+        uiText('删除学校'),
+        { type: 'warning', confirmButtonText: uiText('确定删除'), cancelButtonText: uiText('取消') }
       )
     } catch {
       return
@@ -266,9 +278,9 @@
     try {
       await removeSchool(row.id)
       await refreshRemove()
-      ElMessage.success('学校已删除')
+      ElMessage.success(uiText('学校已删除'))
     } catch (error) {
-      ElMessage.error(schoolError(error, '学校删除失败'))
+      ElMessage.error(schoolError(error, uiText('学校删除失败')))
     }
   }
 

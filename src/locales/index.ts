@@ -2,11 +2,10 @@
  * 国际化配置
  *
  * 基于 vue-i18n 实现的多语言国际化解决方案。
- * 支持中文和英文切换，自动从本地存储恢复用户的语言偏好。
+ * 支持简体中文、繁体中文（粤语）和英语，自动恢复用户的语言偏好。
  *
  * ## 主要功能
  *
- * - 多语言支持 - 支持中文（简体）和英文两种语言
  * - 语言切换 - 运行时动态切换语言，无需刷新页面
  * - 持久化存储 - 自动保存和恢复用户的语言偏好
  * - 全局注入 - 在任何组件中都可以使用 $t 函数进行翻译
@@ -15,6 +14,7 @@
  * ## 支持的语言
  *
  * - zh: 简体中文
+ * - yue-HK: 繁體中文（粵語）
  * - en: English
  *
  * @module locales
@@ -27,31 +27,14 @@ import { LanguageEnum } from '@/enums/appEnum'
 import { getSystemStorage } from '@/utils/storage'
 import { StorageKeyManager } from '@/utils/storage/storage-key-manager'
 
-// 同步导入语言文件
-import enMessages from './langs/en.json'
-import zhMessages from './langs/zh.json'
+import { messages } from './messages'
+export { uiText } from './labels'
+export { languageOptions } from './languages'
 
 /**
  * 存储键管理器实例
  */
 const storageKeyManager = new StorageKeyManager()
-
-/**
- * 语言消息对象
- */
-const messages = {
-  [LanguageEnum.EN]: enMessages,
-  [LanguageEnum.ZH]: zhMessages
-}
-
-/**
- * 语言选项列表
- * 用于语言切换下拉框
- */
-export const languageOptions = [
-  { value: LanguageEnum.ZH, label: '简体中文' },
-  { value: LanguageEnum.EN, label: 'English' }
-]
 
 /**
  * 从存储中获取语言设置

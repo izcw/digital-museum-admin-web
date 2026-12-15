@@ -26,17 +26,17 @@
             v-model="searchForm.keyword"
             clearable
             :prefix-icon="Search"
-            placeholder="搜索设备名称、编号或序列号"
+            :placeholder="uiText('搜索设备名称、编号或序列号')"
             @keyup.enter="handleSearch"
           />
           <ElSelect
             v-model="searchForm.schoolId"
             clearable
             filterable
-            placeholder="全部学校"
+            :placeholder="uiText('全部学校')"
             :loading="schoolsLoading"
           >
-            <ElOption label="未关联学校" :value="0" />
+            <ElOption :label="uiText('未关联学校')" :value="0" />
             <ElOption
               v-for="school in deviceSchools"
               :key="school.id"
@@ -44,7 +44,7 @@
               :value="school.id"
             />
           </ElSelect>
-          <ElSelect v-model="searchForm.modelId" clearable placeholder="全部型号">
+          <ElSelect v-model="searchForm.modelId" clearable :placeholder="uiText('全部型号')">
             <ElOption
               v-for="item in deviceModels"
               :key="item.id"
@@ -52,19 +52,28 @@
               :value="item.id"
             />
           </ElSelect>
-          <ElSelect v-model="searchForm.tagId" clearable filterable placeholder="全部标签">
+          <ElSelect
+            v-model="searchForm.tagId"
+            clearable
+            filterable
+            :placeholder="uiText('全部标签')"
+          >
             <ElOption v-for="tag in deviceTags" :key="tag.id" :label="tag.name" :value="tag.id" />
           </ElSelect>
-          <ElSelect v-model="searchForm.onlineStatus" clearable placeholder="全部在线状态">
-            <ElOption label="在线" value="online" />
-            <ElOption label="离线" value="offline" />
-            <ElOption label="未激活" value="unknown" />
+          <ElSelect
+            v-model="searchForm.onlineStatus"
+            clearable
+            :placeholder="uiText('全部在线状态')"
+          >
+            <ElOption :label="uiText('在线')" value="online" />
+            <ElOption :label="uiText('离线')" value="offline" />
+            <ElOption :label="uiText('未激活')" value="unknown" />
           </ElSelect>
         </div>
         <div class="filter-actions">
-          <ElButton type="primary" @click="handleSearch">查询</ElButton>
-          <ElButton @click="handleReset">重置</ElButton>
-          <ElButton v-ripple @click="openDialog('add')">新增设备</ElButton>
+          <ElButton type="primary" @click="handleSearch">{{ uiText('查询') }}</ElButton>
+          <ElButton @click="handleReset">{{ uiText('重置') }}</ElButton>
+          <ElButton v-ripple @click="openDialog('add')">{{ uiText('新增设备') }}</ElButton>
         </div>
       </div>
     </ElCard>
@@ -84,7 +93,9 @@
               </template>
             </ElImage>
 
-            <span v-if="item.status === 'disabled'" class="disabled-mask">停用</span>
+            <span v-if="item.status === 'disabled'" class="disabled-mask">{{
+              uiText('停用')
+            }}</span>
           </div>
 
           <div class="device-content">
@@ -97,30 +108,32 @@
                 trigger="click"
                 @command="(command: string) => handleCommand(command, item)"
               >
-                <button class="more-button" aria-label="更多操作">
+                <button class="more-button" :aria-label="uiText('更多操作')">
                   <ArtSvgIcon icon="ri:more-2-fill" />
                 </button>
                 <template #dropdown>
                   <ElDropdownMenu>
                     <ElDropdownItem command="monitor">
-                      <ArtSvgIcon icon="ri:dashboard-3-line" class="mr-2" />设备监控
+                      <ArtSvgIcon icon="ri:dashboard-3-line" class="mr-2" />{{ uiText('设备监控') }}
                     </ElDropdownItem>
                     <ElDropdownItem command="detail">
-                      <ArtSvgIcon icon="ri:eye-line" class="mr-2" />查看详情
+                      <ArtSvgIcon icon="ri:eye-line" class="mr-2" />{{ uiText('查看详情') }}
                     </ElDropdownItem>
                     <ElDropdownItem command="edit">
-                      <ArtSvgIcon icon="ri:edit-2-line" class="mr-2" />编辑设备
+                      <ArtSvgIcon icon="ri:edit-2-line" class="mr-2" />{{ uiText('编辑设备') }}
                     </ElDropdownItem>
                     <ElDropdownItem
                       v-if="item.id >= 1_000_000_000"
                       command="reset-connection"
                       divided
                     >
-                      <ArtSvgIcon icon="ri:key-2-line" class="mr-2" />重置设备连接
+                      <ArtSvgIcon icon="ri:key-2-line" class="mr-2" />{{ uiText('重置设备连接') }}
                     </ElDropdownItem>
                     <ElDropdownItem command="delete" divided>
                       <span class="text-danger">
-                        <ArtSvgIcon icon="ri:delete-bin-4-line" class="mr-2" />删除设备
+                        <ArtSvgIcon icon="ri:delete-bin-4-line" class="mr-2" />{{
+                          uiText('删除设备')
+                        }}
                       </span>
                     </ElDropdownItem>
                   </ElDropdownMenu>
@@ -131,12 +144,14 @@
             <div class="device-meta">
               <div
                 ><ArtSvgIcon icon="ri:school-line" /><span :title="item.schoolName">{{
-                  item.schoolName || '未关联学校'
+                  item.schoolName || uiText('未关联学校')
                 }}</span></div
               >
               <div>
                 <ArtSvgIcon icon="ri:barcode-line" />
-                <span :title="item.serialNumber">序列号：{{ item.serialNumber || '未录入' }}</span>
+                <span :title="item.serialNumber"
+                  >{{ uiText('序列号：') }}{{ item.serialNumber || uiText('未录入') }}</span
+                >
               </div>
               <div>
                 <ArtSvgIcon icon="ri:cpu-line" />
@@ -144,11 +159,13 @@
               </div>
               <div>
                 <ArtSvgIcon icon="ri:price-tag-3-line" />
-                <span>{{ item.tags?.map((tag) => tag.name).join('、') || '未设置标签' }}</span>
+                <span>{{
+                  item.tags?.map((tag) => tag.name).join('、') || uiText('未设置标签')
+                }}</span>
               </div>
               <div>
                 <ArtSvgIcon icon="ri:map-pin-line" />
-                <span>{{ item.location || '未填写安装位置' }}</span>
+                <span>{{ item.location || uiText('未填写安装位置') }}</span>
               </div>
             </div>
           </div>
@@ -160,23 +177,27 @@
               {{ ONLINE_CONFIG[item.onlineStatus].label }}
             </span>
             <span class="status-text" :class="{ 'is-disabled': item.status === 'disabled' }">
-              {{ item.status === 'enabled' ? '已启用' : '已停用' }}
+              {{ item.status === 'enabled' ? uiText('已启用') : uiText('已停用') }}
             </span>
           </div>
           <div class="device-actions">
             <ElButton size="small" @click="openMonitor(item)">
-              <ArtSvgIcon icon="ri:dashboard-3-line" class="mr-1" />设备监控
+              <ArtSvgIcon icon="ri:dashboard-3-line" class="mr-1" />{{ uiText('设备监控') }}
             </ElButton>
             <ElButton size="small" @click="handleCommand('detail', item)">
-              <ArtSvgIcon icon="ri:eye-line" class="mr-1" />查看详情
+              <ArtSvgIcon icon="ri:eye-line" class="mr-1" />{{ uiText('查看详情') }}
             </ElButton>
           </div>
         </div>
       </article>
     </div>
     <ElCard v-else class="empty-card" shadow="never">
-      <ElEmpty :description="devicesFailed ? '设备加载失败，请重试' : '没有符合条件的设备'">
-        <ElButton v-if="devicesFailed" type="primary" @click="refreshDevices()">重新加载</ElButton>
+      <ElEmpty
+        :description="devicesFailed ? uiText('设备加载失败，请重试') : uiText('没有符合条件的设备')"
+      >
+        <ElButton v-if="devicesFailed" type="primary" @click="refreshDevices()">{{
+          uiText('重新加载')
+        }}</ElButton>
       </ElEmpty>
     </ElCard>
 
@@ -193,7 +214,7 @@
 
     <ElDialog
       v-model="dialogVisible"
-      :title="dialogType === 'add' ? '新增设备' : '编辑设备'"
+      :title="dialogType === 'add' ? uiText('新增设备') : uiText('编辑设备')"
       width="720px"
       align-center
       :close-on-click-modal="false"
@@ -204,23 +225,26 @@
       <ElForm ref="formRef" :model="form" :rules="rules" label-width="100px">
         <ElRow :gutter="20">
           <ElCol :span="12"
-            ><ElFormItem label="设备名称" prop="deviceName"
+            ><ElFormItem :label="uiText('设备名称')" prop="deviceName"
               ><ElInput
                 v-model="form.deviceName"
                 maxlength="80"
-                placeholder="请输入设备名称" /></ElFormItem
+                :placeholder="uiText('请输入设备名称')" /></ElFormItem
           ></ElCol>
           <ElCol :span="12"
-            ><ElFormItem label="设备编号" prop="deviceCode"
+            ><ElFormItem :label="uiText('设备编号')" prop="deviceCode"
               ><ElInput
                 v-model="form.deviceCode"
                 :disabled="isRegisteredDevice"
                 maxlength="50"
-                placeholder="如 DEV-HALL-A-001" /></ElFormItem
+                :placeholder="uiText('如 DEV-HALL-A-001')" /></ElFormItem
           ></ElCol>
           <ElCol :span="12"
-            ><ElFormItem label="设备型号" prop="modelId"
-              ><ElSelect v-model="form.modelId" class="w-full" placeholder="请选择启用型号"
+            ><ElFormItem :label="uiText('设备型号')" prop="modelId"
+              ><ElSelect
+                v-model="form.modelId"
+                class="w-full"
+                :placeholder="uiText('请选择启用型号')"
                 ><ElOption
                   v-for="item in enabledModels"
                   :key="item.id"
@@ -228,7 +252,7 @@
                   :value="item.id" /></ElSelect></ElFormItem
           ></ElCol>
           <ElCol :span="12"
-            ><ElFormItem label="设备标签">
+            ><ElFormItem :label="uiText('设备标签')">
               <ElSelect
                 v-model="form.tagIds"
                 multiple
@@ -237,75 +261,75 @@
                 collapse-tags
                 collapse-tags-tooltip
                 class="w-full"
-                placeholder="请选择设备标签"
+                :placeholder="uiText('请选择设备标签')"
                 :loading="tagsLoading"
                 :disabled="tagsFailed"
               >
                 <ElOption
                   v-for="tag in deviceTags"
                   :key="tag.id"
-                  :label="tag.name + (tag.status === 'disabled' ? '（已停用）' : '')"
+                  :label="tag.name + (tag.status === 'disabled' ? uiText('（已停用）') : '')"
                   :value="tag.id"
                   :disabled="tag.status === 'disabled' && !originalTagIds.includes(tag.id)"
                 />
               </ElSelect>
-              <ElButton v-if="tagsFailed" link type="primary" @click="refreshTags"
-                >标签加载失败，点击重试</ElButton
-              >
+              <ElButton v-if="tagsFailed" link type="primary" @click="refreshTags">{{
+                uiText('标签加载失败，点击重试')
+              }}</ElButton>
             </ElFormItem></ElCol
           >
           <ElCol :span="24">
-            <ElFormItem label="所属学校" prop="schoolId">
+            <ElFormItem :label="uiText('所属学校')" prop="schoolId">
               <ElSelect
                 v-model="form.schoolId"
                 filterable
                 clearable
                 class="w-full"
-                placeholder="请选择学校（非必填）"
+                :placeholder="uiText('请选择学校（非必填）')"
                 :loading="schoolsLoading"
                 :disabled="schoolsLoading || schoolsFailed"
               >
                 <ElOption
                   v-for="school in deviceSchools"
                   :key="school.id"
-                  :label="school.name + (school.status === 'disabled' ? '（已停用）' : '')"
+                  :label="school.name + (school.status === 'disabled' ? uiText('（已停用）') : '')"
                   :value="school.id"
                   :disabled="school.status === 'disabled' && school.id !== originalSchoolId"
                 />
               </ElSelect>
-              <ElButton v-if="schoolsFailed" link type="primary" @click="refreshSchools"
-                >学校加载失败，点击重试</ElButton
-              >
+              <ElButton v-if="schoolsFailed" link type="primary" @click="refreshSchools">{{
+                uiText('学校加载失败，点击重试')
+              }}</ElButton>
             </ElFormItem>
           </ElCol>
           <ElCol :span="12"
-            ><ElFormItem label="序列号"
+            ><ElFormItem :label="uiText('序列号')"
               ><ElInput
                 v-model="form.serialNumber"
                 :disabled="isRegisteredDevice"
                 maxlength="80"
-                placeholder="请输入硬件序列号" /></ElFormItem
+                :placeholder="uiText('请输入硬件序列号')" /></ElFormItem
           ></ElCol>
           <ElCol :span="12"
-            ><ElFormItem label="MAC 地址" prop="macAddress"
+            ><ElFormItem :label="uiText('MAC 地址')" prop="macAddress"
               ><ElInput
                 v-model="form.macAddress"
                 :disabled="isRegisteredDevice"
                 maxlength="17"
-                placeholder="如 A4:C3:F0:12:10:31" /></ElFormItem
+                :placeholder="uiText('如 A4:C3:F0:12:10:31')" /></ElFormItem
           ></ElCol>
           <ElCol :span="12"
-            ><ElFormItem label="安装位置"
+            ><ElFormItem :label="uiText('安装位置')"
               ><ElInput
                 v-model="form.location"
                 maxlength="100"
-                placeholder="请输入具体安装位置" /></ElFormItem
+                :placeholder="uiText('请输入具体安装位置')" /></ElFormItem
           ></ElCol>
           <ElCol :span="12"
-            ><ElFormItem label="启用状态"><ElSwitch v-model="enabled" /></ElFormItem
+            ><ElFormItem :label="uiText('启用状态')"><ElSwitch v-model="enabled" /></ElFormItem
           ></ElCol>
           <ElCol :span="24"
-            ><ElFormItem label="备注"
+            ><ElFormItem :label="uiText('备注')"
               ><ElInput
                 v-model="form.remark"
                 type="textarea"
@@ -316,18 +340,18 @@
         </ElRow>
       </ElForm>
       <template #footer
-        ><ElButton :disabled="saving" @click="dialogVisible = false">取消</ElButton
+        ><ElButton :disabled="saving" @click="dialogVisible = false">{{ uiText('取消') }}</ElButton
         ><ElButton
           type="primary"
           :loading="saving"
           :disabled="schoolsLoading || schoolsFailed || tagsLoading || tagsFailed"
           @click="handleSubmit"
-          >保存</ElButton
+          >{{ uiText('保存') }}</ElButton
         ></template
       >
     </ElDialog>
 
-    <ElDrawer v-model="detailVisible" title="设备详情" size="min(1000px, 100%)">
+    <ElDrawer v-model="detailVisible" :title="uiText('设备详情')" size="min(1000px, 100%)">
       <template v-if="currentDevice">
         <div class="detail-title">
           <ElAvatar shape="square" :size="64" :src="getModelImage(currentDevice.modelId)" />
@@ -340,55 +364,57 @@
           }}</ElTag>
         </div>
         <ElTabs v-model="detailTab">
-          <ElTabPane label="设备信息" name="device">
+          <ElTabPane :label="uiText('设备信息')" name="device">
             <ElDescriptions :column="1" border>
-              <ElDescriptionsItem label="所属学校">{{
-                currentDevice.schoolName || '未关联学校'
+              <ElDescriptionsItem :label="uiText('所属学校')">{{
+                currentDevice.schoolName || uiText('未关联学校')
               }}</ElDescriptionsItem>
-              <ElDescriptionsItem label="设备型号">{{
+              <ElDescriptionsItem :label="uiText('设备型号')">{{
                 getModelName(currentDevice.modelId)
               }}</ElDescriptionsItem>
-              <ElDescriptionsItem label="设备标签">{{
-                currentDevice.tags?.map((tag) => tag.name).join('、') || '未设置标签'
+              <ElDescriptionsItem :label="uiText('设备标签')">{{
+                currentDevice.tags?.map((tag) => tag.name).join('、') || uiText('未设置标签')
               }}</ElDescriptionsItem>
-              <ElDescriptionsItem label="安装位置">{{
+              <ElDescriptionsItem :label="uiText('安装位置')">{{
                 currentDevice.location || '-'
               }}</ElDescriptionsItem>
-              <ElDescriptionsItem label="硬件序列号">{{
+              <ElDescriptionsItem :label="uiText('硬件序列号')">{{
                 currentDevice.serialNumber || '-'
               }}</ElDescriptionsItem>
-              <ElDescriptionsItem label="MAC 地址">{{
+              <ElDescriptionsItem :label="uiText('MAC 地址')">{{
                 currentDevice.macAddress || '-'
               }}</ElDescriptionsItem>
-              <ElDescriptionsItem label="IP 地址">{{
+              <ElDescriptionsItem :label="uiText('IP 地址')">{{
                 currentDevice.ipAddress || '-'
               }}</ElDescriptionsItem>
-              <ElDescriptionsItem label="客户端版本">{{
+              <ElDescriptionsItem :label="uiText('客户端版本')">{{
                 currentDevice.clientVersion || '-'
               }}</ElDescriptionsItem>
-              <ElDescriptionsItem label="系统版本">{{
+              <ElDescriptionsItem :label="uiText('系统版本')">{{
                 currentDevice.systemVersion || '-'
               }}</ElDescriptionsItem>
-              <ElDescriptionsItem label="电源状态">尚未上报</ElDescriptionsItem>
-              <ElDescriptionsItem label="最后心跳">{{
+              <ElDescriptionsItem :label="uiText('电源状态')">{{
+                uiText('尚未上报')
+              }}</ElDescriptionsItem>
+              <ElDescriptionsItem :label="uiText('最后心跳')">{{
                 currentDevice.lastHeartbeatAt
                   ? formatDateTime(currentDevice.lastHeartbeatAt)
-                  : '尚未上报'
+                  : uiText('尚未上报')
               }}</ElDescriptionsItem>
-              <ElDescriptionsItem label="备注">{{
+              <ElDescriptionsItem :label="uiText('备注')">{{
                 currentDevice.remark || '-'
               }}</ElDescriptionsItem>
             </ElDescriptions>
             <DeviceSchoolDetails v-if="detailVisible" :device-id="currentDevice.id" />
             <div v-if="currentDevice.id >= 1_000_000_000" class="detail-actions-panel">
               <ElButton type="warning" plain @click="handleResetConnection(currentDevice)">
-                <ArtSvgIcon icon="ri:key-2-line" class="mr-1" />重置设备连接
+                <ArtSvgIcon icon="ri:key-2-line" class="mr-1" />{{ uiText('重置设备连接') }}
               </ElButton>
             </div>
           </ElTabPane>
           <ElTabPane
             v-if="canViewMemory && currentDevice.id >= 1_000_000_000"
-            label="问答记忆"
+            :label="uiText('问答记忆')"
             name="memory"
             lazy
           >
@@ -416,6 +442,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import DeviceSchoolDetails from './components/device-school-details.vue'
   import DeviceMemory from './components/device-memory.vue'
   import { useUserStore } from '@/store/modules/user'
@@ -491,7 +518,7 @@
       await loadDeviceTags()
     } catch (error) {
       tagsFailed.value = true
-      ElMessage.error(schoolError(error, '加载标签失败'))
+      ElMessage.error(schoolError(error, uiText('加载标签失败')))
     } finally {
       tagsLoading.value = false
     }
@@ -504,7 +531,7 @@
       await loadDeviceSchools()
     } catch (error) {
       schoolsFailed.value = true
-      ElMessage.error(schoolError(error, '加载学校失败'))
+      ElMessage.error(schoolError(error, uiText('加载学校失败')))
     } finally {
       schoolsLoading.value = false
     }
@@ -522,7 +549,7 @@
       if (!silent) {
         devicesFailed.value = true
         devices.value = []
-        ElMessage.error(schoolError(error, '加载设备失败，请重试'))
+        ElMessage.error(schoolError(error, uiText('加载设备失败，请重试')))
       }
     } finally {
       if (!silent) devicesLoading.value = false
@@ -566,7 +593,7 @@
         realtimeError.value = ''
         void refreshDevices(true)
       } else if (event.type === 'realtime.disconnected')
-        realtimeError.value = '实时连接已断开，正在自动重连；当前保留最后一次设备状态'
+        realtimeError.value = uiText('实时连接已断开，正在自动重连；当前保留最后一次设备状态')
       else queueRealtimeDevice(event.deviceId)
     })
   }
@@ -585,9 +612,9 @@
   type DeviceForm = Omit<DeviceMutation, 'modelId'> & { modelId?: number }
 
   const ONLINE_CONFIG: Record<OnlineStatus, { label: string; type: TagProps['type'] }> = {
-    online: { label: '在线', type: 'success' },
-    offline: { label: '离线', type: 'danger' },
-    unknown: { label: '未激活', type: 'info' }
+    online: { label: uiText('在线'), type: 'success' },
+    offline: { label: uiText('离线'), type: 'danger' },
+    unknown: { label: uiText('未激活'), type: 'info' }
   }
   const searchForm = reactive<{
     keyword: string
@@ -658,36 +685,45 @@
     { immediate: true }
   )
   const overviewItems = computed(() => [
-    { label: '设备总数', value: devices.value.length, icon: 'ri:device-line', className: 'blue' },
     {
-      label: '在线设备',
+      label: uiText('设备总数'),
+      value: devices.value.length,
+      icon: 'ri:device-line',
+      className: 'blue'
+    },
+    {
+      label: uiText('在线设备'),
       value: devices.value.filter((item) => item.onlineStatus === 'online').length,
       icon: 'ri:wifi-line',
       className: 'green'
     },
     {
-      label: '离线设备',
+      label: uiText('离线设备'),
       value: devices.value.filter((item) => item.onlineStatus === 'offline').length,
       icon: 'ri:wifi-off-line',
       className: 'red'
     },
     {
-      label: '未激活',
+      label: uiText('未激活'),
       value: devices.value.filter((item) => item.onlineStatus === 'unknown').length,
       icon: 'ri:question-line',
       className: 'gray'
     }
   ])
   const rules: FormRules = {
-    deviceName: [{ required: true, message: '请输入设备名称', trigger: 'blur' }],
+    deviceName: [{ required: true, message: uiText('请输入设备名称'), trigger: 'blur' }],
     deviceCode: [
-      { required: true, message: '请输入设备编号', trigger: 'blur' },
-      { pattern: /^[A-Za-z0-9_-]+$/, message: '仅支持字母、数字、下划线和短横线', trigger: 'blur' }
+      { required: true, message: uiText('请输入设备编号'), trigger: 'blur' },
+      {
+        pattern: /^[A-Za-z0-9_-]+$/,
+        message: uiText('仅支持字母、数字、下划线和短横线'),
+        trigger: 'blur'
+      }
     ],
     modelId: [
       {
         validator: (_rule, value, callback) => {
-          if (!isRegisteredDevice.value && !value) callback(new Error('请选择设备型号'))
+          if (!isRegisteredDevice.value && !value) callback(new Error(uiText('请选择设备型号')))
           else callback()
         },
         trigger: 'change'
@@ -696,7 +732,7 @@
     macAddress: [
       {
         pattern: /^$|^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/,
-        message: '请输入正确的 MAC 地址',
+        message: uiText('请输入正确的 MAC 地址'),
         trigger: 'blur'
       }
     ]
@@ -764,13 +800,13 @@
         item.deviceCode.toLowerCase() === form.deviceCode.trim().toLowerCase() &&
         item.id !== editingId.value
     )
-    if (duplicateCode) return void ElMessage.warning('设备编号已存在')
+    if (duplicateCode) return void ElMessage.warning(uiText('设备编号已存在'))
     const duplicateSerial =
       form.serialNumber &&
       devices.value.some(
         (item) => item.serialNumber === form.serialNumber.trim() && item.id !== editingId.value
       )
-    if (duplicateSerial) return void ElMessage.warning('设备序列号已存在')
+    if (duplicateSerial) return void ElMessage.warning(uiText('设备序列号已存在'))
     saving.value = true
     try {
       const payload = isRegisteredDevice.value
@@ -791,7 +827,9 @@
           }
       await saveDevice(payload, editingId.value)
       dialogVisible.value = false
-      ElMessage.success(dialogType.value === 'add' ? '设备新增成功' : '设备修改成功')
+      ElMessage.success(
+        dialogType.value === 'add' ? uiText('设备新增成功') : uiText('设备修改成功')
+      )
       await refreshDevices()
     } catch (error) {
       ElMessage.error(schoolError(error))
@@ -802,12 +840,12 @@
   const deviceMenuRef = ref<InstanceType<typeof ArtMenuRight>>()
   const contextDeviceId = ref<number>()
   const deviceMenuItems = computed<MenuItemType[]>(() => [
-    { key: 'detail', label: '查看详情', icon: 'ri:eye-line' },
-    { key: 'monitor', label: '设备监控', icon: 'ri:dashboard-3-line' },
-    { key: 'edit', label: '编辑设备', icon: 'ri:edit-2-line', showLine: true },
+    { key: 'detail', label: uiText('查看详情'), icon: 'ri:eye-line' },
+    { key: 'monitor', label: uiText('设备监控'), icon: 'ri:dashboard-3-line' },
+    { key: 'edit', label: uiText('编辑设备'), icon: 'ri:edit-2-line', showLine: true },
     {
       key: 'reset-connection',
-      label: '重置设备连接',
+      label: uiText('重置设备连接'),
       icon: 'ri:key-2-line',
       disabled: contextDeviceId.value === undefined || contextDeviceId.value < 1_000_000_000
     },
@@ -815,8 +853,8 @@
       key: 'delete',
       label:
         devices.value.find((device) => device.id === contextDeviceId.value)?.status === 'enabled'
-          ? '删除设备（请先停用）'
-          : '删除设备',
+          ? uiText('删除设备（请先停用）')
+          : uiText('删除设备'),
       icon: 'ri:delete-bin-4-line',
       disabled:
         contextDeviceId.value === undefined ||
@@ -854,34 +892,36 @@
     if (row.id < 1_000_000_000) return
     try {
       await ElMessageBox.confirm(
-        `重置“${row.deviceName}”的连接后，客户端会在下一次遥测重试时自动恢复。是否继续？`,
-        '重置设备连接',
-        { type: 'warning', confirmButtonText: '确认重置' }
+        uiText('重置“{0}”的连接后，客户端会在下一次遥测重试时自动恢复。是否继续？', row.deviceName),
+        uiText('重置设备连接'),
+        { type: 'warning', confirmButtonText: uiText('确认重置') }
       )
       await resetDeviceConnection(row.id)
-      ElMessage.success('设备连接已重置，等待客户端自动恢复')
+      ElMessage.success(uiText('设备连接已重置，等待客户端自动恢复'))
     } catch (error) {
       if (error !== 'cancel' && error !== 'close')
-        ElMessage.error(schoolError(error, '重置设备连接失败'))
+        ElMessage.error(schoolError(error, uiText('重置设备连接失败')))
     }
   }
   const handleDelete = async (row: Device) => {
     if (row.status === 'enabled') {
-      ElMessage.warning('请先停用设备，再删除设备')
+      ElMessage.warning(uiText('请先停用设备，再删除设备'))
       return
     }
     try {
       const registeredHint =
         row.id >= 1_000_000_000
-          ? '删除后将清除设备资料、连接 Token、遥测历史和 OTA 任务记录；仍在运行的客户端会自动重新注册。'
-          : '删除后将同时清除标签关联和 OTA 任务记录。'
+          ? uiText(
+              '删除后将清除设备资料、连接 Token、遥测历史和 OTA 任务记录；仍在运行的客户端会自动重新注册。'
+            )
+          : uiText('删除后将同时清除标签关联和 OTA 任务记录。')
       await ElMessageBox.confirm(
-        `确定删除已停用的设备“${row.deviceName}”吗？${registeredHint}`,
-        '删除设备',
-        { type: 'warning', confirmButtonText: '确认删除' }
+        uiText('确定删除已停用的设备“{0}”吗？{1}', row.deviceName, registeredHint),
+        uiText('删除设备'),
+        { type: 'warning', confirmButtonText: uiText('确认删除') }
       )
       await removeDevice(row.id)
-      ElMessage.success('设备删除成功')
+      ElMessage.success(uiText('设备删除成功'))
     } catch (error) {
       if (error !== 'cancel' && error !== 'close') ElMessage.error(schoolError(error))
     }

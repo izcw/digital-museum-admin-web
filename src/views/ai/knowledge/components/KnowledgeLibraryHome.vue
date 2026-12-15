@@ -1,7 +1,7 @@
 <template>
-  <section class="library-shell" aria-label="知识库管理">
+  <section class="library-shell" :aria-label="uiText('知识库管理')">
     <div class="library-body">
-      <nav ref="categoryNav" class="library-categories" aria-label="主题分类">
+      <nav ref="categoryNav" class="library-categories" :aria-label="uiText('主题分类')">
         <button
           type="button"
           :aria-current="visibleCategory === null ? 'true' : undefined"
@@ -38,20 +38,22 @@
           :aria-current="visibleCategory === '' ? 'true' : undefined"
           @click="changeCategory('')"
         >
-          <ElIcon><FolderOpened /></ElIcon><span>未分组</span
+          <ElIcon><FolderOpened /></ElIcon><span>{{ uiText('未分组') }}</span
           ><span class="count">{{ categoryCounts.get('') }}</span>
         </button>
         <button type="button" class="add-directory" @click="openCategoryDialog">
-          <ElIcon><FolderAdd /></ElIcon><span>新建目录</span>
+          <ElIcon><FolderAdd /></ElIcon><span>{{ uiText('新建目录') }}</span>
         </button>
       </nav>
       <main v-if="activeBase" class="library-detail">
         <header class="library-header">
           <h1 class="library-breadcrumb">
-            <button type="button" aria-label="返回知识库" @click="resetFilters">知识库</button>
+            <button type="button" :aria-label="uiText('返回知识库')" @click="resetFilters">{{
+              uiText('知识库')
+            }}</button>
             <ElIcon><ArrowRight /></ElIcon>
             <button type="button" @click="changeCategory(parentOf(activeBase))">{{
-              parentOf(activeBase) || '未分组'
+              parentOf(activeBase) || uiText('未分组')
             }}</button>
             <template v-if="visibleSubcategory">
               <ElIcon><ArrowRight /></ElIcon>
@@ -62,9 +64,11 @@
             <ElIcon><ArrowRight /></ElIcon>
             <span>{{ activeBase.name }}</span>
           </h1>
-          <ElButton text :icon="EditPen" @click="emit('edit', activeBase)">编辑知识库</ElButton>
+          <ElButton text :icon="EditPen" @click="emit('edit', activeBase)">{{
+            uiText('编辑知识库')
+          }}</ElButton>
         </header>
-        <nav class="catalog-tabs" aria-label="知识库内容">
+        <nav class="catalog-tabs" :aria-label="uiText('知识库内容')">
           <button
             v-for="item in tabs"
             :key="item.key"
@@ -87,78 +91,85 @@
       <main v-else class="library-catalog">
         <header class="catalog-header">
           <h1 class="library-breadcrumb">
-            <button type="button" aria-label="返回知识库" @click="resetFilters">知识库</button>
+            <button type="button" :aria-label="uiText('返回知识库')" @click="resetFilters">{{
+              uiText('知识库')
+            }}</button>
             <ElIcon aria-hidden="true"><ArrowRight /></ElIcon>
             <template v-if="selectedSubcategory">
-              <button type="button" @click="changeCategory(category)">{{ category }}</button>
+              <button type="button" @click="changeCategory(category)">{{
+                uiText(category ?? '')
+              }}</button>
               <ElIcon aria-hidden="true"><ArrowRight /></ElIcon>
             </template>
             <span aria-current="page">{{
-              selectedSubcategory || (category === null ? allCategoriesLabel : category || '未分组')
+              selectedSubcategory ||
+              (category === null ? allCategoriesLabel : category || uiText('未分组'))
             }}</span>
           </h1>
           <ElInput
             class="library-search"
             v-model="keyword"
             clearable
-            aria-label="搜索知识库"
-            placeholder="搜索知识库、分类、年代、说明或文件标签"
+            :aria-label="uiText('搜索知识库')"
+            :placeholder="uiText('搜索知识库、分类、年代、说明或文件标签')"
             :prefix-icon="Search"
             @keydown.esc="keyword = ''"
           />
         </header>
         <div class="catalog-toolbar">
           <p class="catalog-count" aria-live="polite">
-            共 <strong>{{ filteredRows.length }}</strong> 个知识库<span class="count-dot">·</span
-            >{{ matchingFiles.length }} 个{{
-              keyword.trim() || fileType !== 'all' ? '匹配' : ''
-            }}文件<span class="count-dot">·</span>{{ pendingCount }} 个待解析
+            {{ uiText('共') }} <strong>{{ filteredRows.length }}</strong> {{ uiText('个知识库')
+            }}<span class="count-dot">·</span>{{ matchingFiles.length }} {{ uiText('个')
+            }}{{ keyword.trim() || fileType !== 'all' ? uiText('匹配') : '' }}{{ uiText('文件')
+            }}<span class="count-dot">·</span>{{ uiText('{0} 个待解析', pendingCount) }}
           </p>
           <div class="catalog-tools">
-            <ElSelect v-model="status" aria-label="筛选知识库状态" class="status-select">
-              <ElOption label="全部状态" value="all" /><ElOption
-                label="已启用"
+            <ElSelect v-model="status" :aria-label="uiText('筛选知识库状态')" class="status-select">
+              <ElOption :label="uiText('全部状态')" value="all" /><ElOption
+                :label="uiText('已启用')"
                 value="enabled"
-              /><ElOption label="已停用" value="disabled" />
+              /><ElOption :label="uiText('已停用')" value="disabled" />
             </ElSelect>
-            <ElSelect v-model="fileType" aria-label="筛选文件类型" class="type-select">
-              <ElOption label="全部类型" value="all" />
+            <ElSelect v-model="fileType" :aria-label="uiText('筛选文件类型')" class="type-select">
+              <ElOption :label="uiText('全部类型')" value="all" />
               <ElOption
                 v-for="type in fileTypes"
                 :key="type.value"
-                :label="type.label"
+                :label="uiText(type.label)"
                 :value="type.value"
               />
             </ElSelect>
             <VectorStatusFilter v-model="vectorFilter" show-changed />
-            <div class="view-switch" role="group" aria-label="视图">
+            <div class="view-switch" role="group" :aria-label="uiText('视图')">
               <button
                 type="button"
-                title="卡片视图"
-                aria-label="卡片视图"
+                :title="uiText('卡片视图')"
+                :aria-label="uiText('卡片视图')"
                 :aria-pressed="view === 'grid'"
                 @click="view = 'grid'"
                 ><ElIcon><Grid /></ElIcon
               ></button>
               <button
                 type="button"
-                title="列表视图"
-                aria-label="列表视图"
+                :title="uiText('列表视图')"
+                :aria-label="uiText('列表视图')"
                 :aria-pressed="view === 'list'"
                 @click="view = 'list'"
                 ><ElIcon><List /></ElIcon
               ></button>
             </div>
             <ContentIndexProgress kind="knowledge" />
-            <ElButton :loading="vectorBusy" @click="vectorize">一键向量</ElButton>
-            <ElButton :icon="Plus" type="primary" @click="createInCategory">新建知识库</ElButton>
+            <ElButton :loading="vectorBusy" @click="vectorize">{{ uiText('一键向量') }}</ElButton>
+            <ElButton :icon="Plus" type="primary" @click="createInCategory">{{
+              uiText('新建知识库')
+            }}</ElButton>
             <ElDropdown v-if="isLibraryRoute" trigger="click" placement="bottom-end">
-              <ElButton :icon="MoreFilled">更多</ElButton>
+              <ElButton :icon="MoreFilled">{{ uiText('更多') }}</ElButton>
               <template #dropdown>
                 <ElDropdownMenu>
-                  <ElDropdownItem :icon="CollectionTag" @click="setTagPanel(true)"
-                    >管理标签</ElDropdownItem
-                  >
+                  <ElDropdownItem :icon="CollectionTag" @click="setTagPanel(true)">{{
+                    uiText('管理标签')
+                  }}</ElDropdownItem>
                 </ElDropdownMenu>
               </template>
             </ElDropdown>
@@ -181,35 +192,37 @@
               ></span>
               <strong class="card-title">{{ row.name }}</strong>
               <span class="card-description">{{
-                (row.description ?? row.remark) || '暂无说明'
+                (row.description ?? row.remark) || uiText('暂无说明')
               }}</span>
               <span class="card-meta">
-                <span :title="categoryPath(row)"
-                  ><ElIcon><CollectionTag /></ElIcon>{{ categoryPath(row) }}</span
+                <span :title="categoryPath(row, true)"
+                  ><ElIcon><CollectionTag /></ElIcon>{{ categoryPath(row, true) }}</span
                 >
                 <span v-if="themeOf(row) === artifactTheme && row.artifactEra"
-                  ><ElIcon><Clock /></ElIcon>{{ row.artifactEra }}</span
+                  ><ElIcon><Clock /></ElIcon>{{ uiText(row.artifactEra) }}</span
                 >
               </span>
               <span class="card-summary">
                 <span class="file-count"
-                  ><ElIcon><Document /></ElIcon>{{ fileCount(row) }} 个文件</span
+                  ><ElIcon><Document /></ElIcon>{{ uiText('{0} 个文件', fileCount(row)) }}</span
                 >
                 <VectorStateBadge :state="vectorState(row)" />
               </span>
             </button>
             <div class="card-actions">
               <ElDropdown trigger="click" @command="onCommand(row, $event)">
-                <button type="button" class="more-button" :aria-label="row.name + '的操作'"
+                <button type="button" class="more-button" :aria-label="row.name + uiText('的操作')"
                   ><ElIcon><MoreFilled /></ElIcon
                 ></button>
                 <template #dropdown
                   ><ElDropdownMenu>
-                    <ElDropdownItem command="open">查看资源</ElDropdownItem>
-                    <ElDropdownItem command="edit">编辑知识库</ElDropdownItem>
-                    <ElDropdownItem command="references">查看引用</ElDropdownItem>
-                    <ElDropdownItem command="verify">验证问答来源</ElDropdownItem>
-                    <ElDropdownItem divided command="remove">删除知识库</ElDropdownItem>
+                    <ElDropdownItem command="open">{{ uiText('查看资源') }}</ElDropdownItem>
+                    <ElDropdownItem command="edit">{{ uiText('编辑知识库') }}</ElDropdownItem>
+                    <ElDropdownItem command="references">{{ uiText('查看引用') }}</ElDropdownItem>
+                    <ElDropdownItem command="verify">{{ uiText('验证问答来源') }}</ElDropdownItem>
+                    <ElDropdownItem divided command="remove">{{
+                      uiText('删除知识库')
+                    }}</ElDropdownItem>
                   </ElDropdownMenu></template
                 >
               </ElDropdown>
@@ -219,17 +232,17 @@
         <ElEmpty
           v-else
           :image-size="88"
-          :description="hasFilters ? '没有匹配的知识库' : '暂无知识库'"
+          :description="hasFilters ? uiText('没有匹配的知识库') : uiText('暂无知识库')"
         >
-          <ElButton v-if="hasFilters" @click="clearFilters">清除筛选</ElButton>
-          <ElButton v-else @click="createInCategory">新建知识库</ElButton>
+          <ElButton v-if="hasFilters" @click="clearFilters">{{ uiText('清除筛选') }}</ElButton>
+          <ElButton v-else @click="createInCategory">{{ uiText('新建知识库') }}</ElButton>
         </ElEmpty>
       </main>
     </div>
     <ElDialog
       v-if="isLibraryRoute && !activeBase"
       :model-value="tagPanelRequested"
-      title="管理标签"
+      :title="uiText('管理标签')"
       width="min(760px, 94vw)"
       align-center
       destroy-on-close
@@ -239,29 +252,30 @@
     </ElDialog>
     <ElDialog
       v-model="categoryDialogOpen"
-      title="新建目录"
+      :title="uiText('新建目录')"
       width="min(420px, 90vw)"
       @opened="categoryInput?.focus()"
     >
       <ElForm label-position="top" @submit.prevent="saveCategory">
-        <ElFormItem label="目录名称" :error="categoryError">
+        <ElFormItem :label="uiText('目录名称')" :error="categoryError">
           <ElInput
             ref="categoryInput"
             v-model="categoryDraft"
-            placeholder="输入目录名称"
+            :placeholder="uiText('输入目录名称')"
             @input="categoryError = ''"
           />
         </ElFormItem>
       </ElForm>
       <template #footer>
-        <ElButton @click="categoryDialogOpen = false">取消</ElButton>
-        <ElButton type="primary" @click="saveCategory">新建</ElButton>
+        <ElButton @click="categoryDialogOpen = false">{{ uiText('取消') }}</ElButton>
+        <ElButton type="primary" @click="saveCategory">{{ uiText('新建') }}</ElButton>
       </template>
     </ElDialog>
   </section>
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { computed, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { ElMessage, ElMessageBox, type InputInstance } from 'element-plus'
@@ -342,13 +356,13 @@
     else void router.replace(target)
   }
   const tabs = [
-    { key: 'files', label: '文件' },
-    { key: 'faq', label: 'FAQ问答库' },
-    { key: 'conflicts', label: '知识矛盾' }
+    { key: 'files', label: uiText('文件') },
+    { key: 'faq', label: uiText('FAQ问答库') },
+    { key: 'conflicts', label: uiText('知识矛盾') }
   ] as const
   type CatalogTab = (typeof tabs)[number]['key']
   const tab = ref<CatalogTab>('files')
-  const allCategoriesLabel = '全部分类'
+  const allCategoriesLabel = uiText('全部分类')
   const fileCount = (row: ConfigRow) => aiState.resourcesByBase[row.id]?.length ?? 0
   const category = ref<string | null>(null)
   const selectedSubcategory = ref<string | null>(null)
@@ -392,8 +406,13 @@
     }
     return null
   }
-  function categoryPath(row: ConfigRow) {
-    return [parentOf(row), subcategoryOf(row)].filter(Boolean).join(' › ') || '未分组'
+  function categoryPath(row: ConfigRow, localized = false) {
+    return (
+      [parentOf(row), subcategoryOf(row)]
+        .filter(Boolean)
+        .map((v) => (localized && v ? uiText(v) : v))
+        .join(' › ') || uiText('未分组')
+    )
   }
   const categoryCounts = computed(() => {
     const counts = new Map<string, number>()
@@ -448,7 +467,7 @@
       await persistAiState()
     } catch {
       aiState[key] = previous
-      ElMessage.error('排序保存失败，请重试')
+      ElMessage.error(uiText('排序保存失败，请重试'))
     }
   }
   const visibleCategory = computed(() =>
@@ -554,9 +573,9 @@
       changeCategory(name)
       clearFilters()
       categoryDialogOpen.value = false
-      ElMessage.success('目录已创建')
+      ElMessage.success(uiText('目录已创建'))
     } catch (error) {
-      categoryError.value = error instanceof Error ? error.message : '目录创建失败'
+      categoryError.value = error instanceof Error ? error.message : uiText('目录创建失败')
     }
   }
   async function onCommand(row: ConfigRow, command: string) {
@@ -568,19 +587,19 @@
         )
         void ElMessageBox.alert(
           data.revision
-            ? `当前可检索 · 版本 ${data.revision}\n《${data.title}》\n${data.excerpt}`
-            : '服务端当前没有可供问答检索的片段。',
-          '验证问答来源'
+            ? uiText('当前可检索 · 版本 {0}\n《{1}》\n{2}', data.revision, data.title, data.excerpt)
+            : uiText('服务端当前没有可供问答检索的片段。'),
+          uiText('验证问答来源')
         ).catch(() => {})
       } catch {
-        ElMessage.error('读取服务端索引失败，请重试。')
+        ElMessage.error(uiText('读取服务端索引失败，请重试。'))
       }
       return
     }
     if (command === 'references') {
       void ElMessageBox.alert(
-        references('knowledge', row.id).join('、') || '暂无引用',
-        '引用对象'
+        references('knowledge', row.id).join('、') || uiText('暂无引用'),
+        uiText('引用对象')
       ).catch(() => {})
     } else if (command === 'edit') emit('edit', row)
     else if (command === 'remove') emit('remove', row)

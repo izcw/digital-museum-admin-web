@@ -6,13 +6,17 @@
     <ElCard class="art-table-card">
       <ArtTableHeader v-model:columns="columnChecks" :loading="loading" @refresh="refreshData">
         <template #left>
-          <ElButton v-ripple @click="showDialog('add')">新增模型</ElButton>
+          <ElButton v-ripple @click="showDialog('add')">{{ uiText('新增模型') }}</ElButton>
           <ElButton
             :loading="batchRunning"
             :disabled="!categoryModels.length || singleTestPending"
-            title="测试当前分类的全部模型，包含其他分页和筛选隐藏的模型"
+            :title="uiText('测试当前分类的全部模型，包含其他分页和筛选隐藏的模型')"
             @click="testAllModels"
-            >{{ batchRunning ? `测试中 ${batchDone}/${batchTotal}` : '测试全部模型' }}</ElButton
+            >{{
+              batchRunning
+                ? uiText('测试中 {0}/{1}', batchDone, batchTotal)
+                : uiText('测试全部模型')
+            }}</ElButton
           >
         </template>
       </ArtTableHeader>
@@ -47,6 +51,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import '../shared/scene-store'
   import { ElMessage, ElMessageBox, ElButton } from 'element-plus'
   import {
@@ -104,7 +109,7 @@
     try {
       state.catalog = await fetchModelVoices(row)
     } catch (error) {
-      state.error = error instanceof Error ? error.message : '获取音色失败，请重试。'
+      state.error = error instanceof Error ? error.message : uiText('获取音色失败，请重试。')
     } finally {
       state.loading = false
     }
@@ -159,8 +164,8 @@
       if (disposed) return
       const skipped = rows.length - passed - failed
       const summary =
-        `连接测试完成，成功 ${passed} 个，失败 ${failed} 个` +
-        (skipped ? `，跳过 ${skipped} 个` : '')
+        uiText('连接测试完成，成功 {0} 个，失败 {1} 个', passed, failed) +
+        (skipped ? uiText('，跳过 {0} 个', skipped) : '')
       ElMessage({ type: failed || skipped ? 'warning' : 'success', message: summary })
     } finally {
       batchRunning.value = false
@@ -203,15 +208,13 @@
     }),
     {
       prop: 'operation',
-      label: '操作',
+      label: uiText('操作'),
       width: props.tts ? 290 : 230,
       fixed: 'right',
       formatter: (r) =>
         h('div', [
-          h(
-            ElButton,
-            { link: true, type: 'primary', onClick: () => showDialog('edit', r) },
-            () => '编辑'
+          h(ElButton, { link: true, type: 'primary', onClick: () => showDialog('edit', r) }, () =>
+            uiText('编辑')
           ),
           h(
             ElButton,
@@ -221,20 +224,20 @@
               disabled: batchRunning.value,
               title:
                 r.baseUrl === modelEndpoints.tts[0].value
-                  ? '发送一字合成请求并测量耗时'
-                  : '测试模型连接并测量耗时',
+                  ? uiText('发送一字合成请求并测量耗时')
+                  : uiText('测试模型连接并测量耗时'),
               onClick: () => testRow(r)
             },
-            () => '连接测试'
+            () => uiText('连接测试')
           ),
           props.tts
-            ? h(
-                ElButton,
-                { link: true, type: 'primary', onClick: () => openVoices(r) },
-                () => '音色列表'
+            ? h(ElButton, { link: true, type: 'primary', onClick: () => openVoices(r) }, () =>
+                uiText('音色列表')
               )
             : null,
-          h(ElButton, { link: true, type: 'danger', onClick: () => handleDelete(r) }, () => '删除')
+          h(ElButton, { link: true, type: 'danger', onClick: () => handleDelete(r) }, () =>
+            uiText('删除')
+          )
         ])
     }
   ])
@@ -255,9 +258,9 @@
     try {
       await loadModelCatalog()
       probes.clear()
-      ElMessage.success('数据已刷新')
+      ElMessage.success(uiText('数据已刷新'))
     } catch (error) {
-      ElMessage.error(error instanceof Error ? error.message : '模型刷新失败')
+      ElMessage.error(error instanceof Error ? error.message : uiText('模型刷新失败'))
     } finally {
       loading.value = false
     }
@@ -288,27 +291,27 @@
         item.id !== editingId &&
         item.purpose === payload.purpose
     )
-    if (duplicated) return void ElMessage.warning('该 Base URL 下已存在相同 Model')
+    if (duplicated) return void ElMessage.warning(uiText('该 Base URL 下已存在相同 Model'))
 
     const refs = editingId ? references('model', editingId) : []
     if (
       refs.length &&
       (payload.status === 'disabled' || payload.purpose !== currentModel.value.purpose)
     )
-      return void ElMessage.warning('仍被引用，请先调整：' + refs.join('、'))
+      return void ElMessage.warning(uiText('仍被引用，请先调整：') + refs.join('、'))
     if (payload.isDefault && payload.status !== 'enabled')
-      return void ElMessage.warning('默认模型必须启用')
+      return void ElMessage.warning(uiText('默认模型必须启用'))
     saving.value = true
     try {
       const saved = await changeModel('save', editingId, payload)
       probes.clear()
       if (props.tts && saved?.credentialToken && (payload.apiKey || editingId === undefined))
         void syncVoices(saved)
-      ElMessage.success(editingId === undefined ? '模型新增成功' : '模型更新成功')
+      ElMessage.success(editingId === undefined ? uiText('模型新增成功') : uiText('模型更新成功'))
       dialogVisible.value = false
       currentModel.value = {}
     } catch (error) {
-      ElMessage.error(error instanceof Error ? error.message : '模型保存失败')
+      ElMessage.error(error instanceof Error ? error.message : uiText('模型保存失败'))
     } finally {
       saving.value = false
     }
@@ -316,20 +319,20 @@
 
   const handleDelete = async (row: LlmModel) => {
     if (references('model', row.id).length)
-      return void ElMessage.warning('仍被引用：' + references('model', row.id).join('、'))
-    if (row.isDefault) return void ElMessage.warning('默认模型不能删除，请先更换默认模型')
+      return void ElMessage.warning(uiText('仍被引用：') + references('model', row.id).join('、'))
+    if (row.isDefault) return void ElMessage.warning(uiText('默认模型不能删除，请先更换默认模型'))
     try {
-      await ElMessageBox.confirm('确定删除模型“' + row.name + '”吗？', '删除模型', {
-        confirmButtonText: '确定删除',
-        cancelButtonText: '取消',
+      await ElMessageBox.confirm(uiText('确定删除模型“{0}”吗？', row.name), uiText('删除模型'), {
+        confirmButtonText: uiText('确定删除'),
+        cancelButtonText: uiText('取消'),
         type: 'warning'
       })
       await changeModel('delete', row.id)
       probes.clear()
-      ElMessage.success('模型删除成功')
+      ElMessage.success(uiText('模型删除成功'))
     } catch (error) {
       if (error !== 'cancel' && error !== 'close')
-        ElMessage.error(error instanceof Error ? error.message : '删除失败')
+        ElMessage.error(error instanceof Error ? error.message : uiText('删除失败'))
     }
   }
 </script>

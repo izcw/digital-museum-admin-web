@@ -1,8 +1,8 @@
 <template>
-  <section class="guide-gallery" aria-label="数字人列表">
+  <section class="guide-gallery" :aria-label="uiText('数字人列表')">
     <ElCard class="gallery-toolbar" shadow="never">
       <div class="toolbar">
-        <ElTabs v-model="status" class="status-tabs" aria-label="按发布状态筛选">
+        <ElTabs v-model="status" class="status-tabs" :aria-label="uiText('按发布状态筛选')">
           <ElTabPane v-for="(label, key) in filters" :key="key" :name="key">
             <template #label
               >{{ label
@@ -11,8 +11,8 @@
           </ElTabPane>
         </ElTabs>
         <div class="search-tools">
-          <ElSelect v-model="gender" aria-label="筛选性别">
-            <ElOption label="全部性别" value="all" />
+          <ElSelect v-model="gender" :aria-label="uiText('筛选性别')">
+            <ElOption :label="uiText('全部性别')" value="all" />
             <ElOption
               v-for="option in guideGenderOptions"
               :key="option"
@@ -20,20 +20,22 @@
               :value="option"
             />
           </ElSelect>
-          <ElSelect v-model="scope" aria-label="筛选使用范围">
-            <ElOption label="全部使用范围" value="all" />
-            <ElOption label="公共可选" value="public" />
-            <ElOption label="指定机器" value="device" />
-            <ElOption label="指定学校" value="school" />
+          <ElSelect v-model="scope" :aria-label="uiText('筛选使用范围')">
+            <ElOption :label="uiText('全部使用范围')" value="all" />
+            <ElOption :label="uiText('公共可选')" value="public" />
+            <ElOption :label="uiText('指定机器')" value="device" />
+            <ElOption :label="uiText('指定学校')" value="school" />
           </ElSelect>
           <ElInput
             v-model="keyword"
             :prefix-icon="Search"
             clearable
-            aria-label="搜索数字人"
-            placeholder="搜索名称、音色、机器或学校"
+            :aria-label="uiText('搜索数字人')"
+            :placeholder="uiText('搜索名称、音色、机器或学校')"
           />
-          <ElButton type="primary" :icon="Plus" @click="emit('add')">新增数字人</ElButton>
+          <ElButton type="primary" :icon="Plus" @click="emit('add')">{{
+            uiText('新增数字人')
+          }}</ElButton>
         </div>
       </div>
     </ElCard>
@@ -67,7 +69,11 @@
           draggable="false"
           :to="{ name: 'AiDigitalDetail', params: { id: row.id } }"
           :aria-label="
-            '查看' + row.name + (row.isDefault ? '（默认数字人）' : '') + '详情，音色：' + row.voice
+            uiText('查看') +
+            row.name +
+            (row.isDefault ? uiText('（默认数字人）') : '') +
+            uiText('详情，音色：') +
+            row.voice
           "
         >
           <div class="portrait">
@@ -80,7 +86,7 @@
           <div class="details">
             <div class="guide-title">
               <h2 :title="row.name">{{ row.name }}</h2>
-              <ElTag v-if="row.isDefault" size="small" effect="light">默认</ElTag>
+              <ElTag v-if="row.isDefault" size="small" effect="light">{{ uiText('默认') }}</ElTag>
             </div>
             <div class="metadata">
               <span class="status" :class="row.status">{{ filters[row.status] }}</span>
@@ -92,8 +98,8 @@
           v-if="pagedRows.length > 1"
           class="guide-drag-handle"
           role="img"
-          :aria-label="'拖拽排序：' + row.name"
-          title="按住拖拽排序"
+          :aria-label="uiText('拖拽排序：') + row.name"
+          :title="uiText('按住拖拽排序')"
         ></span>
         <div class="card-menu">
           <ElDropdown
@@ -101,14 +107,24 @@
             placement="bottom-end"
             @command="handleAction($event, row.id)"
           >
-            <button class="menu-trigger" type="button" :aria-label="row.name + '的更多操作'">
+            <button
+              class="menu-trigger"
+              type="button"
+              :aria-label="row.name + uiText('的更多操作')"
+            >
               <ElIcon><MoreFilled /></ElIcon>
             </button>
             <template #dropdown>
               <ElDropdownMenu>
-                <ElDropdownItem command="appearance" :icon="EditPen">修改</ElDropdownItem>
-                <ElDropdownItem command="publish" :icon="Promotion">发布</ElDropdownItem>
-                <ElDropdownItem command="remove" :icon="Delete" divided>删除</ElDropdownItem>
+                <ElDropdownItem command="appearance" :icon="EditPen">{{
+                  uiText('修改')
+                }}</ElDropdownItem>
+                <ElDropdownItem command="publish" :icon="Promotion">{{
+                  uiText('发布')
+                }}</ElDropdownItem>
+                <ElDropdownItem command="remove" :icon="Delete" divided>{{
+                  uiText('删除')
+                }}</ElDropdownItem>
               </ElDropdownMenu>
             </template>
           </ElDropdown>
@@ -116,9 +132,11 @@
       </article>
     </VueDraggable>
     <ElCard v-else shadow="never">
-      <ElEmpty :description="rows.length ? '没有找到匹配的数字人' : '尚未添加数字人'">
-        <ElButton v-if="rows.length" @click="clearFilters">清除筛选</ElButton>
-        <ElButton v-else type="primary" @click="emit('add')">新增数字人</ElButton>
+      <ElEmpty
+        :description="rows.length ? uiText('没有找到匹配的数字人') : uiText('尚未添加数字人')"
+      >
+        <ElButton v-if="rows.length" @click="clearFilters">{{ uiText('清除筛选') }}</ElButton>
+        <ElButton v-else type="primary" @click="emit('add')">{{ uiText('新增数字人') }}</ElButton>
       </ElEmpty>
     </ElCard>
     <ElPagination
@@ -133,6 +151,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { computed, ref, watch } from 'vue'
   import { useRouter } from 'vue-router'
   import { VueDraggable } from 'vue-draggable-plus'
@@ -150,10 +169,10 @@
 
   const router = useRouter()
   const filters = {
-    all: '全部形象',
-    draft: '未发布',
-    published: '已发布',
-    withdrawn: '已撤回'
+    all: uiText('全部形象'),
+    draft: uiText('未发布'),
+    published: uiText('已发布'),
+    withdrawn: uiText('已撤回')
   } as const
   interface GuideCard {
     isDefault: boolean

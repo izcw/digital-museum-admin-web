@@ -1,22 +1,23 @@
 <template>
   <ElCard shadow="never">
-    <template #header>设备诊断日志</template>
+    <template #header>{{ uiText('设备诊断日志') }}</template>
     <ElAlert v-if="error" :title="error" type="warning" :closable="false" />
-    <ElTable :data="rows" max-height="420" empty-text="暂无设备日志">
-      <ElTableColumn label="记录时间" min-width="160">
+    <ElTable :data="rows" max-height="420" :empty-text="uiText('暂无设备日志')">
+      <ElTableColumn :label="uiText('记录时间')" min-width="160">
         <template #default="{ row }">{{ formatDateTime(row.time) }}</template>
       </ElTableColumn>
-      <ElTableColumn label="来源" width="95">
+      <ElTableColumn :label="uiText('来源')" width="95">
         <template #default="{ row }">{{
-          row.source === 'upgrade' ? '升级程序' : '客户端'
+          row.source === 'upgrade' ? uiText('升级程序') : uiText('客户端')
         }}</template>
       </ElTableColumn>
-      <ElTableColumn prop="event" label="事件" min-width="140" />
-      <ElTableColumn prop="detail" label="详情" min-width="230" />
+      <ElTableColumn prop="event" :label="uiText('事件')" min-width="140" />
+      <ElTableColumn prop="detail" :label="uiText('详情')" min-width="230" />
     </ElTable>
   </ElCard>
 </template>
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { ref, watch } from 'vue'
   import { apiServerRequest } from '@/api/auth'
   import { formatDateTime } from '@/utils/date'
@@ -43,7 +44,7 @@
             }
           }
         } catch {
-          if (!controller.signal.aborted) error.value = '设备日志读取失败，稍后自动重试'
+          if (!controller.signal.aborted) error.value = uiText('设备日志读取失败，稍后自动重试')
         }
         if (!controller.signal.aborted) timer = setTimeout(refresh, 5000)
       }

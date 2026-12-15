@@ -1,5 +1,5 @@
 <template>
-  <section class="usage-page" aria-label="AI 使用统计">
+  <section class="usage-page" :aria-label="uiText('AI 使用统计')">
     <form v-if="access.length" class="filters" @submit.prevent="applyFilters">
       <label v-for="item in fields" :key="item.key"
         >{{ item.label }}
@@ -7,13 +7,13 @@
           v-model="draft[item.key]"
           clearable
           :maxlength="100"
-          :placeholder="'全部' + item.label"
-          :aria-label="'筛选' + item.label"
+          :placeholder="uiText('全部{0}', item.label)"
+          :aria-label="uiText('筛选{0}', item.label)"
         />
       </label>
       <div class="filter-actions">
-        <ElButton type="primary" native-type="submit">筛选</ElButton>
-        <ElButton text native-type="button" @click="reset">重置</ElButton>
+        <ElButton type="primary" native-type="submit">{{ uiText('筛选') }}</ElButton>
+        <ElButton text native-type="button" @click="reset">{{ uiText('重置') }}</ElButton>
       </div>
       <ElButton
         class="refresh"
@@ -21,58 +21,74 @@
         :icon="Refresh"
         :loading="loading"
         @click="attempt++"
-        >刷新</ElButton
+        >{{ uiText('刷新') }}</ElButton
       >
     </form>
-    <ElEmpty v-if="!access.length" description="暂无统计查看权限" />
+    <ElEmpty v-if="!access.length" :description="uiText('暂无统计查看权限')" />
     <ElSkeleton v-else-if="loading" :rows="7" animated />
-    <ElResult v-else-if="error" icon="warning" title="使用统计加载失败"
-      ><template #extra><ElButton @click="attempt++">重试</ElButton></template></ElResult
+    <ElResult v-else-if="error" icon="warning" :title="uiText('使用统计加载失败')"
+      ><template #extra
+        ><ElButton @click="attempt++">{{ uiText('重试') }}</ElButton></template
+      ></ElResult
     >
-    <ElEmpty v-else-if="!stats?.total" description="当前范围暂无问答统计" />
+    <ElEmpty v-else-if="!stats?.total" :description="uiText('当前范围暂无问答统计')" />
     <template v-else-if="stats">
       <article class="panel">
         <div class="section-head"
-          ><h3>历史用量总览</h3><small>共 {{ count(stats.total) }} 轮</small></div
+          ><h3>{{ uiText('历史用量总览') }}</h3
+          ><small>{{ uiText('共 {0} 轮', count(stats.total)) }}</small></div
         >
         <div class="overview">
           <div v-if="can('calls')" class="metric"
-            ><span>问答轮次</span><strong>{{ count(stats.total) }}</strong></div
+            ><span>{{ uiText('问答轮次') }}</span
+            ><strong>{{ count(stats.total) }}</strong></div
           >
           <template v-if="can('cost') && stats.totals">
             <div class="metric"
-              ><span>总 Token</span><strong>{{ count(stats.totals.tokens) }}</strong
+              ><span>{{ uiText('总 Token') }}</span
+              ><strong>{{ count(stats.totals.tokens) }}</strong
+              ><small>{{
+                uiText('{0} / {1} 轮有用量记录', count(stats.totals.tokenTurns), count(stats.total))
+              }}</small></div
+            >
+            <div class="metric"
+              ><span>{{ uiText('平均每条 Token') }}</span
+              ><strong>{{ averageTokens }}</strong
+              ><small>{{ uiText('按有 Token 记录的问答轮次计算') }}</small></div
+            >
+            <div class="metric"
+              ><span>{{ uiText('预估总费用') }}</span
+              ><strong>{{ money(stats.totals.cost) }}</strong
               ><small
-                >{{ count(stats.totals.tokenTurns) }} / {{ count(stats.total) }} 轮有用量记录</small
+                >{{
+                  uiText(
+                    '{0} / {1} 轮有费用记录',
+                    count(stats.totals.costTurns),
+                    count(stats.total)
+                  )
+                }}<span v-if="stats.totals.partialCostTurns">{{
+                  uiText('，其中 {0} 轮为部分费用', count(stats.totals.partialCostTurns))
+                }}</span></small
               ></div
             >
             <div class="metric"
-              ><span>平均每条 Token</span><strong>{{ averageTokens }}</strong
-              ><small>按有 Token 记录的问答轮次计算</small></div
-            >
-            <div class="metric"
-              ><span>预估总费用</span><strong>{{ money(stats.totals.cost) }}</strong
-              ><small
-                >{{ count(stats.totals.costTurns) }} / {{ count(stats.total) }} 轮有费用记录<span
-                  v-if="stats.totals.partialCostTurns"
-                  >，其中 {{ count(stats.totals.partialCostTurns) }} 轮为部分费用</span
-                ></small
-              ></div
-            >
-            <div class="metric"
-              ><span>平均每题费用</span><strong>{{ money(averageCost) }}</strong
-              ><small>按记录到费用的轮次计算</small></div
+              ><span>{{ uiText('平均每题费用') }}</span
+              ><strong>{{ money(averageCost) }}</strong
+              ><small>{{ uiText('按记录到费用的轮次计算') }}</small></div
             >
           </template>
           <div v-if="can('errors') && stats.outcomes" class="metric"
-            ><span>失败轮次</span
+            ><span>{{ uiText('失败轮次') }}</span
             ><strong>{{
               count((stats.outcomes.failed || 0) + (stats.outcomes.speechFailed || 0))
             }}</strong></div
           >
           <div v-if="can('latency') && stats.timings" class="metric"
-            ><span>平均首次出声</span><strong>{{ duration(stats.timings.firstSoundMean) }}</strong
-            ><small>{{ count(stats.timings.firstSoundCount) }} 轮有播放记录</small></div
+            ><span>{{ uiText('平均首次出声') }}</span
+            ><strong>{{ duration(stats.timings.firstSoundMean) }}</strong
+            ><small>{{
+              uiText('{0} 轮有播放记录', count(stats.timings.firstSoundCount))
+            }}</small></div
           >
         </div>
         <div class="mix-grid" v-if="mixCharts.length">
@@ -92,8 +108,10 @@
       />
       <article v-if="can('latency') && stats.timings" class="panel">
         <div class="section-head"
-          ><h3>回答耗时</h3
-          ><small>完整音频就绪 {{ stats.timings.readyCount }} / {{ stats.total }} 轮</small></div
+          ><h3>{{ uiText('回答耗时') }}</h3
+          ><small>{{
+            uiText('完整音频就绪 {0} / {1} 轮', stats.timings.readyCount, stats.total)
+          }}</small></div
         >
         <dl class="latencies"
           ><div v-for="[label, value] in latencyRows" :key="label"
@@ -105,10 +123,12 @@
       <article v-if="stats.recent?.length && metricOptions.length" class="panel">
         <div class="section-head"
           ><div
-            ><h3>历史趋势</h3
-            ><small>最近 {{ stats.recent.length }} 轮 · {{ currentMetric?.unit }}</small></div
+            ><h3>{{ uiText('历史趋势') }}</h3
+            ><small>{{
+              uiText('最近 {0} 轮 · {1}', stats.recent.length, currentMetric?.unit)
+            }}</small></div
           >
-          <ElSelect v-model="selected" aria-label="趋势指标" class="metric-select"
+          <ElSelect v-model="selected" :aria-label="uiText('趋势指标')" class="metric-select"
             ><ElOption
               v-for="item in metricOptions"
               :key="item.key"
@@ -121,16 +141,18 @@
           :key="selected"
           :data="plot"
           :labels="labels"
-          :label="currentMetric?.label || '趋势'"
+          :label="currentMetric?.label || uiText('趋势')"
         />
-        <ElEmpty v-else :image-size="52" description="最近这些轮次未记录该指标" />
+        <ElEmpty v-else :image-size="52" :description="uiText('最近这些轮次未记录该指标')" />
         <details class="turns"
-          ><summary>查看趋势数据</summary>
+          ><summary>{{ uiText('查看趋势数据') }}</summary>
           <table
             ><thead
               ><tr
-                ><th>轮次</th><th>时间</th><th>{{ currentMetric?.label }}</th
-                ><th v-if="mayBrowse">操作</th></tr
+                ><th>{{ uiText('轮次') }}</th
+                ><th>{{ uiText('时间') }}</th
+                ><th>{{ currentMetric?.label }}</th
+                ><th v-if="mayBrowse">{{ uiText('操作') }}</th></tr
               ></thead
             >
             <tbody
@@ -139,9 +161,9 @@
                 ><td>{{ formatDateTime(row.askedAt) }}</td
                 ><td>{{ currentMetric?.format(row[selected]) }}</td
                 ><td v-if="mayBrowse"
-                  ><RouterLink v-if="row.id && row.sessionId" :to="recordLink(row)"
-                    >查看本轮记录</RouterLink
-                  ></td
+                  ><RouterLink v-if="row.id && row.sessionId" :to="recordLink(row)">{{
+                    uiText('查看本轮记录')
+                  }}</RouterLink></td
                 ></tr
               ></tbody
             ></table
@@ -150,63 +172,76 @@
       </article>
       <article v-if="stats.days?.length && (can('calls') || can('latency'))" class="panel">
         <div class="section-head"
-          ><h3>按日趋势</h3><small>近 {{ stats.days.length }} 天</small></div
+          ><h3>{{ uiText('按日趋势') }}</h3
+          ><small>{{ uiText('近 {0} 天', stats.days.length) }}</small></div
         ><div class="daily">
           <figure v-if="can('calls') && dailyCounts.some(known)"
-            ><figcaption>每日问答轮次</figcaption
-            ><UsageTrend :data="dailyCounts" :labels="dates" label="每日问答轮次" height="164px"
+            ><figcaption>{{ uiText('每日问答轮次') }}</figcaption
+            ><UsageTrend
+              :data="dailyCounts"
+              :labels="dates"
+              :label="uiText('每日问答轮次')"
+              height="164px"
           /></figure>
           <figure v-if="can('latency') && dailyLatency.some(known)"
-            ><figcaption>日均完整音频就绪耗时（ms）</figcaption
+            ><figcaption>{{ uiText('日均完整音频就绪耗时（ms）') }}</figcaption
             ><UsageTrend
               :data="dailyLatency"
               :labels="dates"
-              label="日均完整音频就绪耗时（ms）"
+              :label="uiText('日均完整音频就绪耗时（ms）')"
               height="164px"
           /></figure>
         </div>
       </article>
       <article v-if="can('errors') && stats.failures" class="panel"
-        ><div class="section-head"><h3>近期失败明细</h3></div>
+        ><div class="section-head"
+          ><h3>{{ uiText('近期失败明细') }}</h3></div
+        >
         <div class="table-wrap" v-if="stats.failures.length"
           ><table
             ><thead
               ><tr
-                ><th>时间</th><th>设备</th><th>模型</th><th>原因</th
-                ><th v-if="mayBrowse">操作</th></tr
+                ><th>{{ uiText('时间') }}</th
+                ><th>{{ uiText('设备') }}</th
+                ><th>{{ uiText('模型') }}</th
+                ><th>{{ uiText('原因') }}</th
+                ><th v-if="mayBrowse">{{ uiText('操作') }}</th></tr
               ></thead
             ><tbody
               ><tr v-for="(row, i) in stats.failures" :key="row.id || i"
                 ><td>{{ formatDateTime(row.askedAt) }}</td
                 ><td>{{ row.deviceCode || '—' }}</td
                 ><td>{{ row.model || '—' }}</td
-                ><td>{{ row.reason || '未归档原因' }}</td
+                ><td>{{ row.reason || uiText('未归档原因') }}</td
                 ><td v-if="mayBrowse"
-                  ><RouterLink v-if="row.id && row.sessionId" :to="recordLink(row)"
-                    >查看详情</RouterLink
-                  ></td
+                  ><RouterLink v-if="row.id && row.sessionId" :to="recordLink(row)">{{
+                    uiText('查看详情')
+                  }}</RouterLink></td
                 ></tr
               ></tbody
             ></table
           ></div
         >
-        <p v-else class="muted">当前范围暂无失败记录</p>
+        <p v-else class="muted">{{ uiText('当前范围暂无失败记录') }}</p>
       </article>
       <details class="method panel"
-        ><summary>统计口径与计费</summary>
-        <p
-          >实时语音从结束录音起计，其他模式从提交起计。首段文字记录面板收到已审核正文的时间，首次出声记录播放器开始播放正文的时间，完整音频就绪记录成品可播放的时间。2
-          秒内起播率只计算已采集到首声的轮次。P95 是有观测值的第 95 百分位。</p
-        >
-        <p
-          >总 Token
-          合并识别、回答、相关问题和复核用量，音频输入和缓存命中已包含在输入用量中。费用按归档的各阶段单价及计费量估算，回听已归档音频不增加调用。缺失值显示为破折号，部分费用仅计入已知小计。</p
-        >
+        ><summary>{{ uiText('统计口径与计费') }}</summary>
+        <p>{{
+          uiText(
+            '实时语音从结束录音起计，其他模式从提交起计。首段文字记录面板收到已审核正文的时间，首次出声记录播放器开始播放正文的时间，完整音频就绪记录成品可播放的时间。2 秒内起播率只计算已采集到首声的轮次。P95 是有观测值的第 95 百分位。'
+          )
+        }}</p>
+        <p>{{
+          uiText(
+            '总 Token 合并识别、回答、相关问题和复核用量，音频输入和缓存命中已包含在输入用量中。费用按归档的各阶段单价及计费量估算，回听已归档音频不增加调用。缺失值显示为破折号，部分费用仅计入已知小计。'
+          )
+        }}</p>
       </details>
     </template>
   </section>
 </template>
 <script setup lang="ts">
+  import { $t, uiText } from '@/locales'
   import { computed, reactive, ref, shallowRef, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { Refresh } from '@element-plus/icons-vue'
@@ -247,9 +282,9 @@
     query: { sessionId: row.sessionId, turnId: row.id, view: 'analysis' }
   })
   const fields = [
-    { key: 'schoolName', label: '学校' },
-    { key: 'deviceCode', label: '设备' },
-    { key: 'guideName', label: '数字人' }
+    { key: 'schoolName', label: uiText('学校') },
+    { key: 'deviceCode', label: uiText('设备') },
+    { key: 'guideName', label: uiText('数字人') }
   ] as const
   const blank = () => ({ schoolName: '', deviceCode: '', guideName: '' })
   const draft = reactive(blank()),
@@ -307,7 +342,7 @@
       result: { title: string; parts: ChartPart[]; format: (v: unknown) => string }[] = []
     if (can('cost') && s?.totals?.costByStage)
       result.push({
-        title: '费用构成',
+        title: uiText('费用构成'),
         parts: Object.entries(costLabels).map(([key, label]) => ({
           label,
           value: s.totals?.costByStage?.[key as keyof typeof costLabels]
@@ -316,7 +351,7 @@
       })
     if (can('calls') && s?.inputs)
       result.push({
-        title: '输入方式',
+        title: uiText('输入方式'),
         parts: Object.entries(s.inputs).map(([key, value]) => ({
           label: modeNames[key] || key,
           value
@@ -325,7 +360,7 @@
       })
     if ((can('calls') || can('errors')) && s?.outcomes)
       result.push({
-        title: '生成结果',
+        title: uiText('生成结果'),
         parts: Object.entries(s.outcomes).map(([key, value]) => ({
           label: statusNames[key] || key,
           value
@@ -338,35 +373,53 @@
     const t = stats.value?.timings
     if (!t) return []
     return [
-      ['首段文字中位数', duration(t.firstTextMedian)],
-      ['首段文字 P95', duration(t.firstTextP95)],
-      ['首段文字有效样本', count(t.firstTextCount) + ' / ' + stats.value?.total],
-      ['平均就绪', duration(t.readyMean)],
-      ['最长就绪', duration(t.readyMax)],
-      ['最短就绪', duration(t.readyMin)],
-      ['就绪中位数', duration(t.readyMedian)],
-      ['就绪 P95', duration(t.readyP95)],
-      ['平均首次出声', duration(t.firstSoundMean)],
-      ['首声 P95', duration(t.firstSoundP95)],
+      [uiText('首段文字中位数'), duration(t.firstTextMedian)],
+      [uiText('首段文字 P95'), duration(t.firstTextP95)],
+      [uiText('首段文字有效样本'), count(t.firstTextCount) + ' / ' + stats.value?.total],
+      [uiText('平均就绪'), duration(t.readyMean)],
+      [uiText('最长就绪'), duration(t.readyMax)],
+      [uiText('最短就绪'), duration(t.readyMin)],
+      [uiText('就绪中位数'), duration(t.readyMedian)],
+      [uiText('就绪 P95'), duration(t.readyP95)],
+      [uiText('平均首次出声'), duration(t.firstSoundMean)],
+      [uiText('首声 P95'), duration(t.firstSoundP95)],
       [
-        '2 秒内起播率',
+        uiText('2 秒内起播率'),
         t.firstSoundCount ? ((100 * t.withinTwoSeconds) / t.firstSoundCount).toFixed(1) + '%' : '—'
       ],
-      ['首声有效样本', t.firstSoundCount + ' / ' + stats.value?.total]
+      [uiText('首声有效样本'), t.firstSoundCount + ' / ' + stats.value?.total]
     ]
   })
   const metrics = [
     {
       key: 'firstAnswerText',
-      label: '首段文字耗时',
-      unit: '毫秒',
+      label: uiText('首段文字耗时'),
+      unit: uiText('毫秒'),
       access: 'latency',
       format: duration
     },
-    { key: 'ready', label: '完整音频就绪耗时', unit: '毫秒', access: 'latency', format: duration },
-    { key: 'firstSound', label: '首次出声耗时', unit: '毫秒', access: 'latency', format: duration },
-    { key: 'tokens', label: '总 Token', unit: 'Token', access: 'cost', format: count },
-    { key: 'cost', label: '预估费用', unit: '元', access: 'cost', format: money }
+    {
+      key: 'ready',
+      label: uiText('完整音频就绪耗时'),
+      unit: uiText('毫秒'),
+      access: 'latency',
+      format: duration
+    },
+    {
+      key: 'firstSound',
+      label: uiText('首次出声耗时'),
+      unit: uiText('毫秒'),
+      access: 'latency',
+      format: duration
+    },
+    { key: 'tokens', label: uiText('总 Token'), unit: 'Token', access: 'cost', format: count },
+    {
+      key: 'cost',
+      label: uiText('预估费用'),
+      unit: $t('common.currencyUnit'),
+      access: 'cost',
+      format: money
+    }
   ] as const
   type MetricKey = (typeof metrics)[number]['key']
   const metricOptions = computed(() => metrics.filter((m) => can(m.access)))

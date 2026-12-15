@@ -1,3 +1,4 @@
+import { uiText } from '@/locales/labels'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { isAxiosError } from 'axios'
@@ -13,7 +14,7 @@ function message(error: unknown) {
     ? error.response.data.message
     : error instanceof Error
       ? error.message
-      : '请求失败'
+      : uiText('请求失败')
 }
 async function snapshotHash(snapshot: Awaited<ReturnType<typeof librarySnapshot>>) {
   if (!crypto.subtle) return ''
@@ -78,50 +79,56 @@ export function useLibraryVectors() {
   function state(row: ConfigRow) {
     const entry = totals.value.get(row.id)
     if (isDisabled(row))
-      return { status: 'skipped' as const, label: '已停用 · 跳过', type: 'info' as const }
+      return { status: 'skipped' as const, label: uiText('已停用 · 跳过'), type: 'info' as const }
     if (errors.value.has(row.id))
       return {
         status: 'failed' as const,
-        label: '向量化失败',
+        label: uiText('向量化失败'),
         type: 'danger' as const,
         detail: errors.value.get(row.id)
       }
     if (progressError.value)
       return {
         status: 'unavailable' as const,
-        label: '状态读取失败',
+        label: uiText('状态读取失败'),
         type: 'danger' as const,
         detail: progressError.value
       }
     if (dirty.value.has(row.id))
-      return { status: 'changed' as const, label: '内容已修改 · 待更新', type: 'warning' as const }
+      return {
+        status: 'changed' as const,
+        label: uiText('内容已修改 · 待更新'),
+        type: 'warning' as const
+      }
     if (!loaded.value)
-      return { status: 'loading' as const, label: '读取状态中', type: 'info' as const }
+      return { status: 'loading' as const, label: uiText('读取状态中'), type: 'info' as const }
     if (entry?.failure)
       return {
         status: 'failed' as const,
-        label: '向量化失败',
+        label: uiText('向量化失败'),
         type: 'danger' as const,
         detail: entry.failure
       }
     if (entry && entry.ready === entry.total && entry.total > 0)
       return {
         status: 'ready' as const,
-        label: '已向量化',
+        label: uiText('已向量化'),
         type: 'success' as const,
-        detail: entry.total + ' 个片段已就绪'
+        detail: uiText('{0} 个片段已就绪', entry.total)
       }
     if (entry && configured.value)
       return {
         status: entry.ready ? ('processing' as const) : ('pending' as const),
-        label: entry.ready ? '向量化中 ' + entry.ready + '/' + entry.total : '等待向量化',
+        label: entry.ready
+          ? uiText('向量化中 {0}/{1}', entry.ready, entry.total)
+          : uiText('等待向量化'),
         type: 'warning' as const
       }
     return {
       status: 'pending' as const,
-      label: '未向量化',
+      label: uiText('未向量化'),
       type: 'info' as const,
-      detail: configured.value ? '暂无已就绪片段' : '请先配置向量模型'
+      detail: configured.value ? uiText('暂无已就绪片段') : uiText('请先配置向量模型')
     }
   }
   async function flush() {
@@ -200,7 +207,7 @@ export function useLibraryVectors() {
       await initialized
       await refresh()
       if (progressError.value) throw Error(progressError.value)
-      if (!configured.value) throw Error('请先在 AI 模型管理中配置向量模型。')
+      if (!configured.value) throw Error(uiText('请先在 AI 模型管理中配置向量模型。'))
       const enabled = aiState.knowledge.filter((b) => !isDisabled(b))
       for (const base of enabled) {
         const row = totals.value.get(base.id)
@@ -216,9 +223,9 @@ export function useLibraryVectors() {
         .map((base) => String(base.id))
       if (ids.length) await apiServerRequest.post('/content-vectors/knowledge/retry', { ids })
       const failed = enabled.filter((base) => errors.value.has(base.id)).length
-      if (failed) ElMessage.warning(failed + ' 个知识库同步失败，请查看卡片提示')
-      else if (ids.length) ElMessage.success('已提交 ' + ids.length + ' 个知识库的待处理片段')
-      else ElMessage.info('没有需要向量化的片段')
+      if (failed) ElMessage.warning(uiText('{0} 个知识库同步失败，请查看卡片提示', failed))
+      else if (ids.length) ElMessage.success(uiText('已提交 {0} 个知识库的待处理片段', ids.length))
+      else ElMessage.info(uiText('没有需要向量化的片段'))
       await refresh()
     } catch (error) {
       ElMessage.error(message(error))

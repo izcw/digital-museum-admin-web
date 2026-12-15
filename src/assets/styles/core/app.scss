@@ -48,6 +48,14 @@
   display: none;
 }
 
+// 英文查询条件按实际文字宽度排版，给输入框留出空间。
+html:lang(en) .art-search-bar .el-form-item:not(.el-form-item--label-top) .el-form-item__label {
+  align-items: center;
+  width: auto !important;
+  max-width: 45%;
+  line-height: 1.3;
+}
+
 // 语言切换选中样式
 .langDropDownStyle {
   // 选中项背景颜色
@@ -70,7 +78,9 @@
     }
 
     .menu-txt {
-      min-width: 60px;
+      min-width: 8em;
+      flex: 1;
+      white-space: nowrap;
       display: block;
     }
 

@@ -7,17 +7,20 @@
       <header class="page-heading">
         <div>
           <div class="title-line"
-            ><h1>设备监控</h1><ElTag type="info" effect="plain">设备遥测</ElTag></div
+            ><h1>{{ uiText('设备监控') }}</h1
+            ><ElTag type="info" effect="plain">{{ uiText('设备遥测') }}</ElTag></div
           >
-          <p>了解设备运行状态，及时发现资源异常与连接问题。</p>
+          <p>{{ uiText('了解设备运行状态，及时发现资源异常与连接问题。') }}</p>
         </div>
         <span class="preview-note"
-          ><ArtSvgIcon icon="ri:information-line" />WebSocket 实时更新 · 客户端每 20 秒上报 ·
-          {{ refreshError || '显示最近一次设备上报' }}</span
+          ><ArtSvgIcon icon="ri:information-line" />{{
+            uiText('WebSocket 实时更新 · 客户端每 20 秒上报 ·')
+          }}
+          {{ refreshError || uiText('显示最近一次设备上报') }}</span
         >
       </header>
 
-      <section class="summary-grid" aria-label="设备状态概览">
+      <section class="summary-grid" :aria-label="uiText('设备状态概览')">
         <button
           v-for="card in cards"
           :key="card.key"
@@ -28,7 +31,8 @@
           <span class="summary-icon" :class="card.tone"><ArtSvgIcon :icon="card.icon" /></span>
           <span class="summary-copy"
             ><span>{{ card.label }}</span
-            ><strong>{{ card.count }}<small>台</small></strong
+            ><strong
+              >{{ card.count }}<small>{{ uiText('台') }}</small></strong
             ><span class="summary-hint">{{ card.hint }}</span></span
           >
         </button>
@@ -36,27 +40,37 @@
 
       <ElCard shadow="never" class="monitor-card">
         <div class="section-heading"
-          ><div><h2>运行状态</h2><p>按学校和标签查看设备，点击详情查看运行指标。</p></div
-          ><span class="muted">{{ refreshedAt || '正在加载' }}</span></div
+          ><div
+            ><h2>{{ uiText('运行状态') }}</h2
+            ><p>{{ uiText('按学校和标签查看设备，点击详情查看运行指标。') }}</p></div
+          ><span class="muted">{{ refreshedAt || uiText('正在加载') }}</span></div
         >
         <ElForm class="filters" @submit.prevent="applySearch">
           <ElInput
             v-model="draft.keyword"
             clearable
-            placeholder="搜索设备名称、编号或 IP"
-            aria-label="搜索设备"
+            :placeholder="uiText('搜索设备名称、编号或 IP')"
+            :aria-label="uiText('搜索设备')"
             @keyup.enter="applySearch"
             ><template #prefix><ArtSvgIcon icon="ri:search-line" /></template
           ></ElInput>
-          <ElSelect v-model="draft.school" clearable placeholder="全部学校" aria-label="学校筛选"
+          <ElSelect
+            v-model="draft.school"
+            clearable
+            :placeholder="uiText('全部学校')"
+            :aria-label="uiText('学校筛选')"
             ><ElOption v-for="school in schools" :key="school" :label="school" :value="school"
           /></ElSelect>
-          <ElSelect v-model="draft.tag" clearable placeholder="全部标签" aria-label="标签筛选"
+          <ElSelect
+            v-model="draft.tag"
+            clearable
+            :placeholder="uiText('全部标签')"
+            :aria-label="uiText('标签筛选')"
             ><ElOption v-for="tag in tags" :key="tag" :label="tag" :value="tag"
           /></ElSelect>
           <div class="filter-actions"
-            ><ElButton type="primary" native-type="submit">查询</ElButton
-            ><ElButton @click="resetSearch">重置</ElButton></div
+            ><ElButton type="primary" native-type="submit">{{ uiText('查询') }}</ElButton
+            ><ElButton @click="resetSearch">{{ uiText('重置') }}</ElButton></div
           >
         </ElForm>
         <ElTabs v-model="activeState" @tab-change="page = 1">
@@ -70,10 +84,10 @@
         <ElTable
           :data="pagedDevices"
           row-key="id"
-          empty-text="没有符合条件的设备，请调整筛选条件"
+          :empty-text="uiText('没有符合条件的设备，请调整筛选条件')"
           :stripe="false"
         >
-          <ElTableColumn label="设备 / 所属学校" min-width="245"
+          <ElTableColumn :label="uiText('设备 / 所属学校')" min-width="245"
             ><template #default="{ row }"
               ><div class="device-cell"
                 ><span class="device-icon"><ArtSvgIcon icon="ri:computer-line" /></span
@@ -85,14 +99,14 @@
               ></template
             ></ElTableColumn
           >
-          <ElTableColumn label="健康评分" width="130"
+          <ElTableColumn :label="uiText('健康评分')" width="130"
             ><template #default="{ row }"
               ><ElTag :type="getHealth(row).type"
-                >{{ getHealth(row).score ?? '—' }} · {{ getHealth(row).label }}</ElTag
+                >{{ getHealth(row).score ?? '—' }} · {{ uiText(getHealth(row).label) }}</ElTag
               ></template
             ></ElTableColumn
           >
-          <ElTableColumn label="连接状态" width="105"
+          <ElTableColumn :label="uiText('连接状态')" width="105"
             ><template #default="{ row }"
               ><span class="connection" :class="row.state"
                 ><i />{{ stateLabels[row.state as DeviceState] }}</span
@@ -107,43 +121,45 @@
             ><template #default="{ row }"
               ><MetricBar :value="row.gpu" :available="row.state === 'online'" /></template
           ></ElTableColumn>
-          <ElTableColumn label="内存" width="130"
+          <ElTableColumn :label="uiText('内存')" width="130"
             ><template #default="{ row }"
               ><MetricBar :value="row.memory" :available="row.state === 'online'" /></template
           ></ElTableColumn>
-          <ElTableColumn label="磁盘" width="130"
+          <ElTableColumn :label="uiText('磁盘')" width="130"
             ><template #default="{ row }"
               ><MetricBar :value="row.disk" :available="row.state === 'online'" /></template
           ></ElTableColumn>
-          <ElTableColumn label="运行情况" min-width="155"
+          <ElTableColumn :label="uiText('运行情况')" min-width="155"
             ><template #default="{ row }"
               ><ElTag
                 :type="row.state !== 'online' ? 'info' : row.issue ? 'warning' : 'success'"
                 effect="light"
                 >{{
                   row.state === 'offline'
-                    ? '连接中断'
+                    ? uiText('连接中断')
                     : row.state === 'unknown'
-                      ? '等待首次心跳'
-                      : row.issue || '运行正常'
+                      ? uiText('等待首次心跳')
+                      : row.issue || uiText('运行正常')
                 }}</ElTag
               ></template
             ></ElTableColumn
           >
-          <ElTableColumn label="最后心跳" min-width="155"
+          <ElTableColumn :label="uiText('最后心跳')" min-width="155"
             ><template #default="{ row }"
               ><span>{{ row.heartbeat }}</span
               ><p class="muted">{{ row.freshness }}</p></template
             ></ElTableColumn
           >
-          <ElTableColumn label="操作" width="100" fixed="right"
+          <ElTableColumn :label="uiText('操作')" width="100" fixed="right"
             ><template #default="{ row }"
-              ><ElButton link type="primary" @click="openDetails(row)">查看详情</ElButton></template
+              ><ElButton link type="primary" @click="openDetails(row)">{{
+                uiText('查看详情')
+              }}</ElButton></template
             ></ElTableColumn
           >
         </ElTable>
         <div class="table-footer"
-          ><span class="muted">离线设备的当前指标暂不可用</span
+          ><span class="muted">{{ uiText('离线设备的当前指标暂不可用') }}</span
           ><ElPagination
             v-model:current-page="page"
             :page-size="6"
@@ -154,9 +170,11 @@
     </template>
     <template v-else>
       <header class="page-heading"
-        ><div><h1>设备监控详情</h1><p>查看一体机运行健康、教学服务与硬件状态。</p></div
+        ><div
+          ><h1>{{ uiText('设备监控详情') }}</h1
+          ><p>{{ uiText('查看一体机运行健康、教学服务与硬件状态。') }}</p></div
         ><ElButton @click="router.push({ name: 'DeviceMonitor' })"
-          ><ArtSvgIcon icon="ri:arrow-left-line" />返回设备监控</ElButton
+          ><ArtSvgIcon icon="ri:arrow-left-line" />{{ uiText('返回设备监控') }}</ElButton
         ></header
       >
       <div v-if="currentDevice" class="monitor-detail-content">
@@ -166,22 +184,22 @@
             ><h2>{{ currentDevice.name }}</h2
             ><p class="muted">{{ currentDevice.code }}</p></div
           ><ElTag type="info" effect="plain">{{
-            currentDevice.realDevice ? '设备遥测' : '演示数据'
+            currentDevice.realDevice ? uiText('设备遥测') : uiText('演示数据')
           }}</ElTag></div
         >
         <div class="freshness-bar"
-          ><span>采集时间：{{ currentDevice.collectedAt }}</span
-          ><span>数据新鲜度：{{ currentDevice.freshness }}</span
+          ><span>{{ uiText('采集时间：{0}', currentDevice.collectedAt) }}</span
+          ><span>{{ uiText('数据新鲜度：{0}', currentDevice.freshness) }}</span
           ><ElTag size="small" :type="currentDevice.state === 'online' ? 'success' : 'info'">{{
-            currentDevice.state === 'online' ? '实时数据' : '历史 / 待上报'
+            currentDevice.state === 'online' ? uiText('实时数据') : uiText('历史 / 待上报')
           }}</ElTag></div
         >
         <ElAlert
           v-if="currentDevice.state !== 'online'"
           :title="
             currentDevice.state === 'offline'
-              ? '设备已离线，以下为最后一次上报的信息'
-              : '设备尚未上报，等待首次连接'
+              ? uiText('设备已离线，以下为最后一次上报的信息')
+              : uiText('设备尚未上报，等待首次连接')
           "
           type="info"
           :closable="false"
@@ -215,12 +233,16 @@
           </template>
         </MuseumMonitorDetails>
       </div>
-      <ElEmpty v-else description="设备参数无效或示例设备不存在，请返回设备监控重新选择" />
+      <ElEmpty
+        v-else
+        :description="uiText('设备参数无效或示例设备不存在，请返回设备监控重新选择')"
+      />
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { computed, defineComponent, h, reactive, ref, watch, onMounted, onUnmounted } from 'vue'
   import { storeToRefs } from 'pinia'
   import { useRoute, useRouter } from 'vue-router'
@@ -247,9 +269,9 @@
   defineOptions({ name: 'DeviceMonitor' })
   type StateFilter = 'all' | DeviceState | 'attention'
   const stateLabels: Record<DeviceState, string> = {
-    online: '在线',
-    offline: '离线',
-    unknown: '未激活'
+    online: uiText('在线'),
+    offline: uiText('离线'),
+    unknown: uiText('未激活')
   }
   const MetricBar = defineComponent({
     props: {
@@ -285,41 +307,41 @@
   }[] = [
     {
       key: 'all',
-      label: '全部设备',
+      label: uiText('全部设备'),
       count: 6,
-      hint: '已登记设备',
+      hint: uiText('已登记设备'),
       icon: 'ri:device-line',
       tone: 'primary'
     },
     {
       key: 'online',
-      label: '在线设备',
+      label: uiText('在线设备'),
       count: 4,
-      hint: '心跳连接正常',
+      hint: uiText('心跳连接正常'),
       icon: 'ri:wifi-line',
       tone: 'success'
     },
     {
       key: 'offline',
-      label: '离线设备',
+      label: uiText('离线设备'),
       count: 1,
-      hint: '超过 60 秒无上报',
+      hint: uiText('超过 60 秒无上报'),
       icon: 'ri:wifi-off-line',
       tone: 'neutral'
     },
     {
       key: 'attention',
-      label: '资源异常',
+      label: uiText('资源异常'),
       count: 2,
-      hint: '需要关注运行指标',
+      hint: uiText('需要关注运行指标'),
       icon: 'ri:alert-line',
       tone: 'warning'
     },
     {
       key: 'unknown',
-      label: '未激活',
+      label: uiText('未激活'),
       count: 1,
-      hint: '等待首次连接',
+      hint: uiText('等待首次连接'),
       icon: 'ri:time-line',
       tone: 'neutral'
     }
@@ -339,7 +361,7 @@
       telemetry: snapshot,
       name: device.deviceName,
       code: device.deviceCode,
-      school: device.schoolName || '未分配学校',
+      school: device.schoolName || uiText('未分配学校'),
       tags: device.tags?.map((tag) => tag.name) ?? [],
       state,
       cpu,
@@ -353,28 +375,28 @@
       uptime:
         metricValue(snapshot, 'systemUptimeSeconds') === null
           ? '—'
-          : `${(metricValue(snapshot, 'systemUptimeSeconds')! / 3600).toFixed(1)} 小时`,
+          : uiText('{0} 小时', (metricValue(snapshot, 'systemUptimeSeconds')! / 3600).toFixed(1)),
       location: device.location,
       issue:
         snapshot?.report.application.renderer === 'crashed'
-          ? '应用崩溃'
+          ? uiText('应用崩溃')
           : snapshot?.report.application.renderer === 'unresponsive'
-            ? '应用无响应'
+            ? uiText('应用无响应')
             : Math.max(cpu ?? 0, gpu ?? 0, memory ?? 0, disk ?? 0) >= 90
-              ? '资源占用偏高'
+              ? uiText('资源占用偏高')
               : '',
-      powerState: snapshot?.report.components?.power === 'on' ? '已开机' : '未知',
-      offlineReason: state === 'offline' ? '连接中断，无法判断是否关机' : '—',
+      powerState: snapshot?.report.components?.power === 'on' ? uiText('已开机') : uiText('未知'),
+      offlineReason: state === 'offline' ? uiText('连接中断，无法判断是否关机') : '—',
       collectedAt: snapshot ? new Date(snapshot.report.sampledAt).toLocaleString() : '—',
       freshness: !snapshot
-        ? '暂无数据'
+        ? uiText('暂无数据')
         : device.freshness === 'stale'
-          ? '历史数据（超过 60 秒未上报）'
+          ? uiText('历史数据（超过 60 秒未上报）')
           : device.freshness === 'delayed'
-            ? '上报延迟（超过 40 秒）'
+            ? uiText('上报延迟（超过 40 秒）')
             : device.freshness === 'fresh'
-              ? '正常'
-              : '状态未知'
+              ? uiText('正常')
+              : uiText('状态未知')
     }
   }
   const monitorDevices = computed(() => devices.value.map(toMonitor))
@@ -406,7 +428,7 @@
       refreshedAt.value = new Date().toLocaleTimeString()
       refreshError.value = ''
     } catch {
-      refreshError.value = '刷新失败，数据可能已过期'
+      refreshError.value = uiText('刷新失败，数据可能已过期')
     } finally {
       loading = false
     }
@@ -417,7 +439,7 @@
   const unsubscribeRealtime = subscribeDeviceRealtime((event) => {
     if (event.type === 'realtime.ready') void refresh()
     else if (event.type === 'realtime.disconnected')
-      refreshError.value = '实时连接已断开，正在自动重连'
+      refreshError.value = uiText('实时连接已断开，正在自动重连')
     else queueRealtimeDevice(event.deviceId)
   })
   const pendingRealtimeIds = new Set<number>()
@@ -441,7 +463,7 @@
       refreshedAt.value = new Date().toLocaleTimeString()
       refreshError.value = ''
     } catch {
-      refreshError.value = '实时更新失败，保留上次数据'
+      refreshError.value = uiText('实时更新失败，保留上次数据')
     }
   }
   onUnmounted(() => {
@@ -481,7 +503,10 @@
       monitorStore.setCurrentDevice({
         id,
         realDevice: true,
-        name: typeof route.query.deviceName === 'string' ? route.query.deviceName : `设备 ${id}`,
+        name:
+          typeof route.query.deviceName === 'string'
+            ? route.query.deviceName
+            : uiText('设备 {0}', id),
         code: typeof route.query.deviceCode === 'string' ? route.query.deviceCode : '—',
         school: '—',
         tags: [],
@@ -497,10 +522,10 @@
         uptime: '—',
         location: '—',
         issue: '',
-        powerState: '待上报',
-        offlineReason: '待设备上报',
+        powerState: uiText('待上报'),
+        offlineReason: uiText('待设备上报'),
         collectedAt: '—',
-        freshness: '暂无数据'
+        freshness: uiText('暂无数据')
       })
     },
     { immediate: true }

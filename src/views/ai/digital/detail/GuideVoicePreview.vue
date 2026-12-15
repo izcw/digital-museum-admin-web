@@ -5,10 +5,10 @@
     :class="{ embedded: auditionOnly }"
     @submit.prevent
   >
-    <ElFormItem v-if="!auditionOnly" label="语音合成模型（TTS）">
+    <ElFormItem v-if="!auditionOnly" :label="uiText('语音合成模型（TTS）')">
       <ElSelect
         :model-value="speech?.modelId"
-        placeholder="选择模型"
+        :placeholder="uiText('选择模型')"
         clearable
         @update:model-value="changeModel"
       >
@@ -17,11 +17,13 @@
     </ElFormItem>
     <p v-if="catalogError" role="alert"
       >{{ catalogError }}
-      <ElButton v-if="model" link type="primary" @click="loadCatalog">重试</ElButton></p
+      <ElButton v-if="model" link type="primary" @click="loadCatalog">{{
+        uiText('重试')
+      }}</ElButton></p
     >
     <template v-if="speech && model">
       <template v-if="!auditionOnly">
-        <ElFormItem label="分语种音色">
+        <ElFormItem :label="uiText('分语种音色')">
           <div class="bindings">
             <button
               v-for="lang in languages"
@@ -29,7 +31,13 @@
               type="button"
               class="binding"
               :disabled="!catalog"
-              :aria-label="lang.label + '，' + (bindings[lang.value]?.voiceName || '选择音色')"
+              :aria-label="
+                uiText(
+                  '{0}，{1}',
+                  uiText(lang.label),
+                  bindings[lang.value]?.voiceName || uiText('选择音色')
+                )
+              "
               @click="openPicker(lang)"
             >
               <span class="binding-avatar" aria-hidden="true">
@@ -41,26 +49,27 @@
                 <ElIcon v-else><Microphone /></ElIcon>
               </span>
               <span class="binding-copy">
-                <span class="binding-language">{{ lang.shortLabel }}</span>
+                <span class="binding-language">{{ uiText(lang.shortLabel) }}</span>
                 <strong>{{
-                  bindings[lang.value]?.voiceName || (loading ? '加载中…' : '选择音色')
+                  bindings[lang.value]?.voiceName ||
+                  (loading ? uiText('加载中…') : uiText('选择音色'))
                 }}</strong>
               </span>
               <ElIcon class="binding-arrow" aria-hidden="true"><ArrowRight /></ElIcon>
             </button>
           </div>
         </ElFormItem>
-        <ElFormItem label="默认回复语种">
+        <ElFormItem :label="uiText('默认回复语种')">
           <ElRadioGroup
             :model-value="speech.language || 'Chinese'"
-            aria-label="默认回复语种"
+            :aria-label="uiText('默认回复语种')"
             @update:model-value="setDefault(String($event))"
           >
             <ElRadio v-for="lang in languages" :key="lang.value" :value="lang.value">{{
-              lang.shortLabel
+              uiText(lang.shortLabel)
             }}</ElRadio>
           </ElRadioGroup>
-          <small v-if="!speech.voiceId">请为默认回复语种选择音色。</small>
+          <small v-if="!speech.voiceId">{{ uiText('请为默认回复语种选择音色。') }}</small>
         </ElFormItem>
         <div class="tuning">
           <div v-for="control in controls" :key="control.key" class="control">
@@ -82,10 +91,10 @@
       <section
         class="audition"
         :class="{ compact: auditionOnly }"
-        :aria-label="auditionOnly ? '合成讲解' : '音色试听'"
+        :aria-label="auditionOnly ? uiText('合成讲解') : uiText('音色试听')"
       >
         <div class="audition-heading">
-          <h3>{{ auditionOnly ? '讲解稿' : '音色试听' }}</h3>
+          <h3>{{ auditionOnly ? uiText('讲解稿') : uiText('音色试听') }}</h3>
           <p
             v-if="auditionOnly && feedback"
             class="audition-feedback"
@@ -97,12 +106,12 @@
             v-if="!auditionOnly && configured.length && (configured.length > 1 || !currentVoice)"
             v-model="previewLanguage"
             size="small"
-            aria-label="试听语种"
+            :aria-label="uiText('试听语种')"
           >
             <ElOption
               v-for="lang in configured"
               :key="lang.value"
-              :label="lang.label"
+              :label="uiText(lang.label)"
               :value="lang.value"
             />
           </ElSelect>
@@ -115,8 +124,8 @@
           :maxlength="maxTextLength"
           show-word-limit
           resize="none"
-          :placeholder="auditionOnly ? '输入讲解稿' : '输入想试听的文字'"
-          :aria-label="auditionOnly ? '讲解稿' : '试听文本'"
+          :placeholder="auditionOnly ? uiText('输入讲解稿') : uiText('输入想试听的文字')"
+          :aria-label="auditionOnly ? uiText('讲解稿') : uiText('试听文本')"
         />
         <div class="audition-controls">
           <div class="listen">
@@ -126,14 +135,14 @@
               :loading="generating"
               :disabled="!canGenerate"
               @click="generate"
-              >{{ auditionOnly ? '生成讲解' : '生成试听' }}</ElButton
+              >{{ auditionOnly ? uiText('生成讲解') : uiText('生成试听') }}</ElButton
             >
             <span v-if="currentVoice && !auditionOnly" class="listening-voice">
               <VoiceAvatar :age="currentVoice.age" :gender="currentVoice.gender" />
               {{ currentVoice.voiceName }}
             </span>
             <span v-else-if="!currentVoice">{{
-              auditionOnly ? '请先在「音色」中配置该语种的音色' : '请先选择音色'
+              auditionOnly ? uiText('请先在「音色」中配置该语种的音色') : uiText('请先选择音色')
             }}</span>
             <span class="meter" :class="{ playing }" aria-hidden="true"
               ><i v-for="n in 5" :key="n"
@@ -144,7 +153,7 @@
             ref="player"
             :src="audioUrl"
             controls
-            aria-label="试听语音播放器"
+            :aria-label="uiText('试听语音播放器')"
             @playing="playing = true"
             @pause="playing = false"
             @waiting="playing = false"
@@ -176,6 +185,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { ArrowRight, Headset, Microphone } from '@element-plus/icons-vue'
   import { aiState } from '../../shared/ai-store'
   import {
@@ -270,7 +280,7 @@
     const row = model.value
     catalogError.value = ''
     if (!row) {
-      if (speech.value) catalogError.value = '模型已停用或移除，请重新选择。'
+      if (speech.value) catalogError.value = uiText('模型已停用或移除，请重新选择。')
       loading.value = false
       return
     }
@@ -296,16 +306,16 @@
       else Object.assign(speech.value, { voiceId: '', voiceName: '' })
     } catch (error) {
       if (sequence === catalogRequest)
-        catalogError.value = error instanceof Error ? error.message : '音色加载失败'
+        catalogError.value = error instanceof Error ? error.message : uiText('音色加载失败')
     } finally {
       if (sequence === catalogRequest) loading.value = false
     }
   }
 
   const controls = [
-    { key: 'rate', label: '语速', min: 0.5, max: 2, step: 0.1, unit: '×' },
-    { key: 'pitch', label: '声调', min: -12, max: 12, step: 1, unit: ' 半音' },
-    { key: 'volume', label: '音量', min: 0.1, max: 2, step: 0.1, unit: '×' }
+    { key: 'rate', label: uiText('语速'), min: 0.5, max: 2, step: 0.1, unit: '×' },
+    { key: 'pitch', label: uiText('声调'), min: -12, max: 12, step: 1, unit: uiText(' 半音') },
+    { key: 'volume', label: uiText('音量'), min: 0.1, max: 2, step: 0.1, unit: '×' }
   ] as const
   const tuning = computed(() => ({
     rate: props.rate,
@@ -357,7 +367,7 @@
     generating.value = playing.value = false
   }
   function playbackError() {
-    if (audioUrl.value) feedback.value = '音频播放失败，请重新生成试听。'
+    if (audioUrl.value) feedback.value = uiText('音频播放失败，请重新生成试听。')
     playing.value = false
   }
   async function generate() {
@@ -380,11 +390,11 @@
       await nextTick()
       if (active.signal.aborted) return
       await player.value?.play().catch(() => {
-        if (!active.signal.aborted) feedback.value = '语音已生成，点击播放器即可试听。'
+        if (!active.signal.aborted) feedback.value = uiText('语音已生成，点击播放器即可试听。')
       })
     } catch (error) {
       if (!active.signal.aborted)
-        feedback.value = error instanceof Error ? error.message : '试听生成失败'
+        feedback.value = error instanceof Error ? error.message : uiText('试听生成失败')
     } finally {
       if (request === active) generating.value = false
     }

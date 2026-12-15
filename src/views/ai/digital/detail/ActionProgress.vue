@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { ref, watch } from 'vue'
 
   const props = defineProps<{ player: HTMLVideoElement; name: string }>()
@@ -42,11 +43,11 @@
 </script>
 <template>
   <span v-show="total > 0" class="clip-progress">
-    <span class="timecode">{{ seconds.toFixed(1) }} / {{ total.toFixed(1) }} 秒</span>
+    <span class="timecode">{{ uiText('{0} / {1} 秒', seconds.toFixed(1), total.toFixed(1)) }}</span>
     <span
       class="track"
       role="progressbar"
-      :aria-label="name + '播放进度'"
+      :aria-label="name + uiText('播放进度')"
       :aria-valuemin="0"
       :aria-valuemax="total"
       :aria-valuenow="seconds"

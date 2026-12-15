@@ -10,6 +10,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   type SearchForm = Api.SystemManage.OperationLogSearchParams & { daterange?: string[] }
 
   const props = defineProps<{ modelValue: SearchForm }>()
@@ -25,59 +26,59 @@
   })
   const formItems = computed(() => [
     {
-      label: '关键字',
+      label: uiText('关键字'),
       key: 'keyword',
       type: 'input',
-      placeholder: '日志编号或操作人员',
+      placeholder: uiText('日志编号或操作人员'),
       clearable: true
     },
     {
-      label: '系统模块',
+      label: uiText('系统模块'),
       key: 'module',
       type: 'input',
-      placeholder: '请输入系统模块',
+      placeholder: uiText('请输入系统模块'),
       clearable: true
     },
     {
-      label: '操作类型',
+      label: uiText('操作类型'),
       key: 'operationType',
       type: 'select',
       props: {
         clearable: true,
-        placeholder: '全部类型',
+        placeholder: uiText('全部类型'),
         options: [
-          { label: '查询', value: 'QUERY' },
-          { label: '新增', value: 'CREATE' },
-          { label: '修改', value: 'UPDATE' },
-          { label: '删除', value: 'DELETE' },
-          { label: '导出', value: 'EXPORT' },
-          { label: '其他', value: 'OTHER' }
+          { label: uiText('查询'), value: 'QUERY' },
+          { label: uiText('新增'), value: 'CREATE' },
+          { label: uiText('修改'), value: 'UPDATE' },
+          { label: uiText('删除'), value: 'DELETE' },
+          { label: uiText('导出'), value: 'EXPORT' },
+          { label: uiText('其他'), value: 'OTHER' }
         ]
       }
     },
     {
-      label: '状态',
+      label: uiText('状态'),
       key: 'status',
       type: 'select',
       props: {
         clearable: true,
-        placeholder: '全部状态',
+        placeholder: uiText('全部状态'),
         options: [
-          { label: '成功', value: 'success' },
-          { label: '失败', value: 'failure' }
+          { label: uiText('成功'), value: 'success' },
+          { label: uiText('失败'), value: 'failure' }
         ]
       }
     },
     {
-      label: '操作日期',
+      label: uiText('操作日期'),
       key: 'daterange',
       type: 'datetime',
       props: {
         style: { width: '100%' },
         type: 'daterange',
-        rangeSeparator: '至',
-        startPlaceholder: '开始日期',
-        endPlaceholder: '结束日期',
+        rangeSeparator: uiText('至'),
+        startPlaceholder: uiText('开始日期'),
+        endPlaceholder: uiText('结束日期'),
         valueFormat: 'YYYY-MM-DD'
       }
     }

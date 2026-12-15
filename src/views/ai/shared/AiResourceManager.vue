@@ -25,21 +25,31 @@
             v-model="search.keyword"
             clearable
             :prefix-icon="Search"
-            placeholder="搜索名称、标签或正文"
-            :aria-label="kind === 'prompt' ? '搜索回答规则' : '搜索场景话术'"
+            :placeholder="uiText('搜索名称、标签或正文')"
+            :aria-label="kind === 'prompt' ? uiText('搜索回答规则') : uiText('搜索场景话术')"
           />
-          <ElSelect v-model="search.status" clearable placeholder="全部状态" aria-label="筛选状态">
-            <ElOption label="启用" value="enabled" />
-            <ElOption label="停用" value="disabled" />
+          <ElSelect
+            v-model="search.status"
+            clearable
+            :placeholder="uiText('全部状态')"
+            :aria-label="uiText('筛选状态')"
+          >
+            <ElOption :label="uiText('启用')" value="enabled" />
+            <ElOption :label="uiText('停用')" value="disabled" />
           </ElSelect>
-          <ElSelect v-model="search.tag" clearable placeholder="全部标签" aria-label="筛选对话标签">
-            <ElOption v-for="tag in dialogueTags" :key="tag" :label="tag" :value="tag" />
+          <ElSelect
+            v-model="search.tag"
+            clearable
+            :placeholder="uiText('全部标签')"
+            :aria-label="uiText('筛选对话标签')"
+          >
+            <ElOption v-for="tag in dialogueTags" :key="tag" :label="uiText(tag)" :value="tag" />
           </ElSelect>
           <ElButton
             v-if="policy.canImport.value"
             :disabled="policy.busy.value"
             @click="policy.importLegacy"
-            >导入旧配置</ElButton
+            >{{ uiText('导入旧配置') }}</ElButton
           >
           <ElButton
             type="primary"
@@ -59,7 +69,9 @@
           icon="warning"
           :title="policy.error.value"
         >
-          <template #extra><ElButton @click="reloadPolicy">重新加载</ElButton></template>
+          <template #extra
+            ><ElButton @click="reloadPolicy">{{ uiText('重新加载') }}</ElButton></template
+          >
         </ElResult>
         <ArtTable
           v-else
@@ -68,7 +80,7 @@
           :data="pageRows"
           :columns="displayColumns"
           :pagination="pagination"
-          :empty-text="hasSearch ? '没有匹配结果，请调整筛选条件' : labels.empty"
+          :empty-text="hasSearch ? uiText('没有匹配结果，请调整筛选条件') : labels.empty"
           @pagination:size-change="changeSize"
           @pagination:current-change="changePage"
         />
@@ -101,91 +113,96 @@
           ><ElInput v-model="form.name" maxlength="60"
         /></ElFormItem>
         <template v-if="kind === 'knowledge'">
-          <ElFormItem v-if="'artifactCategory' in form" label="文物类别" prop="artifactCategory">
+          <ElFormItem
+            v-if="'artifactCategory' in form"
+            :label="uiText('文物类别')"
+            prop="artifactCategory"
+          >
             <ElSelect v-model="form.artifactCategory">
               <ElOption
                 v-for="item in artifactCategories"
                 :key="item"
-                :label="item"
+                :label="uiText(item)"
                 :value="item"
               />
             </ElSelect>
           </ElFormItem>
-          <ElFormItem v-if="eraField in form" label="年代">
+          <ElFormItem v-if="eraField in form" :label="uiText('年代')">
             <ElSelect
               v-model="form[eraField]"
               clearable
               filterable
               value-on-clear=""
-              placeholder="选择年代（选填）"
+              :placeholder="uiText('选择年代（选填）')"
             >
               <ElOption
                 v-for="era in eraField === 'historyEra' ? historyEras : artifactEras"
                 :key="era"
-                :label="era"
+                :label="uiText(era)"
                 :value="era"
               />
             </ElSelect>
           </ElFormItem>
-          <ElFormItem label="知识库说明"
+          <ElFormItem :label="uiText('知识库说明')"
             ><ElInput v-model="form.description" type="textarea" :rows="3"
           /></ElFormItem>
         </template>
         <template v-else-if="kind === 'prompt'">
           <ElRow :gutter="16"
             ><ElCol :span="12"
-              ><ElFormItem label="适用场景" prop="scene"
+              ><ElFormItem :label="uiText('适用场景')" prop="scene"
                 ><ElSelect v-model="form.scene" class="!w-full"
                   ><ElOption
                     v-for="v in ['知识问答', '文物讲解', '安全审核']"
                     :key="v"
-                    :label="v"
+                    :label="uiText(v)"
                     :value="v" /></ElSelect></ElFormItem></ElCol
             ><ElCol :span="12"
-              ><ElFormItem label="已发布版本"
+              ><ElFormItem :label="uiText('已发布版本')"
                 ><ElTag>{{
-                  form.publishedVersion ? `V${form.publishedVersion}` : '未发布'
+                  form.publishedVersion ? `V${form.publishedVersion}` : uiText('未发布')
                 }}</ElTag></ElFormItem
               ></ElCol
             ></ElRow
           >
-          <ElFormItem label="规则内容" prop="content"
+          <ElFormItem :label="uiText('规则内容')" prop="content"
             ><ElInput
               v-model="form.content"
               type="textarea"
               :rows="9"
               maxlength="4000"
               show-word-limit
-              placeholder="描述数字人如何回答，可从下方插入问题或参考资料等变量"
+              :placeholder="uiText('描述数字人如何回答，可从下方插入问题或参考资料等变量')"
           /></ElFormItem>
-          <ElFormItem label="插入变量"
+          <ElFormItem :label="uiText('插入变量')"
             ><ElButton
               v-for="(label, name) in variableLabels"
               :key="name"
               size="small"
               @click="form.content = (form.content || '') + ' {{' + name + '}}'"
-              >{{ label }}</ElButton
+              >{{ uiText(label) }}</ElButton
             ></ElFormItem
           >
-          <ElFormItem label="变量定义"
+          <ElFormItem :label="uiText('变量定义')"
             ><ElTable :data="form.variableDefs || []"
-              ><ElTableColumn prop="name" label="变量" width="110" /><ElTableColumn label="说明"
+              ><ElTableColumn prop="name" :label="uiText('变量')" width="110" /><ElTableColumn
+                :label="uiText('说明')"
                 ><template #default="{ row }"
                   ><ElInput v-model="row.description" /></template></ElTableColumn
-              ><ElTableColumn label="必填" width="65"
+              ><ElTableColumn :label="uiText('必填')" width="65"
                 ><template #default="{ row }"
                   ><ElSwitch v-model="row.required" /></template></ElTableColumn
-              ><ElTableColumn label="默认值"
+              ><ElTableColumn :label="uiText('默认值')"
                 ><template #default="{ row }"
                   ><ElInput v-model="row.defaultValue" /></template></ElTableColumn
-              ><ElTableColumn label="测试值"
+              ><ElTableColumn :label="uiText('测试值')"
                 ><template #default="{ row }"
                   ><ElInput v-model="row.testValue" /></template></ElTableColumn></ElTable
-            ><small>自动识别正文中的双花括号变量。</small></ElFormItem
+            ><small>{{ uiText('自动识别正文中的双花括号变量。') }}</small></ElFormItem
           >
         </template>
         <template v-else-if="kind === 'script'">
-          <ElFormItem label="触发事件" required
+          <ElFormItem :label="uiText('触发事件')" required
             ><ElSelect
               v-model="form.event"
               @change="form.category = scriptEvents.find((e) => e.key === form.event)?.category"
@@ -193,15 +210,17 @@
                 v-for="e in scriptEvents"
                 :key="e.key"
                 :value="e.key"
-                :label="e.label" /></ElSelect
+                :label="uiText(e.label)" /></ElSelect
           ></ElFormItem>
-          <ElFormItem label="适用范围"
+          <ElFormItem :label="uiText('适用范围')"
             ><ElRadioGroup v-model="form.scope"
-              ><ElRadioButton value="global">全局默认</ElRadioButton
-              ><ElRadioButton value="digital">指定数字人</ElRadioButton></ElRadioGroup
+              ><ElRadioButton value="global">{{ uiText('全局默认') }}</ElRadioButton
+              ><ElRadioButton value="digital">{{
+                uiText('指定数字人')
+              }}</ElRadioButton></ElRadioGroup
             ></ElFormItem
           >
-          <ElFormItem v-if="form.scope === 'digital'" label="数字人" required
+          <ElFormItem v-if="form.scope === 'digital'" :label="uiText('数字人')" required
             ><ElSelect v-model="form.digitalId" filterable
               ><ElOption
                 v-for="d in scriptGuides"
@@ -209,7 +228,7 @@
                 :value="d.id"
                 :label="d.name" /></ElSelect
           ></ElFormItem>
-          <ElFormItem label="屏幕文案" prop="content"
+          <ElFormItem :label="uiText('屏幕文案')" prop="content"
             ><ElInput
               v-model="form.content"
               type="textarea"
@@ -217,60 +236,62 @@
               maxlength="1000"
               show-word-limit
           /></ElFormItem>
-          <ElFormItem label="语音播报"
+          <ElFormItem :label="uiText('语音播报')"
             ><ElInput
               v-model="form.spokenContent"
               type="textarea"
               :rows="2"
-              placeholder="留空时朗读屏幕文案"
+              :placeholder="uiText('留空时朗读屏幕文案')"
           /></ElFormItem>
-          <ElFormItem label="粤语文案"
+          <ElFormItem :label="uiText('粤语文案')"
             ><ElInput
               v-model="form.translations.yue"
               type="textarea"
               :rows="2"
               maxlength="1000"
-              placeholder="留空时使用屏幕文案"
+              :placeholder="uiText('留空时使用屏幕文案')"
           /></ElFormItem>
-          <ElFormItem label="英语文案"
+          <ElFormItem :label="uiText('英语文案')"
             ><ElInput
               v-model="form.translations.en"
               type="textarea"
               :rows="2"
               maxlength="1000"
-              placeholder="留空时使用屏幕文案"
+              :placeholder="uiText('留空时使用屏幕文案')"
           /></ElFormItem>
-          <ElFormItem label="后续动作"
+          <ElFormItem :label="uiText('后续动作')"
             ><ElSelect v-model="form.action"
               ><ElOption
                 v-for="[key, label] in scriptActionOptions"
                 :key="key"
-                :label="label"
+                :label="uiText(label)"
                 :value="key" /></ElSelect
           ></ElFormItem>
         </template>
         <template v-else>
-          <ElFormItem label="形象缩略图">
+          <ElFormItem :label="uiText('形象缩略图')">
             <div class="avatar-picker"
               ><ElAvatar :src="form.avatar" shape="square" :size="72" /><ElRadioGroup
                 v-model="form.avatar"
-                ><ElRadioButton :value="avatar1">形象一</ElRadioButton
-                ><ElRadioButton :value="avatar2">形象二</ElRadioButton
-                ><ElRadioButton :value="avatar3">形象三</ElRadioButton></ElRadioGroup
-              ><ElButton @click="notifyAvatarUpload">上传图片</ElButton></div
+                ><ElRadioButton :value="avatar1">{{ uiText('形象一') }}</ElRadioButton
+                ><ElRadioButton :value="avatar2">{{ uiText('形象二') }}</ElRadioButton
+                ><ElRadioButton :value="avatar3">{{
+                  uiText('形象三')
+                }}</ElRadioButton></ElRadioGroup
+              ><ElButton @click="notifyAvatarUpload">{{ uiText('上传图片') }}</ElButton></div
             >
           </ElFormItem>
           <ElRow :gutter="16"
             ><ElCol :span="12"
-              ><ElFormItem label="角色类型" prop="role"
+              ><ElFormItem :label="uiText('角色类型')" prop="role"
                 ><ElSelect v-model="form.role" class="!w-full"
                   ><ElOption
                     v-for="v in ['博物馆讲解员', '历史人物', '课堂助教']"
                     :key="v"
-                    :label="v"
+                    :label="uiText(v)"
                     :value="v" /></ElSelect></ElFormItem></ElCol
             ><ElCol :span="12"
-              ><ElFormItem label="绑定知识库" prop="knowledge"
+              ><ElFormItem :label="uiText('绑定知识库')" prop="knowledge"
                 ><ElSelect v-model="form.knowledge" class="!w-full"
                   ><ElOption
                     v-for="base in aiState.knowledge"
@@ -281,19 +302,19 @@
           ></ElRow>
           <ElRow :gutter="16"
             ><ElCol :span="12"
-              ><ElFormItem label="提示词模板" prop="prompt"
+              ><ElFormItem :label="uiText('提示词模板')" prop="prompt"
                 ><ElSelect v-model="form.prompt" class="!w-full"
                   ><ElOption label="学生问答 V1.2" value="学生问答 V1.2" /><ElOption
                     label="文物讲解 V1.0"
                     value="文物讲解 V1.0" /></ElSelect></ElFormItem></ElCol
             ><ElCol :span="12"
-              ><ElFormItem label="欢迎话术"
+              ><ElFormItem :label="uiText('欢迎话术')"
                 ><ElSelect v-model="form.welcome" class="!w-full"
-                  ><ElOption label="通用欢迎语" value="通用欢迎语" /><ElOption
+                  ><ElOption :label="uiText('通用欢迎语')" value="通用欢迎语" /><ElOption
                     label="青铜主题欢迎语"
                     value="青铜主题欢迎语" /></ElSelect></ElFormItem></ElCol
           ></ElRow>
-          <ElFormItem label="角色说明"
+          <ElFormItem :label="uiText('角色说明')"
             ><ElInput
               v-model="form.description"
               type="textarea"
@@ -302,17 +323,19 @@
               show-word-limit
           /></ElFormItem>
         </template>
-        <ElFormItem label="启用状态"
+        <ElFormItem :label="uiText('启用状态')"
           ><ElSwitch v-model="form.status" active-value="enabled" inactive-value="disabled"
         /></ElFormItem>
-        <ElFormItem v-if="kind !== 'knowledge'" label="备注"
+        <ElFormItem v-if="kind !== 'knowledge'" :label="uiText('备注')"
           ><ElInput v-model="form.remark" type="textarea" :rows="2" maxlength="200"
         /></ElFormItem>
       </ElForm>
       <template #footer
-        ><ElButton @click="closeConfigEditor(() => (editorVisible = false))">取消</ElButton
+        ><ElButton @click="closeConfigEditor(() => (editorVisible = false))">{{
+          uiText('取消')
+        }}</ElButton
         ><ElButton type="primary" :loading="saving" @click="save">{{
-          kind === 'prompt' ? '保存草稿' : '保存'
+          kind === 'prompt' ? uiText('保存草稿') : uiText('保存')
         }}</ElButton></template
       >
     </ElDialog>
@@ -335,38 +358,41 @@
           <header class="library-file-heading">
             <div class="library-file-title">
               <h2
-                >知识库文件 <span>（{{ resources.length }}）</span></h2
+                >{{ uiText('知识库文件') }} <span>（{{ resources.length }}）</span></h2
               >
               <p v-if="detailRow.description ?? detailRow.remark" class="library-description">{{
                 detailRow.description ?? detailRow.remark
               }}</p>
             </div>
             <div class="library-file-actions">
-              <ElButton :icon="FolderAdd" @click="addDirectory(directoryTree[0])"
-                >新建目录</ElButton
-              >
+              <ElButton :icon="FolderAdd" @click="addDirectory(directoryTree[0])">{{
+                uiText('新建目录')
+              }}</ElButton>
               <ElButton
                 type="primary"
                 :icon="Upload"
                 :loading="importingFiles > 0"
                 @click="chooseLocalFiles()"
               >
-                {{ importingFiles ? '处理文件（' + importingFiles + '）' : '上传文件' }}
+                {{
+                  importingFiles ? uiText('处理文件（') + importingFiles + '）' : uiText('上传文件')
+                }}
               </ElButton>
             </div>
           </header>
           <div v-if="moveUndo" class="resource-batch">
-            资源位置已更新<ElButton link type="primary" @click="undoResourceMove"
-              >撤销移动</ElButton
-            >
+            {{ uiText('资源位置已更新')
+            }}<ElButton link type="primary" @click="undoResourceMove">{{
+              uiText('撤销移动')
+            }}</ElButton>
           </div>
           <div class="directory-header">
-            <div class="file-views" role="group" aria-label="文件视图">
+            <div class="file-views" role="group" :aria-label="uiText('文件视图')">
               <button type="button" :aria-pressed="fileView === 'tree'" @click="fileView = 'tree'">
-                <ElIcon><FolderOpened /></ElIcon>目录
+                <ElIcon><FolderOpened /></ElIcon>{{ uiText('目录') }}
               </button>
               <button type="button" :aria-pressed="fileView === 'list'" @click="fileView = 'list'">
-                <ElIcon><List /></ElIcon>列表
+                <ElIcon><List /></ElIcon>{{ uiText('列表') }}
               </button>
             </div>
             <ElButton
@@ -376,7 +402,7 @@
               :icon="hasExpandedDirectories ? ArrowUp : ArrowDown"
               @click="setDirectoriesExpanded(!hasExpandedDirectories)"
             >
-              {{ hasExpandedDirectories ? '收起全部' : '展开全部' }}
+              {{ hasExpandedDirectories ? uiText('收起全部') : uiText('展开全部') }}
             </ElButton>
           </div>
           <div class="resource-layout">
@@ -428,15 +454,15 @@
                           <span class="tree-node-label" :title="data.label">{{ data.label }}</span>
                           <small v-if="data.resource" class="file-dates">
                             <span
-                              >上传时间
+                              >{{ uiText('上传时间') }}
                               <time>{{
-                                formatDateTime(data.resource.createdAt, '未记录')
+                                formatDateTime(data.resource.createdAt, uiText('未记录'))
                               }}</time></span
                             >
                             <span
-                              >修改时间
+                              >{{ uiText('修改时间') }}
                               <time>{{
-                                formatDateTime(data.resource.updatedAt, '未记录')
+                                formatDateTime(data.resource.updatedAt, uiText('未记录'))
                               }}</time></span
                             >
                           </small>
@@ -449,9 +475,9 @@
                         @keydown.stop
                       >
                         <small>{{ data.resource.size }}</small>
-                        <ElButton link type="primary" @click="previewResource(data.resource)"
-                          >查看</ElButton
-                        >
+                        <ElButton link type="primary" @click="previewResource(data.resource)">{{
+                          uiText('查看')
+                        }}</ElButton>
                         <KnowledgeFileMenu
                           :resource="data.resource"
                           @edit="openResourceEditor(data.resource)"
@@ -466,29 +492,29 @@
                         @pointerdown.stop
                         @keydown.stop
                       >
-                        <small>{{ data.fileCount }} 个文件</small>
+                        <small>{{ uiText('{0} 个文件', data.fileCount) }}</small>
                         <ElDropdown trigger="click">
                           <ElButton
                             link
                             class="directory-menu-button"
-                            :aria-label="`${data.label}目录操作`"
+                            :aria-label="uiText('{0}目录操作', data.label)"
                             ><ElIcon><MoreFilled /></ElIcon
                           ></ElButton>
                           <template #dropdown
                             ><ElDropdownMenu>
-                              <ElDropdownItem @click="addDirectory(data)"
-                                >新增子目录</ElDropdownItem
-                              >
+                              <ElDropdownItem @click="addDirectory(data)">{{
+                                uiText('新增子目录')
+                              }}</ElDropdownItem>
                               <ElDropdownItem
                                 v-if="data.id !== 'all'"
                                 @click="renameDirectory(data)"
-                                >重命名</ElDropdownItem
+                                >{{ uiText('重命名') }}</ElDropdownItem
                               >
                               <ElDropdownItem
                                 v-if="data.id !== 'all'"
                                 divided
                                 @click="deleteDirectory(data)"
-                                >删除目录</ElDropdownItem
+                                >{{ uiText('删除目录') }}</ElDropdownItem
                               >
                             </ElDropdownMenu></template
                           >
@@ -508,27 +534,33 @@
                     node-key="id"
                     :props="{ label: 'label', children: 'children' }"
                     check-strictly
-                    aria-label="筛选文件目录"
+                    :aria-label="uiText('筛选文件目录')"
                     style="width: 160px"
                   />
                   <ElInput
                     v-model="resourceKeyword"
                     clearable
-                    placeholder="搜索文件名或标签"
+                    :placeholder="uiText('搜索文件名或标签')"
                     class="resource-search"
                   /><ElSelect v-model="resourceSort" style="width: 130px"
-                    ><ElOption label="自定义排序" value="custom" /><ElOption
-                      label="名称排序"
-                      value="name" /><ElOption label="最近更新" value="updated" /></ElSelect
-                  ><ElCheckbox v-model="showResourceDetails">详细列</ElCheckbox></div
+                    ><ElOption :label="uiText('自定义排序')" value="custom" /><ElOption
+                      :label="uiText('名称排序')"
+                      value="name" /><ElOption
+                      :label="uiText('最近更新')"
+                      value="updated" /></ElSelect
+                  ><ElCheckbox v-model="showResourceDetails">{{
+                    uiText('详细列')
+                  }}</ElCheckbox></div
                 >
               </div>
               <div v-if="selectedResources.length" class="resource-batch"
-                ><span>已选 {{ selectedResources.length }} 项</span
-                ><ElButton @click="batchMoveVisible = true">移动到</ElButton
-                ><ElButton @click="batchTagVisible = true">设置标签</ElButton
-                ><ElButton @click="batchParticipation(true)">参与问答</ElButton
-                ><ElButton @click="batchParticipation(false)">不参与问答</ElButton></div
+                ><span>{{ uiText('已选 {0} 项', selectedResources.length) }}</span
+                ><ElButton @click="batchMoveVisible = true">{{ uiText('移动到') }}</ElButton
+                ><ElButton @click="batchTagVisible = true">{{ uiText('设置标签') }}</ElButton
+                ><ElButton @click="batchParticipation(true)">{{ uiText('参与问答') }}</ElButton
+                ><ElButton @click="batchParticipation(false)">{{
+                  uiText('不参与问答')
+                }}</ElButton></div
               >
               <VueDraggable
                 v-model="displayedResources"
@@ -550,7 +582,7 @@
                       ><span class="resource-drag-handle" :data-resource-id="row.id"
                         ><ElIcon><Rank /></ElIcon></span></template
                   ></ElTableColumn>
-                  <ElTableColumn label="资源" min-width="240"
+                  <ElTableColumn :label="uiText('资源')" min-width="240"
                     ><template #default="{ row }"
                       ><div class="resource-name"
                         ><ElImage
@@ -576,12 +608,12 @@
                       ></template
                     ></ElTableColumn
                   >
-                  <ElTableColumn prop="type" label="类型" width="100"
+                  <ElTableColumn prop="type" :label="uiText('类型')" width="100"
                     ><template #default="{ row }"
                       ><ElTag effect="plain">{{ resourceTypeName(row.type) }}</ElTag></template
                     ></ElTableColumn
                   >
-                  <ElTableColumn prop="parseStatus" label="处理状态" width="130"
+                  <ElTableColumn prop="parseStatus" :label="uiText('处理状态')" width="130"
                     ><template #default="{ row }"
                       ><ElTag
                         :type="parseTag(row.parseStatus)"
@@ -591,7 +623,7 @@
                       ></template
                     ></ElTableColumn
                   >
-                  <ElTableColumn label="参与问答" width="100"
+                  <ElTableColumn :label="uiText('参与问答')" width="100"
                     ><template #default="{ row }"
                       ><ElSwitch
                         :model-value="row.status === 'enabled'"
@@ -601,25 +633,27 @@
                   <ElTableColumn
                     v-if="showResourceDetails"
                     prop="chunks"
-                    label="分段数"
+                    :label="uiText('分段数')"
                     width="85"
-                  /><ElTableColumn label="上传时间" width="168">
+                  /><ElTableColumn :label="uiText('上传时间')" width="168">
                     <template #default="{ row }">{{
-                      formatDateTime(row.createdAt, '未记录')
+                      formatDateTime(row.createdAt, uiText('未记录'))
                     }}</template> </ElTableColumn
-                  ><ElTableColumn label="修改时间" width="168">
+                  ><ElTableColumn :label="uiText('修改时间')" width="168">
                     <template #default="{ row }">{{
-                      formatDateTime(row.updatedAt, '未记录')
+                      formatDateTime(row.updatedAt, uiText('未记录'))
                     }}</template> </ElTableColumn
                   ><ElTableColumn
                     v-if="showResourceDetails"
                     prop="parsedAt"
-                    label="最后解析"
+                    :label="uiText('最后解析')"
                     width="155"
                   />
-                  <ElTableColumn label="操作" width="150" fixed="right"
+                  <ElTableColumn :label="uiText('操作')" width="150" fixed="right"
                     ><template #default="{ row }"
-                      ><ElButton link type="primary" @click="previewResource(row)">预览</ElButton
+                      ><ElButton link type="primary" @click="previewResource(row)">{{
+                        uiText('预览')
+                      }}</ElButton
                       ><KnowledgeFileMenu
                         :resource="row"
                         @edit="openResourceEditor(row)"
@@ -654,17 +688,23 @@
           }}</ElDescriptionsItem></ElDescriptions
         >
         <ElDivider content-position="left">{{
-          kind === 'prompt' ? '规则内容' : kind === 'script' ? '屏幕文案' : '内容与说明'
+          kind === 'prompt'
+            ? uiText('规则内容')
+            : kind === 'script'
+              ? uiText('屏幕文案')
+              : uiText('内容与说明')
         }}</ElDivider>
         <div class="detail-content">{{
-          detailRow.content || detailRow.description || detailRow.remark || '暂无说明'
+          detailRow.content || detailRow.description || detailRow.remark || uiText('暂无说明')
         }}</div>
         <PromptVersions v-if="kind === 'prompt'" :row="detailRow" :persist="savePolicyRow" />
         <div v-if="isDialogue" class="detail-actions">
           <ElButton type="primary" @click="openEditor(detailRow)">{{ labels.edit }}</ElButton>
-          <ElButton @click="openTest">{{ kind === 'prompt' ? '预演规则' : '预览话术' }}</ElButton>
+          <ElButton @click="openTest">{{
+            kind === 'prompt' ? uiText('预演规则') : uiText('预览话术')
+          }}</ElButton>
           <ElButton @click="copyRow(detailRow)">{{
-            kind === 'prompt' ? '复制规则' : '复制话术'
+            kind === 'prompt' ? uiText('复制规则') : uiText('复制话术')
           }}</ElButton>
         </div>
       </template>
@@ -689,11 +729,13 @@
         "
       />
       <template #footer
-        ><ElButton @click="resourcePreviewVisible = false">关闭</ElButton
-        ><ElButton @click="downloadResource(currentResource!)">下载</ElButton
-        ><ElButton @click="replaceResource(currentResource!)">替换文件</ElButton
+        ><ElButton @click="resourcePreviewVisible = false">{{ uiText('关闭') }}</ElButton
+        ><ElButton @click="downloadResource(currentResource!)">{{ uiText('下载') }}</ElButton
+        ><ElButton @click="replaceResource(currentResource!)">{{ uiText('替换文件') }}</ElButton
         ><ElButton type="primary" @click="editFromPreview">{{
-          ['text', 'markdown'].includes(currentResource?.type || '') ? '编辑正文' : '编辑说明'
+          ['text', 'markdown'].includes(currentResource?.type || '')
+            ? uiText('编辑正文')
+            : uiText('编辑说明')
         }}</ElButton></template
       >
     </ElDialog>
@@ -702,31 +744,39 @@
       v-model="resourceEditorVisible"
       destroy-on-close
       class="resource-dialog resource-editor-dialog"
-      title="编辑知识资源"
+      :title="uiText('编辑知识资源')"
       :width="resourceDialogWidth"
       align-center
       :close-on-click-modal="false"
       :before-close="closeResourceEditor"
     >
       <ElForm :model="resourceForm" label-width="90px"
-        ><ElFormItem label="资源名称"><ElInput v-model="resourceForm.name" /></ElFormItem
-        ><ElFormItem label="资料出处"
+        ><ElFormItem :label="uiText('资源名称')"><ElInput v-model="resourceForm.name" /></ElFormItem
+        ><ElFormItem :label="uiText('资料出处')"
           ><ElInput
             v-model="resourceForm.source"
-            placeholder="出版物、馆藏说明或原始资料地址" /></ElFormItem
-        ><ElFormItem label="关联对象"
+            :placeholder="uiText('出版物、馆藏说明或原始资料地址')" /></ElFormItem
+        ><ElFormItem :label="uiText('关联对象')"
           ><ElInput
             v-model="resourceForm.relatedObject"
-            placeholder="文物或文化主题名称" /></ElFormItem
-        ><ElFormItem label="展示权限"
-          ><ElCheckbox v-model="resourceForm.allowDisplay">允许客户端展示</ElCheckbox
-          ><ElCheckbox v-model="resourceForm.allowDownload">允许客户端下载</ElCheckbox></ElFormItem
-        ><ElFormItem label="资源类型"
+            :placeholder="uiText('文物或文化主题名称')" /></ElFormItem
+        ><ElFormItem :label="uiText('展示权限')"
+          ><ElCheckbox v-model="resourceForm.allowDisplay">{{
+            uiText('允许客户端展示')
+          }}</ElCheckbox
+          ><ElCheckbox v-model="resourceForm.allowDownload">{{
+            uiText('允许客户端下载')
+          }}</ElCheckbox></ElFormItem
+        ><ElFormItem :label="uiText('资源类型')"
           ><ElTag effect="plain">{{
             resourceTypeName(resourceForm.type || 'markdown')
           }}</ElTag></ElFormItem
         ><ElFormItem
-          :label="['text', 'markdown'].includes(resourceForm.type || '') ? '资源内容' : '文件说明'"
+          :label="
+            ['text', 'markdown'].includes(resourceForm.type || '')
+              ? uiText('资源内容')
+              : uiText('文件说明')
+          "
           ><MarkdownEditor
             v-if="resourceForm.type === 'markdown' || resourceForm.type === 'text'"
             :key="resourceForm.id"
@@ -738,10 +788,10 @@
             :rows="9"
             maxlength="6000"
             show-word-limit
-            placeholder="输入文件说明"
+            :placeholder="uiText('输入文件说明')"
         /></ElFormItem>
-        <ElFormItem label="标签">
-          <ElSelect v-model="resourceTagNames" multiple filterable aria-label="文件标签">
+        <ElFormItem :label="uiText('标签')">
+          <ElSelect v-model="resourceTagNames" multiple filterable :aria-label="uiText('文件标签')">
             <ElOptionGroup
               v-for="group in knowledgeTagGroups"
               :key="group.label"
@@ -758,56 +808,59 @@
         </ElFormItem>
       </ElForm>
       <template #footer
-        ><ElButton @click="closeResourceEditor(() => (resourceEditorVisible = false))"
-          >取消</ElButton
+        ><ElButton @click="closeResourceEditor(() => (resourceEditorVisible = false))">{{
+          uiText('取消')
+        }}</ElButton
         ><ElButton
           v-if="['text', 'markdown'].includes(resourceForm.type || '')"
           :disabled="resourceSaving"
           @click="saveResource(false)"
-          >保存草稿</ElButton
+          >{{ uiText('保存草稿') }}</ElButton
         ><ElButton type="primary" :loading="resourceSaving" @click="saveResource(true)">{{
-          ['text', 'markdown'].includes(resourceForm.type || '') ? '保存正文' : '保存说明'
+          ['text', 'markdown'].includes(resourceForm.type || '')
+            ? uiText('保存正文')
+            : uiText('保存说明')
         }}</ElButton></template
       >
     </ElDialog>
 
-    <ElDialog v-model="batchMoveVisible" title="移动资源" width="520px"
+    <ElDialog v-model="batchMoveVisible" :title="uiText('移动资源')" width="520px"
       ><ElTreeSelect
         v-model="batchDirectory"
         :data="directoryTree[0]?.children || []"
         node-key="id"
         :props="{ label: 'label', children: 'children' }"
         check-strictly
-        placeholder="选择目标目录"
+        :placeholder="uiText('选择目标目录')"
         style="width: 100%"
       /><template #footer
-        ><ElButton @click="batchMoveVisible = false">取消</ElButton
-        ><ElButton type="primary" :disabled="!batchDirectory" @click="moveBatch"
-          >移动</ElButton
-        ></template
+        ><ElButton @click="batchMoveVisible = false">{{ uiText('取消') }}</ElButton
+        ><ElButton type="primary" :disabled="!batchDirectory" @click="moveBatch">{{
+          uiText('移动')
+        }}</ElButton></template
       ></ElDialog
     >
-    <ElDialog v-model="batchTagVisible" title="批量设置标签" width="min(520px, 94vw)">
+    <ElDialog v-model="batchTagVisible" :title="uiText('批量设置标签')" width="min(520px, 94vw)">
       <ElSelect
         v-model="batchTags"
         multiple
         filterable
-        aria-label="批量文件标签"
+        :aria-label="uiText('批量文件标签')"
         style="width: 100%"
       >
         <ElOptionGroup v-for="group in knowledgeTagGroups" :key="group.label" :label="group.label">
           <ElOption v-for="tag in group.tags" :key="tag.id" :label="tag.name" :value="tag.name" />
         </ElOptionGroup>
       </ElSelect>
-      <p>所选资源的标签将替换为以上标签。</p>
+      <p>{{ uiText('所选资源的标签将替换为以上标签。') }}</p>
       <template #footer
-        ><ElButton @click="batchTagVisible = false">取消</ElButton
-        ><ElButton type="primary" @click="saveBatchTags">保存</ElButton></template
+        ><ElButton @click="batchTagVisible = false">{{ uiText('取消') }}</ElButton
+        ><ElButton type="primary" @click="saveBatchTags">{{ uiText('保存') }}</ElButton></template
       ></ElDialog
     >
     <ElDialog
       v-model="testVisible"
-      :title="kind === 'prompt' ? '预演回答规则' : '预览场景话术'"
+      :title="kind === 'prompt' ? uiText('预演回答规则') : uiText('预览场景话术')"
       width="min(680px, 94vw)"
       align-center
     >
@@ -815,29 +868,30 @@
         ><ElFormItem
           v-for="v in kind === 'prompt' ? detailRow?.variableDefs || [] : []"
           :key="v.name"
-          :label="variableLabels[v.name] || v.name"
+          :label="uiText(variableLabels[v.name] || v.name)"
           ><ElInput
             v-model="testVariables[v.name]"
             :type="['question', 'context', 'answer'].includes(v.name) ? 'textarea' : 'text'"
             :rows="2"
-            :placeholder="v.defaultValue || '输入测试值'" /></ElFormItem
-        ><ElFormItem :label="kind === 'prompt' ? '规则预演' : '话术预览'"
+            :placeholder="v.defaultValue || uiText('输入测试值')" /></ElFormItem
+        ><ElFormItem :label="kind === 'prompt' ? uiText('规则预演') : uiText('话术预览')"
           ><div class="test-result">{{
-            testResult || '填入示例值后，可查看替换变量后的规则正文。'
+            testResult || uiText('填入示例值后，可查看替换变量后的规则正文。')
           }}</div></ElFormItem
         ></ElForm
       >
       <template #footer
-        ><ElButton @click="testVisible = false">关闭</ElButton
-        ><ElButton v-if="kind === 'prompt'" type="primary" @click="runTest"
-          >生成预演</ElButton
-        ></template
+        ><ElButton @click="testVisible = false">{{ uiText('关闭') }}</ElButton
+        ><ElButton v-if="kind === 'prompt'" type="primary" @click="runTest">{{
+          uiText('生成预演')
+        }}</ElButton></template
       >
     </ElDialog>
   </div>
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { useRoute, useRouter } from 'vue-router'
   import { sceneState } from './scene-store'
   import {
@@ -939,40 +993,43 @@
   }
   const labelsByKind = {
     knowledge: {
-      add: '新建知识库',
-      edit: '编辑知识库',
-      detail: '知识库详情',
-      empty: '尚未创建知识库',
-      tip: '文档保存在当前浏览器，支持提取正文、分段和导入表格问答。'
+      add: uiText('新建知识库'),
+      edit: uiText('编辑知识库'),
+      detail: uiText('知识库详情'),
+      empty: uiText('尚未创建知识库'),
+      tip: uiText('文档保存在服务端，支持提取正文、分段和导入表格问答。')
     },
     prompt: {
-      add: '新建回答规则',
-      edit: '编辑回答规则',
-      detail: '回答规则详情',
-      empty: '尚未创建回答规则',
-      tip: '编辑保存为草稿，详情中的发布操作会生成新版本；数字人固定使用其选定版本。'
+      add: uiText('新建回答规则'),
+      edit: uiText('编辑回答规则'),
+      detail: uiText('回答规则详情'),
+      empty: uiText('尚未创建回答规则'),
+      tip: uiText('编辑保存为草稿，详情中的发布操作会生成新版本；数字人固定使用其选定版本。')
     },
     script: {
-      add: '新建场景话术',
-      edit: '编辑场景话术',
-      detail: '场景话术详情',
-      empty: '尚未配置场景话术',
-      tip: '兜底话术应明确友好，不应补充未经知识库验证的事实。'
+      add: uiText('新建场景话术'),
+      edit: uiText('编辑场景话术'),
+      detail: uiText('场景话术详情'),
+      empty: uiText('尚未配置场景话术'),
+      tip: uiText('兜底话术应明确友好，不应补充未经知识库验证的事实。')
     },
     digital: {
-      add: '新建数字人',
-      edit: '编辑数字人',
-      detail: '数字人详情',
-      empty: '尚未创建数字人',
-      tip: '在这里绑定知识库、提示词与欢迎话术；形象和声音后续单独配置。'
+      add: uiText('新建数字人'),
+      edit: uiText('编辑数字人'),
+      detail: uiText('数字人详情'),
+      empty: uiText('尚未创建数字人'),
+      tip: uiText('在这里绑定知识库、提示词与欢迎话术；形象和声音后续单独配置。')
     }
   }
   const labels = computed(() => labelsByKind[kind.value])
   const nameLabel = computed(
     () =>
-      ({ knowledge: '知识库名称', prompt: '规则名称', script: '话术名称', digital: '数字人名称' })[
-        kind.value
-      ]
+      ({
+        knowledge: uiText('知识库名称'),
+        prompt: uiText('规则名称'),
+        script: uiText('话术名称'),
+        digital: uiText('数字人名称')
+      })[kind.value]
   )
   const rows = computed<Row[]>({
     get: () => (policy.active.value ? policy.rows.value : aiState[kind.value]),
@@ -1028,16 +1085,16 @@
     }
   })
   const resourceTypes = [
-    { label: '纯文本', value: 'text' },
+    { label: uiText('纯文本'), value: 'text' },
     { label: 'Markdown', value: 'markdown' },
-    { label: 'Word 文档', value: 'document' },
+    { label: uiText('Word 文档'), value: 'document' },
     { label: 'PDF', value: 'pdf' },
-    { label: '演示文稿', value: 'presentation' },
-    { label: '图片', value: 'image' },
-    { label: '视频', value: 'video' },
-    { label: '音频', value: 'audio' },
+    { label: uiText('演示文稿'), value: 'presentation' },
+    { label: uiText('图片'), value: 'image' },
+    { label: uiText('视频'), value: 'video' },
+    { label: uiText('音频'), value: 'audio' },
     { label: 'Excel', value: 'spreadsheet' },
-    { label: '其他文件', value: 'file' }
+    { label: uiText('其他文件'), value: 'file' }
   ]
   const fileView = ref<'tree' | 'list'>('tree')
   const resourceKeyword = ref(''),
@@ -1109,14 +1166,14 @@
     })
     batchMoveVisible.value = false
     await persistAiState()
-    ElMessage.success('资源已移动，可撤销')
+    ElMessage.success(uiText('资源已移动，可撤销'))
   }
   async function batchParticipation(enabled: boolean) {
     selectedResources.value.forEach((r) => {
       if (!enabled || r.parseStatus === '已完成') r.status = enabled ? 'enabled' : 'disabled'
     })
     await persistAiState()
-    ElMessage.success('参与问答设置已更新')
+    ElMessage.success(uiText('参与问答设置已更新'))
   }
   function directoryPath(id: string) {
     function find(nodes: Directory[], parents: string[]): string | undefined {
@@ -1127,21 +1184,25 @@
         if (result) return result
       }
     }
-    return find(directoryTree.value, []) || '未知目录'
+    return find(directoryTree.value, []) || uiText('未知目录')
   }
   function processingLabel(value: string) {
     return (
       (
-        { 已完成: '已解析', 等待解析: '待处理', 不参与解析: '仅保存附件' } as Record<string, string>
-      )[value] || value
+        {
+          已完成: uiText('已解析'),
+          等待解析: uiText('待处理'),
+          不参与解析: uiText('仅保存附件')
+        } as Record<string, string>
+      )[value] || uiText(value)
     )
   }
   async function showProcessing(r: Resource) {
     if (r.parseStatus === '已完成') return previewResource(r)
     if (r.parseStatus === '不参与解析')
-      return void ElMessage.info('该附件保留原文件，可供预览或下载。')
+      return void ElMessage.info(uiText('该附件保留原文件，可供预览或下载。'))
     if (!r.assetKey && !r.preview && !['text', 'markdown'].includes(r.type)) {
-      ElMessage.warning('该记录没有可处理的原文件，请选择文件后重新解析。')
+      ElMessage.warning(uiText('该记录没有可处理的原文件，请选择文件后重新解析。'))
       chooseLocalFiles(r)
       return
     }
@@ -1149,9 +1210,9 @@
     if (!base || workingFiles.has(r)) return
     try {
       await ElMessageBox.confirm(
-        r.parseError || '按当前知识库的分段设置重新处理此文件？',
-        '处理文件',
-        { confirmButtonText: '重新解析', cancelButtonText: '取消' }
+        uiText(r.parseError || '') || uiText('按当前知识库的分段设置重新处理此文件？'),
+        uiText('处理文件'),
+        { confirmButtonText: uiText('重新解析'), cancelButtonText: uiText('取消') }
       )
     } catch {
       return
@@ -1161,7 +1222,7 @@
     try {
       const blob = await readResourceBlob(r)
       const saved = await storeKnowledgeFile(blob, r.name, base, r.directory, r, r.type)
-      if (saved && !saved.parseError) ElMessage.success('文件已重新解析')
+      if (saved && !saved.parseError) ElMessage.success(uiText('文件已重新解析'))
     } catch (cause) {
       reportFileError(cause)
     } finally {
@@ -1171,7 +1232,9 @@
   async function closeResourceEditor(done: () => void) {
     if (JSON.stringify(resourceForm) !== resourceInitial) {
       try {
-        await ElMessageBox.confirm('放弃未保存的内容？', '未保存修改', { type: 'warning' })
+        await ElMessageBox.confirm(uiText('放弃未保存的内容？'), uiText('未保存修改'), {
+          type: 'warning'
+        })
       } catch {
         return
       }
@@ -1218,36 +1281,38 @@
     return findDirectory(directoryTree.value, 'overview')?.id || root?.children?.[0]?.id || 'all'
   })
   const knowledgeRules: FormRules = {
-    name: [{ required: true, whitespace: true, message: '请输入知识库名称', trigger: 'blur' }],
-    artifactCategory: [{ required: true, message: '请选择文物类别', trigger: 'change' }]
+    name: [
+      { required: true, whitespace: true, message: uiText('请输入知识库名称'), trigger: 'blur' }
+    ],
+    artifactCategory: [{ required: true, message: uiText('请选择文物类别'), trigger: 'change' }]
   }
   const rules: FormRules = {
-    name: [{ required: true, message: '请输入名称', trigger: 'blur' }],
-    scene: [{ required: true, message: '请选择场景', trigger: 'change' }],
-    version: [{ required: true, message: '请输入版本', trigger: 'blur' }],
-    category: [{ required: true, message: '请选择类型', trigger: 'change' }],
-    role: [{ required: true, message: '请选择角色', trigger: 'change' }],
-    knowledge: [{ required: true, message: '请选择知识库', trigger: 'change' }],
-    prompt: [{ required: true, message: '请选择提示词', trigger: 'change' }],
-    content: [{ required: true, message: '请输入内容', trigger: 'blur' }]
+    name: [{ required: true, message: uiText('请输入名称'), trigger: 'blur' }],
+    scene: [{ required: true, message: uiText('请选择场景'), trigger: 'change' }],
+    version: [{ required: true, message: uiText('请输入版本'), trigger: 'blur' }],
+    category: [{ required: true, message: uiText('请选择类型'), trigger: 'change' }],
+    role: [{ required: true, message: uiText('请选择角色'), trigger: 'change' }],
+    knowledge: [{ required: true, message: uiText('请选择知识库'), trigger: 'change' }],
+    prompt: [{ required: true, message: uiText('请选择提示词'), trigger: 'change' }],
+    content: [{ required: true, message: uiText('请输入内容'), trigger: 'blur' }]
   }
   const searchItems = [
     {
       key: 'keyword',
-      label: '关键词',
+      label: uiText('关键词'),
       type: 'input',
-      props: { clearable: true, placeholder: '搜索名称或内容' }
+      props: { clearable: true, placeholder: uiText('搜索名称或内容') }
     },
     {
       key: 'status',
-      label: '状态',
+      label: uiText('状态'),
       type: 'select',
       props: {
         clearable: true,
-        placeholder: '全部状态',
+        placeholder: uiText('全部状态'),
         options: [
-          { label: '启用', value: 'enabled' },
-          { label: '停用', value: 'disabled' }
+          { label: uiText('启用'), value: 'enabled' },
+          { label: uiText('停用'), value: 'disabled' }
         ]
       }
     }
@@ -1255,7 +1320,7 @@
   const activeSearch = computed(() => (isDialogue.value ? search.value : applied.value))
   function dialogueTag(row: Row) {
     if (kind.value === 'prompt')
-      return row.scene === '安全审核' ? '内容审核' : row.scene || '通用回答'
+      return row.scene === '安全审核' ? uiText('内容审核') : row.scene || uiText('通用回答')
     switch (row.event) {
       case 'modernPolitics':
       case 'modernWar':
@@ -1320,38 +1385,38 @@
   )
   const summary = computed(() => [
     {
-      label: '配置总数',
+      label: uiText('配置总数'),
       value: rows.value.length,
       icon: 'ri:user-smile-line'
     },
     {
-      label: '已启用',
+      label: uiText('已启用'),
       value: rows.value.filter((r) => r.status === 'enabled').length,
       icon: 'ri:checkbox-circle-line'
     },
     {
-      label: '待配置/停用',
+      label: uiText('待配置/停用'),
       value: rows.value.filter((r) => r.status === 'disabled').length,
       icon: 'ri:time-line'
     },
     {
-      label: '累计会话',
+      label: uiText('累计会话'),
       value: rows.value.reduce((n, r) => n + (r.sessions || 0), 0).toLocaleString(),
       icon: 'ri:bar-chart-box-line'
     }
   ])
   const statusCol = {
     prop: 'status',
-    label: '状态',
+    label: uiText('状态'),
     width: 90,
     formatter: (r: Row) =>
       h(ElTag, { type: r.status === 'enabled' ? 'success' : 'info' }, () =>
-        r.status === 'enabled' ? '启用' : '停用'
+        r.status === 'enabled' ? uiText('启用') : uiText('停用')
       )
   }
   const opCol = {
     prop: 'operation',
-    label: '操作',
+    label: uiText('操作'),
     width: 170,
     fixed: 'right' as const,
     disabled: true,
@@ -1363,11 +1428,13 @@
       ])
   }
   const { columns, columnChecks } = useTableColumns<Row>(() => {
-    const c: any[] = isDialogue.value ? [] : [{ type: 'globalIndex', label: '序号', width: 70 }]
+    const c: any[] = isDialogue.value
+      ? []
+      : [{ type: 'globalIndex', label: uiText('序号'), width: 70 }]
     if (kind.value === 'digital')
       c.push({
         prop: 'avatar',
-        label: '形象',
+        label: uiText('形象'),
         width: 86,
         fixed: 'left',
         formatter: (r: Row) =>
@@ -1381,53 +1448,63 @@
       })
     c.push({
       prop: 'name',
-      label: isDialogue.value ? nameLabel.value : '名称',
+      label: isDialogue.value ? nameLabel.value : uiText('名称'),
       minWidth: 170,
       fixed: 'left',
       showOverflowTooltip: true
     })
     if (kind.value === 'knowledge')
       c.push(
-        { prop: 'theme', label: '所属主题', width: 130 },
+        { prop: 'theme', label: uiText('所属主题'), width: 130 },
         {
           prop: 'documents',
-          label: '资源数',
+          label: uiText('资源数'),
           width: 90,
           formatter: (r: Row) => aiState.resourcesByBase[String(r.id)]?.length || 0
         },
-        { prop: 'description', label: '说明', minWidth: 180, showOverflowTooltip: true }
+        { prop: 'description', label: uiText('说明'), minWidth: 180, showOverflowTooltip: true }
       )
     if (kind.value === 'prompt')
       c.push(
-        { prop: 'scene', label: '适用场景', width: 110 },
-        { prop: 'content', label: '规则内容', minWidth: 220, showOverflowTooltip: true },
-        { prop: 'version', label: '已发布版本', width: 110, formatter: publishedVersionName }
+        { prop: 'scene', label: uiText('适用场景'), width: 110 },
+        { prop: 'content', label: uiText('规则内容'), minWidth: 220, showOverflowTooltip: true },
+        {
+          prop: 'version',
+          label: uiText('已发布版本'),
+          width: 110,
+          formatter: publishedVersionName
+        }
       )
     if (kind.value === 'script')
       c.push(
-        { prop: 'event', label: '触发事件', minWidth: 135, formatter: scriptEventName },
-        { prop: 'digitalHuman', label: '适用数字人', width: 130, formatter: scriptScopeName },
-        { prop: 'content', label: '屏幕文案', minWidth: 220, showOverflowTooltip: true }
+        { prop: 'event', label: uiText('触发事件'), minWidth: 135, formatter: scriptEventName },
+        {
+          prop: 'digitalHuman',
+          label: uiText('适用数字人'),
+          width: 130,
+          formatter: scriptScopeName
+        },
+        { prop: 'content', label: uiText('屏幕文案'), minWidth: 220, showOverflowTooltip: true }
       )
     if (kind.value === 'digital')
       c.push(
-        { prop: 'role', label: '角色类型', width: 140 },
-        { prop: 'knowledge', label: '绑定知识库', minWidth: 180 },
-        { prop: 'prompt', label: '提示词模板', minWidth: 160 },
-        { prop: 'welcome', label: '欢迎话术', minWidth: 150 },
-        { prop: 'sessions', label: '累计会话', width: 100 }
+        { prop: 'role', label: uiText('角色类型'), width: 140 },
+        { prop: 'knowledge', label: uiText('绑定知识库'), minWidth: 180 },
+        { prop: 'prompt', label: uiText('提示词模板'), minWidth: 160 },
+        { prop: 'welcome', label: uiText('欢迎话术'), minWidth: 150 },
+        { prop: 'sessions', label: uiText('累计会话'), width: 100 }
       )
     if (isDialogue.value)
       c.push({
         prop: 'dialogueTag',
-        label: '标签',
+        label: uiText('标签'),
         width: 120,
-        formatter: (r: Row) => h(ElTag, { type: 'info' }, () => dialogueTag(r))
+        formatter: (r: Row) => h(ElTag, { type: 'info' }, () => uiText(dialogueTag(r)))
       })
     else
       c.push({
         prop: 'references',
-        label: '使用情况',
+        label: uiText('使用情况'),
         minWidth: 130,
         formatter: (r: Row) =>
           h(
@@ -1437,11 +1514,11 @@
               type: 'primary',
               onClick: () =>
                 ElMessageBox.alert(
-                  references(kind.value, r.id).join('、') || '暂无引用',
-                  '引用对象'
+                  references(kind.value, r.id).join('、') || uiText('暂无引用'),
+                  uiText('引用对象')
                 )
             },
-            () => `${references(kind.value, r.id).length} 个引用`
+            () => uiText('{0} 个引用', references(kind.value, r.id).length)
           )
       })
     return [
@@ -1449,7 +1526,7 @@
       statusCol,
       {
         prop: 'updatedAt',
-        label: '更新时间',
+        label: uiText('更新时间'),
         width: 180,
         formatter: (r: Row) => formatDateTime(r.updatedAt)
       },
@@ -1489,7 +1566,7 @@
     content: '',
     variables: '',
     category: '',
-    digitalHuman: '全部数字人',
+    digitalHuman: uiText('全部数字人'),
     trigger: '',
     role: '',
     knowledge: '',
@@ -1511,9 +1588,9 @@
     try {
       if (kind.value === 'knowledge') await refreshKnowledge()
       await nextTick()
-      ElMessage.success('数据已刷新')
+      ElMessage.success(uiText('数据已刷新'))
     } catch {
-      ElMessage.error('刷新数据失败，请重试')
+      ElMessage.error(uiText('刷新数据失败，请重试'))
     } finally {
       loading.value = false
     }
@@ -1608,8 +1685,8 @@
       if (kind.value === 'script') {
         try {
           await ElMessageBox.confirm(
-            '停用后部分草稿将缺少自动匹配话术，已发布快照不变。继续停用？',
-            '引用提醒',
+            uiText('停用后部分草稿将缺少自动匹配话术，已发布快照不变。继续停用？'),
+            uiText('引用提醒'),
             { type: 'warning' }
           )
         } catch {
@@ -1617,12 +1694,12 @@
         }
       } else
         return void ElMessage.warning(
-          '仍被引用，请先调整：' + references(kind.value, editingId.value).join('、')
+          uiText('仍被引用，请先调整：') + references(kind.value, editingId.value).join('、')
         )
     }
     if (kind.value === 'script') {
       if (!form.event || (form.scope === 'digital' && !form.digitalId))
-        return void ElMessage.warning('请选择触发事件和适用数字人')
+        return void ElMessage.warning(uiText('请选择触发事件和适用数字人'))
       if (
         form.status === 'enabled' &&
         rows.value.some(
@@ -1634,7 +1711,7 @@
             (r.scope === 'global' || r.digitalId === form.digitalId)
         )
       )
-        return void ElMessage.warning('此范围内该事件已有启用话术，请先停用或修改原话术')
+        return void ElMessage.warning(uiText('此范围内该事件已有启用话术，请先停用或修改原话术'))
       form.digitalHuman =
         form.scope === 'global'
           ? '全部数字人'
@@ -1672,7 +1749,7 @@
           await syncLibrary(editingId.value, expected, undefined, { name: p.name, documents: [] })
         } catch {
           saving.value = false
-          ElMessage.error('停用失败，服务端未确认移除知识库索引，请重试。')
+          ElMessage.error(uiText('停用失败，服务端未确认移除知识库索引，请重试。'))
           return
         }
       }
@@ -1700,25 +1777,25 @@
     }
     saving.value = false
     editorVisible.value = false
-    ElMessage.success('保存成功')
+    ElMessage.success(uiText('保存成功'))
   }
   async function remove(r: Row) {
     if (kind.value === 'knowledge' && aiState.resourcesByBase[String(r.id)]?.length)
-      return void ElMessage.warning('请先移出或删除知识库中的资源')
+      return void ElMessage.warning(uiText('请先移出或删除知识库中的资源'))
     const refs = references(kind.value, r.id)
-    if (refs.length) return void ElMessage.warning('仍被引用：' + refs.join('、'))
+    if (refs.length) return void ElMessage.warning(uiText('仍被引用：') + refs.join('、'))
     try {
-      await ElMessageBox.confirm(`确定删除“${r.name}”吗？`, '删除确认', {
+      await ElMessageBox.confirm(uiText('确定删除“{0}”吗？', r.name), uiText('删除确认'), {
         type: 'warning',
-        confirmButtonText: '确定删除',
-        cancelButtonText: '取消'
+        confirmButtonText: uiText('确定删除'),
+        cancelButtonText: uiText('取消')
       })
       const next = rows.value.filter((v) => v.id !== r.id)
       if (policy.active.value) {
         if (!(await policy.commit(next))) return
       } else rows.value = next
       await persistAiState()
-      ElMessage.success('删除成功')
+      ElMessage.success(uiText('删除成功'))
     } catch {
       /* 用户取消 */
     }
@@ -1735,13 +1812,15 @@
     }
   }
   function notifyAvatarUpload() {
-    ElMessage.info('图片上传入口已预留，后续接入文件服务')
+    ElMessage.info(uiText('图片上传入口已预留，后续接入文件服务'))
   }
   let configInitial = ''
   async function closeConfigEditor(done: () => void) {
     if (JSON.stringify(form) !== configInitial) {
       try {
-        await ElMessageBox.confirm('放弃尚未保存的修改？', '未保存修改', { type: 'warning' })
+        await ElMessageBox.confirm(uiText('放弃尚未保存的修改？'), uiText('未保存修改'), {
+          type: 'warning'
+        })
       } catch {
         return
       }
@@ -1771,29 +1850,29 @@
     }
   )
   const titleMap: Record<string, string> = {
-    event: '触发事件',
-    scope: '适用范围',
-    digitalId: '数字人编号',
-    spokenContent: '语音播报',
+    event: uiText('触发事件'),
+    scope: uiText('适用范围'),
+    digitalId: uiText('数字人编号'),
+    spokenContent: uiText('语音播报'),
     action: '后续动作',
-    name: '名称',
+    name: uiText('名称'),
     status: '状态',
-    updatedAt: '更新时间',
-    remark: '备注',
-    theme: '所属主题',
-    documents: '文档数',
-    chunks: '分段数',
-    scene: '适用场景',
-    version: '已发布版本',
-    variables: '规则变量',
-    category: '话术类型',
-    digitalHuman: '适用数字人',
-    trigger: '触发说明',
+    updatedAt: uiText('更新时间'),
+    remark: uiText('备注'),
+    theme: uiText('所属主题'),
+    documents: uiText('文档数'),
+    chunks: uiText('分段数'),
+    scene: uiText('适用场景'),
+    version: uiText('已发布版本'),
+    variables: uiText('规则变量'),
+    category: uiText('话术类型'),
+    digitalHuman: uiText('适用数字人'),
+    trigger: uiText('触发说明'),
     role: '角色类型',
-    knowledge: '知识库',
-    prompt: '提示词',
-    welcome: '欢迎话术',
-    sessions: '累计会话'
+    knowledge: uiText('知识库'),
+    prompt: uiText('提示词'),
+    welcome: uiText('欢迎话术'),
+    sessions: uiText('累计会话')
   }
   const details = computed(() => {
     const row = detailRow.value
@@ -1810,14 +1889,15 @@
       let value = row[key]
       if (key === 'version') value = publishedVersionName(row)
       if (key === 'digitalHuman') value = scriptScopeName(row)
-      if (key === 'spokenContent') value = value || '沿用屏幕文案'
+      if (key === 'spokenContent') value = value || uiText('沿用屏幕文案')
       if (key === 'updatedAt') value = formatDateTime(value)
-      if (key === 'status') value = value === 'enabled' ? '启用' : '停用'
-      if (key === 'scope') value = value === 'global' ? '全局默认' : '指定数字人'
+      if (key === 'status') value = value === 'enabled' ? uiText('启用') : uiText('停用')
+      if (key === 'scope') value = value === 'global' ? uiText('全局默认') : uiText('指定数字人')
       if (key === 'event') value = scriptEventName(row)
-      if (key === 'action') value = actionLabels[value] || value
+      if (key === 'action') value = uiText(actionLabels[value] || value)
       return {
-        label: titleMap[key] || ({ description: '说明' } as Record<string, string>)[key] || key,
+        label:
+          titleMap[key] || ({ description: uiText('说明') } as Record<string, string>)[key] || key,
         value
       }
     })
@@ -1929,7 +2009,7 @@
         resources.value = ordered
         showDropLanding(`resource-${resource.id}`)
         await persistAiState()
-        ElMessage.success(moved ? '资源已移动并排序' : '资源顺序已更新')
+        ElMessage.success(moved ? uiText('资源已移动并排序') : uiText('资源顺序已更新'))
         return
       }
       if (resource && !drop.data.resource && drop.data.id !== 'all' && type === 'inner') {
@@ -1937,7 +2017,7 @@
         resource.updatedAt = new Date().toISOString()
         showDropLanding(drop.data.id)
         await persistAiState()
-        ElMessage.success(`资料已移动到“${drop.data.label}”`)
+        ElMessage.success(uiText('资料已移动到“{0}”', drop.data.label))
         void expandDirectory(drop.data.id)
       }
       return
@@ -2048,17 +2128,17 @@
   }
   async function saveResource(process = true) {
     if (resourceSaving.value) return
-    if (!resourceForm.name?.trim()) return void ElMessage.warning('请输入资源名称')
+    if (!resourceForm.name?.trim()) return void ElMessage.warning(uiText('请输入资源名称'))
     const base = detailRow.value
     if (!base) return
     const existing = resources.value.find((r) => r.id === resourceForm.id)
     if (!existing || existing.assetKey !== resourceForm.assetKey)
-      return void ElMessage.warning('资源已更改，请重新打开编辑器')
+      return void ElMessage.warning(uiText('资源已更改，请重新打开编辑器'))
     const form = clone(resourceForm),
       name = form.name!.trim(),
       type = form.type || 'markdown'
     if (['text', 'markdown'].includes(type) && process && !form.content?.trim())
-      return void ElMessage.warning('请输入需要解析的正文')
+      return void ElMessage.warning(uiText('请输入需要解析的正文'))
     resourceSaving.value = true
     try {
       if (['text', 'markdown'].includes(type)) {
@@ -2099,9 +2179,9 @@
       ElMessage.success(
         ['text', 'markdown'].includes(type)
           ? process
-            ? '正文已保存并完成分段'
-            : '草稿已保存'
-          : '文件说明已保存'
+            ? uiText('正文已保存并完成分段')
+            : uiText('草稿已保存')
+          : uiText('文件说明已保存')
       )
     } catch (cause) {
       reportFileError(cause)
@@ -2115,19 +2195,24 @@
     if (!base) return
     const assetKey = r.assetKey
     try {
-      await ElMessageBox.confirm(`确定从知识库中删除「${r.name}」吗？`, '删除文件', {
-        type: 'warning',
-        confirmButtonText: '删除',
-        confirmButtonClass: 'el-button--danger',
-        cancelButtonText: '取消'
-      })
+      await ElMessageBox.confirm(
+        uiText('确定从知识库中删除「{0}」吗？', r.name),
+        uiText('删除文件'),
+        {
+          type: 'warning',
+          confirmButtonText: uiText('删除'),
+          confirmButtonClass: 'el-button--danger',
+          cancelButtonText: uiText('取消')
+        }
+      )
     } catch {
       return
     }
     const target = aiState.resourcesByBase[base.id]
     const index = target?.indexOf(r) ?? -1
     if (index < 0) return
-    if (r.assetKey !== assetKey) return void ElMessage.warning('文件已被替换，请重新确认删除')
+    if (r.assetKey !== assetKey)
+      return void ElMessage.warning(uiText('文件已被替换，请重新确认删除'))
     target.splice(index, 1)
     try {
       await persistAiState()
@@ -2136,13 +2221,15 @@
       return reportFileError(cause)
     }
     if (r.assetKey) await discardUnreferencedAsset(r.assetKey).catch(reportFileError)
-    ElMessage.success('文件已删除')
+    ElMessage.success(uiText('文件已删除'))
   }
   async function toggleResource(r: Resource) {
     r.status = r.status === 'enabled' ? 'disabled' : 'enabled'
     await persistAiState()
     ElMessage.success(
-      r.status === 'enabled' ? '已设为参与问答，处理完成后可供检索' : '已设为不参与问答'
+      r.status === 'enabled'
+        ? uiText('已设为参与问答，处理完成后可供检索')
+        : uiText('已设为不参与问答')
     )
   }
   function editFromPreview() {
@@ -2165,11 +2252,11 @@
     if (!parent) return
     try {
       const { value } = await ElMessageBox.prompt(
-        '请输入目录名称',
-        parent.id === 'all' ? '新建目录' : '新增子目录',
+        uiText('请输入目录名称'),
+        parent.id === 'all' ? uiText('新建目录') : uiText('新增子目录'),
         {
           inputPattern: /\S+/,
-          inputErrorMessage: '目录名称不能为空'
+          inputErrorMessage: uiText('目录名称不能为空')
         }
       )
       parent.children ??= []
@@ -2177,7 +2264,7 @@
       await nextTick()
       await expandDirectory(parent.id)
       await persistAiState()
-      ElMessage.success('目录已创建')
+      ElMessage.success(uiText('目录已创建'))
     } catch {
       /* 用户取消 */
     }
@@ -2213,14 +2300,14 @@
     const directory = findDirectory(directoryTree.value, data.id)
     if (!directory || directory.id === 'all') return
     try {
-      const { value } = await ElMessageBox.prompt('请输入新名称', '重命名目录', {
+      const { value } = await ElMessageBox.prompt(uiText('请输入新名称'), uiText('重命名目录'), {
         inputValue: directory.label,
         inputPattern: /\S+/,
-        inputErrorMessage: '目录名称不能为空'
+        inputErrorMessage: uiText('目录名称不能为空')
       })
       directory.label = value.trim()
       await persistAiState()
-      ElMessage.success('目录已重命名')
+      ElMessage.success(uiText('目录已重命名'))
     } catch {
       /* 用户取消 */
     }
@@ -2238,17 +2325,23 @@
     if (!directory || directory.id === 'all') return
     const hasResources = () =>
       resources.value.some((resource) => Boolean(findDirectory([directory], resource.directory)))
-    if (hasResources()) return void ElMessage.warning('请先移动或删除目录及其子目录中的资源')
+    if (hasResources())
+      return void ElMessage.warning(uiText('请先移动或删除目录及其子目录中的资源'))
     try {
-      await ElMessageBox.confirm(`确定删除“${directory.label}”及其空子目录吗？`, '删除目录', {
-        type: 'warning'
-      })
-      if (hasResources()) return void ElMessage.warning('请先移动或删除目录及其子目录中的资源')
+      await ElMessageBox.confirm(
+        uiText('确定删除“{0}”及其空子目录吗？', directory.label),
+        uiText('删除目录'),
+        {
+          type: 'warning'
+        }
+      )
+      if (hasResources())
+        return void ElMessage.warning(uiText('请先移动或删除目录及其子目录中的资源'))
       const selectionRemoved = Boolean(findDirectory([directory], selectedDirectory.value))
       removeDirectory(directoryTree.value, directory.id)
       if (selectionRemoved) selectedDirectory.value = 'all'
       await persistAiState()
-      ElMessage.success('目录已删除')
+      ElMessage.success(uiText('目录已删除'))
     } catch {
       /* 用户取消 */
     }
@@ -2271,7 +2364,7 @@
   }
   function reportFileError(cause: unknown) {
     ElMessage.error(
-      cause instanceof Error ? cause.message : '文件读写失败，请检查浏览器存储空间后重试。'
+      cause instanceof Error ? cause.message : uiText('文件读写失败，请检查浏览器存储空间后重试。')
     )
   }
   async function downloadResource(r: Resource) {
@@ -2321,7 +2414,7 @@
     const target = aiState.resourcesByBase[base.id] ?? (aiState.resourcesByBase[base.id] = [])
     if (replacing && (!target.includes(replacing) || replacing.assetKey !== oldKey)) {
       await removeKnowledgeAsset(payload.assetKey)
-      ElMessage.warning('目标资源已变更，请重新选择')
+      ElMessage.warning(uiText('目标资源已变更，请重新选择'))
       return
     }
     const previous = replacing ? { ...replacing } : undefined
@@ -2356,7 +2449,8 @@
       throw cause
     }
     if (oldKey) await discardUnreferencedAsset(oldKey).catch(reportFileError)
-    if (payload.parseError) ElMessage.warning(name + ' 已保存，解析失败：' + payload.parseError)
+    if (payload.parseError)
+      ElMessage.warning(uiText('{0} 已保存，解析失败：{1}', name, uiText(payload.parseError)))
     return row
   }
   const importingFiles = ref(0)
@@ -2376,7 +2470,7 @@
       for (const file of files) {
         try {
           if (replacing && knowledgeFileType(file.name) !== replacing.type) {
-            ElMessage.warning('替换文件需保持原资源类型')
+            ElMessage.warning(uiText('替换文件需保持原资源类型'))
             continue
           }
           const saved = await storeKnowledgeFile(file, file.name, base, directory, replacing)
@@ -2388,7 +2482,10 @@
         }
       }
       if (replacing) workingFiles.delete(replacing)
-      if (completed) ElMessage.success(replacing ? '文件已替换' : '已导入 ' + completed + ' 个文件')
+      if (completed)
+        ElMessage.success(
+          replacing ? uiText('文件已替换') : uiText('已导入 ') + completed + uiText(' 个文件')
+        )
     }
     input.click()
   }
@@ -2420,14 +2517,20 @@
       const missing = (row.variableDefs || []).filter((v: any) => v.required && !values[v.name])
       if (missing.length)
         return void ElMessage.warning(
-          '缺少必填测试变量：' + missing.map((v: any) => v.name).join('、')
+          uiText('缺少必填测试变量：') + missing.map((v: any) => v.name).join('、')
         )
       testResult.value = row.content.replace(
         /\{\{\s*([a-zA-Z_]\w*)\s*\}\}/g,
         (_: string, name: string) => values[name] || ''
       )
     } else
-      testResult.value = `屏幕文案：${row.content}\n语音播报：${row.spokenContent || row.content}\n触发事件：${scriptEventName(row)}\n后续动作：${actionLabels[row.action] || '无'}`
+      testResult.value = uiText(
+        '屏幕文案：{0}\n语音播报：{1}\n触发事件：{2}\n后续动作：{3}',
+        row.content,
+        row.spokenContent || row.content,
+        scriptEventName(row),
+        uiText(actionLabels[row.action] || '无')
+      )
   }
   async function copyRow(r: Row) {
     const copy = {
@@ -2446,8 +2549,8 @@
     detailVisible.value = false
     ElMessage.success(
       kind.value === 'prompt'
-        ? '已复制为新的回答规则，当前为停用状态'
-        : '已复制为新的场景话术，当前为停用状态'
+        ? uiText('已复制为新的回答规则，当前为停用状态')
+        : uiText('已复制为新的场景话术，当前为停用状态')
     )
   }
   watch(
@@ -2465,7 +2568,7 @@
       if (!base) {
         detailRow.value = undefined
         resourcePreviewVisible.value = false
-        ElMessage.warning('知识库已移除或在当前目录中不可用')
+        ElMessage.warning(uiText('知识库已移除或在当前目录中不可用'))
         return
       }
       if (detailRow.value?.id !== base.id) showDetail(base)
@@ -2475,7 +2578,7 @@
       if (file) previewResource(file)
       else {
         resourcePreviewVisible.value = false
-        if (fileId) ElMessage.warning('文档已移除或不可用')
+        if (fileId) ElMessage.warning(uiText('文档已移除或不可用'))
       }
     },
     { immediate: true }

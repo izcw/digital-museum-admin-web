@@ -18,6 +18,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import '@wangeditor/editor/dist/css/style.css'
   import { onBeforeUnmount, onMounted, shallowRef, computed } from 'vue'
   import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
@@ -59,7 +60,7 @@
   const props = withDefaults(defineProps<Props>(), {
     height: '500px',
     mode: 'default',
-    placeholder: '请输入内容...',
+    placeholder: uiText('请输入内容...'),
     excludeKeys: () => ['fontFamily'],
     isCustomUpload: false
   })
@@ -125,11 +126,11 @@
           Authorization: userStore.accessToken
         },
         onSuccess() {
-          ElMessage.success(`图片上传成功 ${EmojiText[200]}`)
+          ElMessage.success(uiText('图片上传成功 {0}', EmojiText[200]))
         },
         onError(file: File, err: any, res: any) {
           console.error('图片上传失败:', err, res)
-          ElMessage.error(`图片上传失败 ${EmojiText[500]}`)
+          ElMessage.error(uiText('图片上传失败 {0}', EmojiText[500]))
         }
       }
     }
@@ -157,14 +158,14 @@
         const { url, alt, href } = response
 
         if (!url) {
-          throw new Error('上传失败，请检查服务端配置')
+          throw new Error(uiText('上传失败，请检查服务端配置'))
         }
 
         insertFn(url, alt, href)
-        ElMessage.success(`图片上传成功 ${EmojiText[200]}`)
+        ElMessage.success(uiText('图片上传成功 {0}', EmojiText[200]))
       } catch (error) {
         console.error('图片上传失败:', error)
-        ElMessage.error(`图片上传失败 ${EmojiText[500]}`)
+        ElMessage.error(uiText('图片上传失败 {0}', EmojiText[500]))
       }
     }
   }

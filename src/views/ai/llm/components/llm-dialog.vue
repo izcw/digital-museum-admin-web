@@ -1,43 +1,50 @@
 <template>
   <ElDialog
     v-model="dialogVisible"
-    :title="type === 'add' ? '新增模型' : '编辑模型'"
+    :title="type === 'add' ? uiText('新增模型') : uiText('编辑模型')"
     width="min(860px, 94vw)"
     :close-on-click-modal="false"
     align-center
   >
     <ElForm ref="formRef" :model="formData" :rules="rules" label-width="140px">
-      <ElFormItem label="配置名称" prop="name"
+      <ElFormItem :label="uiText('配置名称')" prop="name"
         ><ElInput v-model="formData.name" maxlength="60"
       /></ElFormItem>
-      <ElFormItem v-for="group in capabilityGroups" :key="group.key" :label="group.label">
-        <div class="capability-cards" role="group" :aria-label="group.label">
+      <ElFormItem v-for="group in capabilityGroups" :key="group.key" :label="uiText(group.label)">
+        <div class="capability-cards" role="group" :aria-label="uiText(group.label)">
           <label v-for="(icon, tag) in capabilityIcons" :key="tag" class="capability-card">
             <input v-model="formData[group.key]" type="checkbox" :value="tag" />
             <ElIcon class="capability-icon" aria-hidden="true"><component :is="icon" /></ElIcon>
-            <span>{{ tag }}</span>
+            <span>{{ uiText(tag) }}</span>
             <ElIcon class="selection-mark" aria-hidden="true"><Check /></ElIcon>
           </label>
         </div>
       </ElFormItem>
-      <ElFormItem label="语言标签">
-        <ElSelect v-model="formData.languages" multiple clearable placeholder="选择支持的语言">
-          <ElOption v-for="tag in languageTags" :key="tag" :label="tag" :value="tag" />
+      <ElFormItem :label="uiText('语言标签')">
+        <ElSelect
+          v-model="formData.languages"
+          multiple
+          clearable
+          :placeholder="uiText('选择支持的语言')"
+        >
+          <ElOption v-for="tag in languageTags" :key="tag" :label="uiText(tag)" :value="tag" />
         </ElSelect>
       </ElFormItem>
-      <ElFormItem label="模型标识" prop="model"
-        ><ElInput v-model="formData.model" placeholder="服务提供方的模型标识"
+      <ElFormItem :label="uiText('模型标识')" prop="model"
+        ><ElInput v-model="formData.model" :placeholder="uiText('服务提供方的模型标识')"
       /></ElFormItem>
-      <ElFormItem label="接口地址" prop="baseUrl">
+      <ElFormItem :label="uiText('接口地址')" prop="baseUrl">
         <ElInput
           v-model="formData.baseUrl"
-          placeholder="请输入模型服务的完整接口地址"
+          :placeholder="uiText('请输入模型服务的完整接口地址')"
           autocomplete="off"
           clearable
         />
       </ElFormItem>
-      <ElFormItem label="连接协议">
-        <span>{{ connectionProtocol(formData.baseUrl) || '输入接口地址后自动识别' }}</span>
+      <ElFormItem :label="uiText('连接协议')">
+        <span>{{
+          uiText(connectionProtocol(formData.baseUrl)) || uiText('输入接口地址后自动识别')
+        }}</span>
       </ElFormItem>
       <ElFormItem label="API Key" prop="apiKey">
         <ElInput
@@ -46,33 +53,33 @@
           autocomplete="new-password"
           :placeholder="
             props.modelData?.apiKeyConfigured && !keyPreview
-              ? '请重新输入旧版密钥'
-              : '输入新的 API Key'
+              ? uiText('请重新输入旧版密钥')
+              : uiText('输入新的 API Key')
           "
           @focus="editingKey = true"
           @blur="editingKey = false"
           @update:model-value="formData.apiKey = $event"
         />
       </ElFormItem>
-      <ElFormItem label="连接测试">
+      <ElFormItem :label="uiText('连接测试')">
         <ElButton
           :loading="testing"
           :disabled="
             !formData.model || !formData.baseUrl || (!formData.apiKey && !formData.credentialToken)
           "
           @click="testDraft"
-          >测试连接</ElButton
+          >{{ uiText('测试连接') }}</ElButton
         >
         <span v-if="testResult" role="status" class="probe-result"
-          >{{ connectionLabel(testResult) }} · {{ testResult.message }}</span
+          >{{ connectionLabel(testResult) }} · {{ uiText(testResult.message) }}</span
         >
-        <small v-if="formData.baseUrl === modelEndpoints.tts[0].value" class="probe-note"
-          >测试会合成一个字，按平台规则计费。</small
-        >
+        <small v-if="formData.baseUrl === modelEndpoints.tts[0].value" class="probe-note">{{
+          uiText('测试会合成一个字，按平台规则计费。')
+        }}</small>
       </ElFormItem>
       <ElCollapse
-        ><ElCollapseItem title="高级调用设置" name="advanced"
-          ><ElFormItem v-if="formData.purpose === 'chat'" label="最大输出 Token"
+        ><ElCollapseItem :title="uiText('高级调用设置')" name="advanced"
+          ><ElFormItem v-if="formData.purpose === 'chat'" :label="uiText('最大输出 Token')"
             ><ElInputNumber v-model="formData.maxTokens" :min="1" :max="200000" /></ElFormItem
           ><ElFormItem v-if="formData.purpose === 'chat'" label="Temperature"
             ><ElInputNumber
@@ -82,27 +89,31 @@
               :step="0.1" /></ElFormItem
           ><ElFormItem v-if="formData.purpose === 'chat'" label="Top P"
             ><ElInputNumber v-model="formData.topP" :min="0" :max="1" :step="0.1" /></ElFormItem
-          ><ElFormItem label="超时（秒）"
+          ><ElFormItem :label="uiText('超时（秒）')"
             ><ElInputNumber v-model="formData.timeout" :min="1" :max="600" /></ElFormItem
-          ><ElFormItem v-if="formData.purpose === 'chat'" label="流式响应"
+          ><ElFormItem v-if="formData.purpose === 'chat'" :label="uiText('流式响应')"
             ><ElSwitch v-model="formData.stream" /></ElFormItem></ElCollapseItem
       ></ElCollapse>
-      <ElFormItem label="设为默认模型"><ElSwitch v-model="formData.isDefault" /></ElFormItem
-      ><ElFormItem label="可用状态"
+      <ElFormItem :label="uiText('设为默认模型')"
+        ><ElSwitch v-model="formData.isDefault" /></ElFormItem
+      ><ElFormItem :label="uiText('可用状态')"
         ><ElSwitch
           v-model="formData.status"
           active-value="enabled"
           inactive-value="disabled" /></ElFormItem
-      ><ElFormItem label="备注"
+      ><ElFormItem :label="uiText('备注')"
         ><ElInput v-model="formData.remark" type="textarea" :rows="2"
       /></ElFormItem> </ElForm
     ><template #footer
-      ><ElButton :disabled="loading" @click="dialogVisible = false">取消</ElButton
-      ><ElButton type="primary" :loading="loading" @click="handleSubmit">保存</ElButton></template
+      ><ElButton :disabled="loading" @click="dialogVisible = false">{{ uiText('取消') }}</ElButton
+      ><ElButton type="primary" :loading="loading" @click="handleSubmit">{{
+        uiText('保存')
+      }}</ElButton></template
     >
   </ElDialog>
 </template>
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { type FormInstance, type FormRules } from 'element-plus'
   import { maskModelKey, testModelConnection, type ConnectionResult } from '@/api/ai-models'
   import { connectionLabel } from '../../shared/model-connection'
@@ -194,26 +205,26 @@
     }
   }
   const rules: FormRules<LlmModelMutation> = {
-    name: [{ required: true, message: '请输入配置名称', trigger: 'blur' }],
-    model: [{ required: true, message: '请输入 Model', trigger: 'blur' }],
+    name: [{ required: true, message: uiText('请输入配置名称'), trigger: 'blur' }],
+    model: [{ required: true, message: uiText('请输入 Model'), trigger: 'blur' }],
     baseUrl: [
-      { required: true, message: '请输入接口地址', trigger: 'blur' },
+      { required: true, message: uiText('请输入接口地址'), trigger: 'blur' },
       {
         validator: (_rule, value, callback) => {
           callback(
             connectionProtocol(value)
               ? undefined
-              : new Error('请输入完整的 HTTP(S) 或 WebSocket 接口地址')
+              : new Error(uiText('请输入完整的 HTTP(S) 或 WebSocket 接口地址'))
           )
         },
         trigger: 'blur'
       }
     ],
 
-    maxTokens: [{ required: true, message: '请输入 Max Tokens', trigger: 'change' }],
-    timeout: [{ required: true, message: '请输入超时时间', trigger: 'change' }],
-    temperature: [{ required: true, message: '请输入 Temperature', trigger: 'change' }],
-    topP: [{ required: true, message: '请输入 Top P', trigger: 'change' }]
+    maxTokens: [{ required: true, message: uiText('请输入 Max Tokens'), trigger: 'change' }],
+    timeout: [{ required: true, message: uiText('请输入超时时间'), trigger: 'change' }],
+    temperature: [{ required: true, message: uiText('请输入 Temperature'), trigger: 'change' }],
+    topP: [{ required: true, message: uiText('请输入 Top P'), trigger: 'change' }]
   }
 
   watch(

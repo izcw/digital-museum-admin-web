@@ -1,3 +1,4 @@
+import { uiText } from '@/locales/labels'
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const prefix = (scope: string) => scope + ':resume:'
@@ -45,7 +46,7 @@ export function debugVisits(scope: string) {
 }
 
 export function codeForVisit(scope: string, id: string) {
-  if (!scope || !uuid.test(id)) throw new Error('请先登录并选择可用的调试账户。')
+  if (!scope || !uuid.test(id)) throw new Error(uiText('请先登录并选择可用的调试账户。'))
   const records = debugVisits(scope)
   for (const [code, session] of records) if (session === id) return code
   let code: string

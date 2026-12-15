@@ -3,7 +3,7 @@
     <ElAlert v-if="error" :title="error" type="warning" :closable="false" />
     <template v-else-if="book">
       <div class="sheet-tools">
-        <ElSelect v-model="selectedSheet" aria-label="工作表" @change="resetPages">
+        <ElSelect v-model="selectedSheet" :aria-label="uiText('工作表')" @change="resetPages">
           <ElOption
             v-for="sheetName in book.SheetNames"
             :key="sheetName"
@@ -11,7 +11,7 @@
             :value="sheetName"
           />
         </ElSelect>
-        <span>{{ rowTotal }} 行 · {{ colTotal }} 列</span>
+        <span>{{ uiText('{0} 行 · {1} 列', rowTotal, colTotal) }}</span>
       </div>
       <div v-if="rowTotal" class="sheet-grid">
         <table :aria-label="selectedSheet">
@@ -37,7 +37,7 @@
           >
         </table>
       </div>
-      <ElEmpty v-else description="该工作表为空" :image-size="48" />
+      <ElEmpty v-else :description="uiText('该工作表为空')" :image-size="48" />
       <div v-if="rowTotal > pageRows || colTotal > pageCols" class="sheet-pages">
         <ElPagination
           v-if="rowTotal > pageRows"
@@ -46,23 +46,24 @@
           :total="rowTotal"
           layout="prev, pager, next"
           :pager-count="5"
-          aria-label="行分页"
+          :aria-label="uiText('行分页')"
         />
         <div v-if="colTotal > pageCols"
-          >列
+          >{{ uiText('列') }}
           <ElPagination
             v-model:current-page="colPage"
             :page-size="pageCols"
             :total="colTotal"
             layout="prev, pager, next"
             :pager-count="5"
-            aria-label="列分页"
+            :aria-label="uiText('列分页')"
         /></div>
       </div>
     </template>
   </section>
 </template>
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { computed, ref, shallowRef, watch } from 'vue'
   import type { WorkBook } from 'xlsx'
   import { readKnowledgeWorkbook } from '../knowledge-documents'
@@ -89,7 +90,7 @@
       book.value = undefined
       try {
         const response = await fetch(props.src, { signal: controller.signal })
-        if (!response.ok) throw new Error('原件读取失败')
+        if (!response.ok) throw new Error(uiText('原件读取失败'))
         const workbook = await readKnowledgeWorkbook(await response.arrayBuffer(), props.name)
         const module = await import('xlsx')
         if (controller.signal.aborted) return
@@ -98,7 +99,8 @@
         selectedSheet.value = workbook.SheetNames[0] || ''
         resetPages()
       } catch {
-        if (!controller.signal.aborted) error.value = '表格读取失败，请检查文件或下载原件查看。'
+        if (!controller.signal.aborted)
+          error.value = uiText('表格读取失败，请检查文件或下载原件查看。')
       } finally {
         if (!controller.signal.aborted) loading.value = false
       }

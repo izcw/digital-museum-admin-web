@@ -7,17 +7,19 @@
   >
     <div class="panel-head"
       ><div
-        ><strong>通知中心</strong><span>{{ unreadCount }} 条未读</span></div
-      ><ElButton link type="primary" :disabled="!unreadCount" @click="markAllRead"
-        >全部已读</ElButton
-      ></div
+        ><strong>{{ uiText('通知中心') }}</strong
+        ><span>{{ uiText('{0} 条未读', unreadCount) }}</span></div
+      ><ElButton link type="primary" :disabled="!unreadCount" @click="markAllRead">{{
+        uiText('全部已读')
+      }}</ElButton></div
     >
     <div class="notice-tabs"
-      ><button :class="{ active: mode === 'all' }" @click="mode = 'all'"
-        >全部（{{ received.length }}）</button
-      ><button :class="{ active: mode === 'unread' }" @click="mode = 'unread'"
-        >未读（{{ unreadCount }}）</button
-      ></div
+      ><button :class="{ active: mode === 'all' }" @click="mode = 'all'">{{
+        uiText('全部（{0}）', received.length)
+      }}</button
+      ><button :class="{ active: mode === 'unread' }" @click="mode = 'unread'">{{
+        uiText('未读（{0}）', unreadCount)
+      }}</button></div
     >
     <ElScrollbar class="notice-scroll">
       <button v-for="item in displayed" :key="item.id" class="notice-item" @click="openNotice(item)"
@@ -34,15 +36,16 @@
           ></span
         ></button
       >
-      <ElEmpty v-if="!displayed.length" description="暂无通知" :image-size="64" />
+      <ElEmpty v-if="!displayed.length" :description="uiText('暂无通知')" :image-size="64" />
     </ElScrollbar>
     <footer
-      ><ElButton @click="goManage">通知管理</ElButton
-      ><ElButton type="primary" @click="goInbox">查看全部通知</ElButton></footer
+      ><ElButton @click="goManage">{{ uiText('通知管理') }}</ElButton
+      ><ElButton type="primary" @click="goInbox">{{ uiText('查看全部通知') }}</ElButton></footer
     >
   </div>
 </template>
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { computed, ref, watch } from 'vue'
   import { useRouter } from 'vue-router'
   import { ElMessage } from 'element-plus'
@@ -81,7 +84,7 @@
   }
   async function markAllRead() {
     await markNotices(received.value, false)
-    ElMessage.success('已将全部通知标记为已读')
+    ElMessage.success(uiText('已将全部通知标记为已读'))
   }
   function goInbox() {
     close()

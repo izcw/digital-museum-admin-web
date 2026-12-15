@@ -1,18 +1,22 @@
 <template>
-  <section class="tag-manager" :class="{ 'art-full-height': !embedded }" aria-label="知识标签">
+  <section
+    class="tag-manager"
+    :class="{ 'art-full-height': !embedded }"
+    :aria-label="uiText('知识标签')"
+  >
     <div class="tag-toolbar">
       <ElInput
         v-model="keyword"
         clearable
         :prefix-icon="Search"
-        aria-label="搜索标签"
-        placeholder="搜索标签"
+        :aria-label="uiText('搜索标签')"
+        :placeholder="uiText('搜索标签')"
       />
-      <ElButton type="primary" :icon="Plus" @click="edit()">新增标签</ElButton>
+      <ElButton type="primary" :icon="Plus" @click="edit()">{{ uiText('新增标签') }}</ElButton>
     </div>
-    <div class="tag-groups" role="group" aria-label="按标签分组筛选">
+    <div class="tag-groups" role="group" :aria-label="uiText('按标签分组筛选')">
       <button type="button" :aria-pressed="!selectedGroup" @click="selectedGroup = ''">
-        全部 <span>{{ aiState.tags.length }}</span>
+        {{ uiText('全部') }} <span>{{ aiState.tags.length }}</span>
       </button>
       <button
         v-for="group in groupNames"
@@ -28,56 +32,57 @@
       :data="filtered"
       row-key="id"
       :max-height="embedded ? '55vh' : undefined"
-      empty-text="没有匹配的标签"
+      :empty-text="uiText('没有匹配的标签')"
     >
-      <ElTableColumn label="标签" min-width="140">
+      <ElTableColumn :label="uiText('标签')" min-width="140">
         <template #default="{ row }">
           <ElTag :style="{ borderColor: row.color, color: row.color }">{{ row.name }}</ElTag>
         </template>
       </ElTableColumn>
-      <ElTableColumn v-if="!selectedGroup" label="分组" min-width="108">
+      <ElTableColumn v-if="!selectedGroup" :label="uiText('分组')" min-width="108">
         <template #default="{ row }">{{ groupLabel(row.group) }}</template>
       </ElTableColumn>
-      <ElTableColumn label="关联资源" width="96">
+      <ElTableColumn :label="uiText('关联资源')" width="96">
         <template #default="{ row }">{{ count(row.name) }}</template>
       </ElTableColumn>
-      <ElTableColumn prop="remark" label="说明" min-width="120" show-overflow-tooltip />
-      <ElTableColumn label="操作" width="112" fixed="right">
+      <ElTableColumn prop="remark" :label="uiText('说明')" min-width="120" show-overflow-tooltip />
+      <ElTableColumn :label="uiText('操作')" width="112" fixed="right">
         <template #default="{ row }">
-          <ElButton link type="primary" @click="edit(row)">编辑</ElButton>
-          <ElButton link type="danger" @click="remove(row)">删除</ElButton>
+          <ElButton link type="primary" @click="edit(row)">{{ uiText('编辑') }}</ElButton>
+          <ElButton link type="danger" @click="remove(row)">{{ uiText('删除') }}</ElButton>
         </template>
       </ElTableColumn>
     </ElTable>
     <ElDialog
       v-model="visible"
-      :title="form.id ? '编辑标签' : '新增标签'"
+      :title="form.id ? uiText('编辑标签') : uiText('新增标签')"
       width="min(480px, 94vw)"
       append-to-body
       :close-on-click-modal="false"
     >
       <ElForm label-position="top" @submit.prevent="save">
-        <ElFormItem label="名称" required
+        <ElFormItem :label="uiText('名称')" required
           ><ElInput v-model="form.name" maxlength="30"
         /></ElFormItem>
-        <ElFormItem label="分组">
-          <ElSelect v-model="form.group" aria-label="标签分组">
+        <ElFormItem :label="uiText('分组')">
+          <ElSelect v-model="form.group" :aria-label="uiText('标签分组')">
             <ElOption v-for="group in groupNames" :key="group" :label="group" :value="group" />
           </ElSelect>
         </ElFormItem>
-        <ElFormItem label="颜色"><ElColorPicker v-model="form.color" /></ElFormItem>
-        <ElFormItem label="说明"
+        <ElFormItem :label="uiText('颜色')"><ElColorPicker v-model="form.color" /></ElFormItem>
+        <ElFormItem :label="uiText('说明')"
           ><ElInput v-model="form.remark" type="textarea" :rows="3"
         /></ElFormItem>
       </ElForm>
       <template #footer>
-        <ElButton @click="visible = false">取消</ElButton>
-        <ElButton type="primary" @click="save">保存</ElButton>
+        <ElButton @click="visible = false">{{ uiText('取消') }}</ElButton>
+        <ElButton type="primary" @click="save">{{ uiText('保存') }}</ElButton>
       </template>
     </ElDialog>
   </section>
 </template>
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { Plus, Search } from '@element-plus/icons-vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import { aiState, clone, knowledgeTagGroups } from '../../shared/ai-store'
@@ -118,10 +123,10 @@
   }
   function save() {
     const name = form.name?.trim()
-    if (!name) return void ElMessage.warning('请输入标签名称')
-    if (name.includes(',')) return void ElMessage.warning('标签名称不能包含英文逗号')
+    if (!name) return void ElMessage.warning(uiText('请输入标签名称'))
+    if (name.includes(',')) return void ElMessage.warning(uiText('标签名称不能包含英文逗号'))
     if (aiState.tags.some((t) => t.id !== form.id && t.name === name))
-      return void ElMessage.warning('标签名称已存在')
+      return void ElMessage.warning(uiText('标签名称已存在'))
     const existing = aiState.tags.find((t) => t.id === form.id)
     if (existing) {
       const old = existing.name
@@ -142,14 +147,14 @@
         remark: form.remark || ''
       })
     visible.value = false
-    ElMessage.success('标签已保存，资源引用同步更新')
+    ElMessage.success(uiText('标签已保存，资源引用同步更新'))
   }
   async function remove(row: Tag) {
-    if (count(row.name)) return void ElMessage.warning('请先在资源中移除该标签')
+    if (count(row.name)) return void ElMessage.warning(uiText('请先在资源中移除该标签'))
     try {
-      await ElMessageBox.confirm(`删除标签“${row.name}”？`, '删除标签')
+      await ElMessageBox.confirm(uiText('删除标签“{0}”？', row.name), uiText('删除标签'))
       aiState.tags = aiState.tags.filter((t) => t.id !== row.id)
-      ElMessage.success('标签已删除')
+      ElMessage.success(uiText('标签已删除'))
     } catch {
       /* 用户取消 */
     }

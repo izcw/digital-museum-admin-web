@@ -1,36 +1,38 @@
 <template>
   <section class="records-page" aria-labelledby="records-title">
     <header class="records-header">
-      <h2 id="records-title">对话记录</h2>
+      <h2 id="records-title">{{ uiText('对话记录') }}</h2>
       <ElInput
         v-if="canSearch"
         v-model="keyword"
         clearable
         :maxlength="200"
         :prefix-icon="Search"
-        aria-label="搜索问题或回答"
-        placeholder="搜索问题或回答"
+        :aria-label="uiText('搜索问题或回答')"
+        :placeholder="uiText('搜索问题或回答')"
       />
     </header>
 
     <div class="records-card">
       <div class="list-header">
-        <h3>问答明细</h3>
-        <ElTag v-if="preview && hasAccess" type="info" effect="plain" size="small">示例预览</ElTag>
-        <small v-if="showCount" role="status">共 {{ visibleTotal }} 条</small>
+        <h3>{{ uiText('问答明细') }}</h3>
+        <ElTag v-if="preview && hasAccess" type="info" effect="plain" size="small">{{
+          uiText('示例预览')
+        }}</ElTag>
+        <small v-if="showCount" role="status">{{ uiText('共 {0} 条', visibleTotal) }}</small>
         <ElButton
           v-if="hasAccess && !preview"
           text
           :icon="Refresh"
           :loading="loading"
           @click="refreshTurn"
-          >刷新</ElButton
+          >{{ uiText('刷新') }}</ElButton
         >
       </div>
 
-      <div v-if="hasAccess" class="filters" aria-label="筛选问答记录">
+      <div v-if="hasAccess" class="filters" :aria-label="uiText('筛选问答记录')">
         <span v-if="pinnedDevice" class="filter-field"
-          >设备
+          >{{ uiText('设备') }}
           <ElTag closable @close="releaseDevice">{{
             route.query.deviceCode || pinnedDevice
           }}</ElTag></span
@@ -42,8 +44,8 @@
             clearable
             filterable
             :disabled="needsKeyword"
-            :aria-label="'筛选' + facet.label"
-            :placeholder="'全部' + facet.label"
+            :aria-label="uiText('筛选') + facet.label"
+            :placeholder="uiText('全部') + facet.label"
           >
             <ElOption
               v-for="value in visibleOptions[facet.options]"
@@ -54,7 +56,7 @@
           </ElSelect>
         </label>
         <label v-if="pinnedDevice || filters.deviceCode" class="filter-field">
-          <span>本机序号</span>
+          <span>{{ uiText('本机序号') }}</span>
           <ElInputNumber
             v-model="deviceNumber"
             :controls="false"
@@ -62,52 +64,54 @@
             :max="2147483647"
             :precision="0"
             :disabled="needsKeyword"
-            placeholder="第几问"
-            aria-label="本机问答序号"
+            :placeholder="uiText('第几问')"
+            :aria-label="uiText('本机问答序号')"
           />
         </label>
-        <ElButton v-if="hasFilter" text @click="resetFilters">清除筛选</ElButton>
+        <ElButton v-if="hasFilter" text @click="resetFilters">{{ uiText('清除筛选') }}</ElButton>
       </div>
 
       <div v-if="preview && hasAccess" class="information">
         <p>{{ previewNote }}</p>
         <ElButton text size="small" @click="returnToArchive">{{
-          preview === 'empty' ? '刷新归档' : '返回归档'
+          preview === 'empty' ? uiText('刷新归档') : uiText('返回归档')
         }}</ElButton>
       </div>
       <div v-if="optionsError && !preview && !listError" class="information" role="alert">
-        <p>筛选选项加载失败</p>
-        <ElButton text size="small" @click="optionsAttempt++">重试</ElButton>
+        <p>{{ uiText('筛选选项加载失败') }}</p>
+        <ElButton text size="small" @click="optionsAttempt++">{{ uiText('重试') }}</ElButton>
       </div>
 
       <div class="records-body" :aria-busy="loading">
-        <ElEmpty v-if="!hasAccess" description="暂无查看权限" />
+        <ElEmpty v-if="!hasAccess" :description="uiText('暂无查看权限')" />
         <ElSkeleton v-else-if="loading" :rows="4" animated />
         <div v-else-if="listError && !preview" class="error-state" role="alert">
-          <p>对话记录加载失败</p>
+          <p>{{ uiText('对话记录加载失败') }}</p>
           <div>
-            <ElButton @click="listAttempt++">重试</ElButton>
-            <ElButton v-if="!pinnedDevice" text @click="preview = 'manual'">查看示例</ElButton>
+            <ElButton @click="listAttempt++">{{ uiText('重试') }}</ElButton>
+            <ElButton v-if="!pinnedDevice" text @click="preview = 'manual'">{{
+              uiText('查看示例')
+            }}</ElButton>
           </div>
         </div>
-        <ElEmpty v-else-if="needsKeyword" description="输入关键词搜索问题或回答">
-          <ElButton text @click="preview = 'manual'">查看示例</ElButton>
+        <ElEmpty v-else-if="needsKeyword" :description="uiText('输入关键词搜索问题或回答')">
+          <ElButton text @click="preview = 'manual'">{{ uiText('查看示例') }}</ElButton>
         </ElEmpty>
-        <ElEmpty v-else-if="!visibleRecords.length" description="没有匹配的问答记录">
-          <ElButton v-if="hasFilter" @click="resetFilters">清除筛选</ElButton>
-          <ElButton v-else-if="!preview && canBrowse" text @click="preview = 'empty'"
-            >查看示例</ElButton
-          >
+        <ElEmpty v-else-if="!visibleRecords.length" :description="uiText('没有匹配的问答记录')">
+          <ElButton v-if="hasFilter" @click="resetFilters">{{ uiText('清除筛选') }}</ElButton>
+          <ElButton v-else-if="!preview && canBrowse" text @click="preview = 'empty'">{{
+            uiText('查看示例')
+          }}</ElButton>
         </ElEmpty>
-        <table v-else class="records-table" aria-label="问答记录">
+        <table v-else class="records-table" :aria-label="uiText('问答记录')">
           <thead>
             <tr>
-              <th scope="col" class="dialogue-column">问题与回答</th>
-              <th scope="col">数字人</th>
-              <th scope="col">学校 / 设备</th>
-              <th scope="col">本轮用量</th>
-              <th scope="col" class="time-column">时间</th>
-              <th scope="col" class="action-column">操作</th>
+              <th scope="col" class="dialogue-column">{{ uiText('问题与回答') }}</th>
+              <th scope="col">{{ uiText('数字人') }}</th>
+              <th scope="col">{{ uiText('学校 / 设备') }}</th>
+              <th scope="col">{{ uiText('本轮用量') }}</th>
+              <th scope="col" class="time-column">{{ uiText('时间') }}</th>
+              <th scope="col" class="action-column">{{ uiText('操作') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -120,7 +124,7 @@
                   </template></p
                 >
                 <p class="answer"
-                  ><span class="answer-label">回答</span
+                  ><span class="answer-label">{{ uiText('回答') }}</span
                   ><template v-for="(part, i) in excerpt(row.answer)" :key="i">
                     <mark v-if="part.hit">{{ part.text }}</mark
                     ><template v-else>{{ part.text }}</template>
@@ -132,24 +136,26 @@
                   <ElAvatar :size="34" :src="guideFace(row) || undefined" alt="">
                     {{ row.guideName.slice(0, 1) || '—' }}
                   </ElAvatar>
-                  <span>{{ row.guideName || '未记录' }}</span>
+                  <span>{{ row.guideName || uiText('未记录') }}</span>
                 </span>
               </td>
               <td class="location">
-                <span>{{ row.schoolName || '学校未记录' }}</span>
-                <small>{{ row.deviceCode || '设备未记录' }}</small>
+                <span>{{ row.schoolName || uiText('学校未记录') }}</span>
+                <small>{{ row.deviceCode || uiText('设备未记录') }}</small>
               </td>
               <td class="turn-usage">
                 <span v-if="row.inputMode || row.status">
                   <template v-if="row.inputMode">{{
-                    modeNames[row.inputMode] || row.inputMode
+                    uiText(modeNames[row.inputMode] || row.inputMode)
                   }}</template>
                   <template v-if="row.inputMode && row.status"> · </template>
                   <span v-if="row.status" :data-status="row.status">{{
-                    statusNames[row.status] || row.status
+                    uiText(statusNames[row.status] || row.status)
                   }}</span>
                 </span>
-                <small v-if="known(row.readyMs)">音频就绪 {{ duration(row.readyMs) }}</small>
+                <small v-if="known(row.readyMs)">{{
+                  uiText('音频就绪 {0}', duration(row.readyMs))
+                }}</small>
                 <small v-if="known(row.totalTokens) || known(row.estimatedCost)">{{
                   [
                     known(row.totalTokens) ? count(row.totalTokens) + ' Token' : '',
@@ -163,20 +169,21 @@
                 <time :datetime="row.askedAt || row.sessionStartedAt">
                   {{ formatDateTime(row.askedAt || row.sessionStartedAt) }}
                 </time>
-                <small v-if="row.deviceNumber"
-                  >本机第 {{ row.deviceNumber }} 问 · 本次第 {{ row.number }} 轮</small
-                >
+                <small v-if="row.deviceNumber">{{
+                  uiText('本机第 {0} 问 · 本次第 {1} 轮', row.deviceNumber, row.number)
+                }}</small>
                 <small v-else
-                  >{{ row.askedAt ? '提问时间' : '会话开始时间' }} · 第 {{ row.number }} 轮</small
+                  >{{ row.askedAt ? uiText('提问时间') : uiText('会话开始时间') }}
+                  {{ uiText('· 第') }} {{ row.number }} {{ uiText('轮') }}</small
                 >
               </td>
               <td class="action">
                 <button
                   type="button"
-                  :aria-label="'查看问答详情：' + row.question"
+                  :aria-label="uiText('查看问答详情：') + row.question"
                   @click="openRecord(row)"
                 >
-                  查看详情<ElIcon aria-hidden="true"><ArrowRight /></ElIcon>
+                  {{ uiText('查看详情') }}<ElIcon aria-hidden="true"><ArrowRight /></ElIcon>
                 </button>
               </td>
             </tr>
@@ -195,7 +202,7 @@
 
     <ElDrawer
       v-model="drawerOpen"
-      title="问答详情"
+      :title="uiText('问答详情')"
       size="min(880px, 100%)"
       header-class="turn-drawer-header"
       body-class="turn-drawer-body"
@@ -204,17 +211,19 @@
     >
       <template #header="{ titleId }">
         <div class="drawer-heading">
-          <ElButton v-if="previousTurns.length" text :icon="ArrowLeft" @click="goBack"
-            >返回上条</ElButton
-          >
-          <h2 :id="titleId">问答详情</h2>
-          <ElTag v-if="selection?.example" size="small" effect="plain" type="info">示例预览</ElTag>
+          <ElButton v-if="previousTurns.length" text :icon="ArrowLeft" @click="goBack">{{
+            uiText('返回上条')
+          }}</ElButton>
+          <h2 :id="titleId">{{ uiText('问答详情') }}</h2>
+          <ElTag v-if="selection?.example" size="small" effect="plain" type="info">{{
+            uiText('示例预览')
+          }}</ElTag>
         </div>
       </template>
       <ElSkeleton v-if="detailLoading" :rows="6" animated />
       <div v-else-if="detailError" class="error-state" role="alert">
-        <p>问答详情加载失败</p>
-        <ElButton @click="detailAttempt++">重试</ElButton>
+        <p>{{ uiText('问答详情加载失败') }}</p>
+        <ElButton @click="detailAttempt++">{{ uiText('重试') }}</ElButton>
       </div>
       <TurnDetail
         v-else-if="detail"
@@ -238,6 +247,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { debugVisits, debugVisitScope } from '../../digital/detail/debug-visit-directory'
   import { useUserStore } from '@/store/modules/user'
   import { computed, onDeactivated, reactive, ref, shallowRef, watch } from 'vue'
@@ -261,9 +271,9 @@
   defineOptions({ name: 'AiConversationRecords' })
 
   const facets = [
-    { field: 'schoolName', options: 'schoolNames', label: '学校' },
-    { field: 'deviceCode', options: 'deviceCodes', label: '设备' },
-    { field: 'guideName', options: 'guideNames', label: '数字人' }
+    { field: 'schoolName', options: 'schoolNames', label: uiText('学校') },
+    { field: 'deviceCode', options: 'deviceCodes', label: uiText('设备') },
+    { field: 'guideName', options: 'guideNames', label: uiText('数字人') }
   ] as const
   const emptyOptions: TurnFilterOptions = { schoolNames: [], deviceCodes: [], guideNames: [] }
   const route = useRoute()
@@ -305,8 +315,10 @@
   const preview = ref<'empty' | 'manual'>()
   const needsKeyword = computed(() => !preview.value && !canBrowse.value && !term.value)
   const previewNote = computed(() => {
-    if (preview.value === 'empty') return '暂无归档记录，以下为示例问答。'
-    return listError.value ? '归档加载失败，当前显示示例问答。' : '当前显示示例问答。'
+    if (preview.value === 'empty') return uiText('暂无归档记录，以下为示例问答。')
+    return listError.value
+      ? uiText('归档加载失败，当前显示示例问答。')
+      : uiText('当前显示示例问答。')
   })
   const filteredExamples = computed(() => {
     const needle = term.value.toLowerCase()
@@ -571,7 +583,7 @@
   )
 
   function excerpt(value: string) {
-    if (!value) return [{ text: '未记录', hit: false }]
+    if (!value) return [{ text: uiText('未记录'), hit: false }]
     const needle = term.value
     const index = needle ? value.toLowerCase().indexOf(needle.toLowerCase()) : -1
     const from = Math.max(0, index - 22)

@@ -1,11 +1,17 @@
 <template>
   <div v-loading="loading" class="slides-preview">
     <ElAlert v-if="error" :title="error" type="warning" :closable="false" />
-    <div v-show="!error" ref="host" class="slides-preview__pages" aria-label="演示文稿预览" />
+    <div
+      v-show="!error"
+      ref="host"
+      class="slides-preview__pages"
+      :aria-label="uiText('演示文稿预览')"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { ref, watch } from 'vue'
   import type { PptxViewer } from '@aiden0z/pptx-renderer'
 
@@ -51,7 +57,7 @@
         })
         if (!viewer.slideCount) throw new Error()
       } catch {
-        if (!controller.signal.aborted) error.value = '无法预览此演示文稿，可下载原件查看。'
+        if (!controller.signal.aborted) error.value = uiText('无法预览此演示文稿，可下载原件查看。')
       } finally {
         if (!controller.signal.aborted) loading.value = false
       }

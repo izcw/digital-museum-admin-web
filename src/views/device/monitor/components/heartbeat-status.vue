@@ -2,23 +2,33 @@
   <ElCard shadow="never" class="heartbeat-card">
     <template #header>
       <div class="heading">
-        <div><h3>设备心跳状态</h3><p>最近 30 分钟 · 每分钟一列 · 每列最多显示 5 次</p></div>
+        <div
+          ><h3>{{ uiText('设备心跳状态') }}</h3
+          ><p>{{ uiText('最近 30 分钟 · 每分钟一列 · 每列最多显示 5 次') }}</p></div
+        >
         <div class="summary">
           <ElTag :type="currentDevice?.state === 'online' ? 'success' : 'info'">{{
-            currentDevice?.state === 'online' ? '当前在线' : '当前离线'
+            currentDevice?.state === 'online' ? uiText('当前在线') : uiText('当前离线')
           }}</ElTag>
-          <span>共收到 {{ totalCount }} 次</span>
+          <span>{{ uiText('共收到 {0} 次', totalCount) }}</span>
         </div>
       </div>
     </template>
     <ElAlert v-if="historyError" :title="historyError" type="warning" :closable="false" />
     <div ref="scrollRef" class="heartbeat-scroll">
-      <div class="heartbeat-columns" aria-label="最近30分钟心跳状态">
+      <div class="heartbeat-columns" :aria-label="uiText('最近30分钟心跳状态')">
         <div
           v-for="column in columns"
           :key="column.minute"
           class="minute-column"
-          :title="`${formatTime(column.minute)} · 收到 ${column.count} 次心跳${column.count > 5 ? '，图中显示 5 格' : ''}`"
+          :title="
+            uiText(
+              '{0} · 收到 {1} 次心跳{2}',
+              formatTime(column.minute),
+              column.count,
+              column.count > 5 ? uiText('，图中显示 5 格') : ''
+            )
+          "
         >
           <div class="stack">
             <i
@@ -31,11 +41,14 @@
         </div>
       </div>
     </div>
-    <div class="legend"><i class="received" />收到心跳 <i />未收到心跳</div>
+    <div class="legend"
+      ><i class="received" />{{ uiText('收到心跳') }} <i />{{ uiText('未收到心跳') }}</div
+    >
   </ElCard>
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
   import { storeToRefs } from 'pinia'
   import { useDeviceMonitorStore } from '@/store/modules/device-monitor'
@@ -69,52 +82,63 @@
   .heartbeat-card {
     border-radius: 10px;
   }
+
   .heading,
   .summary,
   .legend {
     display: flex;
     align-items: center;
   }
+
   .heading {
     gap: 12px;
     justify-content: space-between;
   }
+
   .summary {
     gap: 12px;
   }
+
   h3 {
     margin: 0;
     font-size: 16px;
   }
+
   p,
   .summary,
   .legend {
     color: var(--el-text-color-secondary);
   }
+
   p {
     margin: 6px 0 0;
     font-size: 12px;
   }
+
   .heartbeat-scroll {
     padding-bottom: 4px;
     overflow-x: auto;
   }
+
   .heartbeat-columns {
     display: grid;
     grid-template-columns: repeat(30, minmax(24px, 1fr));
     gap: 6px;
     min-width: 900px;
   }
+
   .minute-column {
     min-width: 0;
     text-align: center;
   }
+
   .stack {
     display: flex;
     flex-direction: column-reverse;
     gap: 4px;
     height: 76px;
   }
+
   .stack i {
     flex: 1;
     min-height: 9px;
@@ -122,10 +146,12 @@
     border-radius: 3px;
     transition: background-color 0.2s ease;
   }
+
   .stack i.received,
   .legend i.received {
     background: var(--el-color-success);
   }
+
   .minute-column > span {
     display: block;
     margin-top: 7px;
@@ -133,11 +159,13 @@
     color: var(--el-text-color-secondary);
     white-space: nowrap;
   }
+
   .legend {
     gap: 7px;
     margin-top: 12px;
     font-size: 12px;
   }
+
   .legend i {
     width: 9px;
     height: 9px;
@@ -145,11 +173,12 @@
     background: var(--el-fill-color-darker);
     border-radius: 2px;
   }
-  @media (max-width: 768px) {
+
+  @media (width <= 768px) {
     .heading,
     .summary {
-      align-items: flex-start;
       flex-direction: column;
+      align-items: flex-start;
     }
   }
 </style>

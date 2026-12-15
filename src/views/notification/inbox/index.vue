@@ -2,25 +2,28 @@
   <div class="page-content inbox-page">
     <aside
       ><div class="aside-head"
-        ><h1>通知收件箱</h1><p>查看当前账号收到的系统消息与提醒。</p
-        ><ElInput v-model="keyword" clearable placeholder="搜索标题或摘要" /></div
+        ><h1>{{ uiText('通知收件箱') }}</h1
+        ><p>{{ uiText('查看当前账号收到的系统消息与提醒。') }}</p
+        ><ElInput v-model="keyword" clearable :placeholder="uiText('搜索标题或摘要')" /></div
       ><div class="counts"
         ><div
-          ><span>全部通知</span><strong>{{ received.length }}</strong></div
+          ><span>{{ uiText('全部通知') }}</span
+          ><strong>{{ received.length }}</strong></div
         ><div
-          ><span>未读消息</span><strong>{{ unreadCount }}</strong></div
+          ><span>{{ uiText('未读消息') }}</span
+          ><strong>{{ unreadCount }}</strong></div
         ></div
       ><div class="tabs"
         ><ElRadioGroup v-model="mode"
-          ><ElRadioButton value="all">全部</ElRadioButton
-          ><ElRadioButton value="unread">未读</ElRadioButton></ElRadioGroup
-        ><ElButton link type="primary" @click="markAllRead">全部已读</ElButton></div
+          ><ElRadioButton value="all">{{ uiText('全部') }}</ElRadioButton
+          ><ElRadioButton value="unread">{{ uiText('未读') }}</ElRadioButton></ElRadioGroup
+        ><ElButton link type="primary" @click="markAllRead">{{ uiText('全部已读') }}</ElButton></div
       ><div class="type-filter"
-        ><ElSelect v-model="noticeType" clearable placeholder="全部通知类型"
+        ><ElSelect v-model="noticeType" clearable :placeholder="uiText('全部通知类型')"
           ><ElOption
             v-for="(item, key) in typeMeta"
             :key="key"
-            :label="item.label"
+            :label="uiText(item.label)"
             :value="key" /></ElSelect></div
       ><ElScrollbar class="message-scroll"
         ><button
@@ -35,11 +38,14 @@
           ><p>{{ item.summary }}</p
           ><footer
             ><ElTag :type="getType(item.type).type" size="small">{{
-              getType(item.type).label
+              uiText(getType(item.type).label)
             }}</ElTag
             ><span>{{ item.publishTime }}</span></footer
           ></button
-        ><ElEmpty v-if="!filtered.length" description="暂无通知" :image-size="60" /></ElScrollbar
+        ><ElEmpty
+          v-if="!filtered.length"
+          :description="uiText('暂无通知')"
+          :image-size="60" /></ElScrollbar
     ></aside>
     <main v-if="active"
       ><header
@@ -47,10 +53,12 @@
           ><h2>{{ active.title }}</h2
           ><p>{{ active.summary }}</p></div
         ><div class="detail-actions"
-          ><ElButton @click="toggleUnread">{{ active.unread ? '标为已读' : '标为未读' }}</ElButton
-          ><ElButton @click="router.push({ name: 'NotificationManage' })"
-            >进入通知管理</ElButton
-          ></div
+          ><ElButton @click="toggleUnread">{{
+            active.unread ? uiText('标为已读') : uiText('标为未读')
+          }}</ElButton
+          ><ElButton @click="router.push({ name: 'NotificationManage' })">{{
+            uiText('进入通知管理')
+          }}</ElButton></div
         ></header
       ><ElRow :gutter="10" class="info-row"
         ><ElCol
@@ -67,30 +75,31 @@
           ></ElCol
         ></ElRow
       ><div class="badges"
-        ><ElTag :type="getType(active.type).type">{{ getType(active.type).label }}</ElTag
-        ><ElTag type="info">收件箱通知</ElTag
+        ><ElTag :type="getType(active.type).type">{{ uiText(getType(active.type).label) }}</ElTag
+        ><ElTag type="info">{{ uiText('收件箱通知') }}</ElTag
         ><ElTag :type="active.unread ? 'warning' : 'info'">{{
-          active.unread ? '未读' : '已读'
+          active.unread ? uiText('未读') : uiText('已读')
         }}</ElTag></div
       ><ElAlert :title="active.summary" type="info" :closable="false" /><article>{{
         active.content
       }}</article
       ><div class="article-actions"
-        ><ElButton :disabled="activeIndex <= 0" @click="move(-1)">上一条</ElButton
+        ><ElButton :disabled="activeIndex <= 0" @click="move(-1)">{{ uiText('上一条') }}</ElButton
         ><ElButton
           v-if="active.relatedRoute"
           type="primary"
           @click="router.push({ name: active.relatedRoute })"
-          >查看相关业务</ElButton
-        ><ElButton :disabled="activeIndex >= received.length - 1" @click="move(1)"
-          >下一条</ElButton
-        ></div
+          >{{ uiText('查看相关业务') }}</ElButton
+        ><ElButton :disabled="activeIndex >= received.length - 1" @click="move(1)">{{
+          uiText('下一条')
+        }}</ElButton></div
       ></main
     >
-    <main v-else class="empty-detail"><ElEmpty description="请选择一条通知" /></main>
+    <main v-else class="empty-detail"><ElEmpty :description="uiText('请选择一条通知')" /></main>
   </div>
 </template>
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { computed, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { ElMessage } from 'element-plus'
@@ -122,10 +131,13 @@
   const detailInfo = computed(() =>
     active.value
       ? [
-          { label: '通知类型', value: getType(active.value.type).label },
-          { label: '阅读状态', value: active.value.unread ? '未读' : '已读' },
-          { label: '发送人', value: active.value.sender },
-          { label: '发布时间', value: active.value.publishTime }
+          { label: uiText('通知类型'), value: uiText(getType(active.value.type).label) },
+          {
+            label: uiText('阅读状态'),
+            value: active.value.unread ? uiText('未读') : uiText('已读')
+          },
+          { label: uiText('发送人'), value: active.value.sender },
+          { label: uiText('发布时间'), value: active.value.publishTime }
         ]
       : []
   )
@@ -143,7 +155,7 @@
   }
   async function markAllRead() {
     await markNotices(received.value, false)
-    ElMessage.success('已将全部通知标记为已读')
+    ElMessage.success(uiText('已将全部通知标记为已读'))
   }
   function toggleUnread() {
     if (!active.value) return

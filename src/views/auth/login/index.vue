@@ -14,7 +14,7 @@
             v-if="hasLegacyModelCredentials"
             type="info"
             :closable="false"
-            title="此浏览器有待迁移的模型凭据。请用原账号登录，进入模型管理后自动迁移。"
+            :title="$t('login.legacyCredentials')"
           />
           <ElForm
             ref="formRef"
@@ -65,7 +65,7 @@
 
             <div class="mt-5 text-sm text-gray-600">
               <span>{{ $t('login.noAccount') }}</span>
-              <RouterLink class="text-theme" :to="{ name: 'Register' }">{{
+              <RouterLink class="ml-1 text-theme" :to="{ name: 'Register' }">{{
                 $t('login.register')
               }}</RouterLink>
             </div>
@@ -78,6 +78,7 @@
 
 <script setup lang="ts">
   import AppConfig from '@/config'
+  import { uiText } from '@/locales'
   import { useUserStore } from '@/store/modules/user'
   import { useI18n } from 'vue-i18n'
   import { HttpError } from '@/utils/http/error'
@@ -110,7 +111,6 @@
   const router = useRouter()
   const route = useRoute()
 
-  const systemName = AppConfig.systemInfo.name
   const formRef = ref<FormInstance>()
 
   const formData = reactive({
@@ -157,7 +157,7 @@
     } catch (error) {
       // 统一请求模块会自行处理 HttpError；api-server 登录失败则显示接口返回的消息。
       if (!(error instanceof HttpError)) {
-        const message = error instanceof Error ? error.message : '登录失败，请稍后重试'
+        const message = error instanceof Error ? error.message : t('login.failed')
         ElMessage.error(message)
         console.error('[Login] Unexpected error:', error)
       }
@@ -174,7 +174,7 @@
         type: 'success',
         duration: 2500,
         zIndex: 10000,
-        message: `${t('login.success.message')}, ${systemName}!`
+        message: `${t('login.success.message')}, ${uiText(AppConfig.systemInfo.name.trim())}!`
       })
     }, 1000)
   }

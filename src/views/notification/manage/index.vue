@@ -1,10 +1,14 @@
 <template>
   <div class="page-content notice-manage">
     <header
-      ><div><h1>通知管理</h1><p>创建并向学校管理员发布系统、公告、预警和内容更新通知。</p></div
       ><div
-        ><ElButton @click="router.push({ name: 'NotificationInbox' })">我的收件箱</ElButton
-        ><ElButton type="primary" @click="openCreate">新增通知</ElButton></div
+        ><h1>{{ uiText('通知管理') }}</h1
+        ><p>{{ uiText('创建并向学校管理员发布系统、公告、预警和内容更新通知。') }}</p></div
+      ><div
+        ><ElButton @click="router.push({ name: 'NotificationInbox' })">{{
+          uiText('我的收件箱')
+        }}</ElButton
+        ><ElButton type="primary" @click="openCreate">{{ uiText('新增通知') }}</ElButton></div
       ></header
     >
     <ElRow :gutter="10" class="stats"
@@ -18,29 +22,34 @@
     ></ElRow>
     <ElCard shadow="never"
       ><ElTabs v-model="statusTab" class="status-tabs"
-        ><ElTabPane label="全部通知" name="all" /><ElTabPane label="草稿" name="draft" /><ElTabPane
-          label="已发布"
-          name="published" /><ElTabPane label="已撤回" name="withdrawn" /></ElTabs
+        ><ElTabPane :label="uiText('全部通知')" name="all" /><ElTabPane
+          :label="uiText('草稿')"
+          name="draft" /><ElTabPane :label="uiText('已发布')" name="published" /><ElTabPane
+          :label="uiText('已撤回')"
+          name="withdrawn" /></ElTabs
       ><div class="filters"
-        ><ElInput v-model="keyword" clearable placeholder="搜索通知标题或摘要" /><ElSelect
+        ><ElInput
+          v-model="keyword"
+          clearable
+          :placeholder="uiText('搜索通知标题或摘要')" /><ElSelect
           v-model="type"
           clearable
-          placeholder="通知类型"
+          :placeholder="uiText('通知类型')"
           ><ElOption
             v-for="(item, key) in typeMeta"
             :key="key"
-            :label="item.label"
+            :label="uiText(item.label)"
             :value="key" /></ElSelect
-        ><ElSelect v-model="status" clearable placeholder="发布状态"
+        ><ElSelect v-model="status" clearable :placeholder="uiText('发布状态')"
           ><ElOption
             v-for="(item, key) in statusMeta"
             :key="key"
-            :label="item.label"
+            :label="uiText(item.label)"
             :value="key" /></ElSelect
       ></div>
       <ElTable :data="filtered"
-        ><ElTableColumn prop="id" label="序号" width="70" /><ElTableColumn
-          label="通知标题"
+        ><ElTableColumn prop="id" :label="uiText('序号')" width="70" /><ElTableColumn
+          :label="uiText('通知标题')"
           min-width="230"
           ><template #default="{ row }"
             ><div class="title-cell"
@@ -48,81 +57,98 @@
               ><span>{{ row.summary }}</span></div
             ></template
           ></ElTableColumn
-        ><ElTableColumn label="通知类型" width="110"
+        ><ElTableColumn :label="uiText('通知类型')" width="110"
           ><template #default="{ row }"
-            ><ElTag :type="getType(row.type).type">{{ getType(row.type).label }}</ElTag></template
-          ></ElTableColumn
-        ><ElTableColumn prop="scope" label="发送范围" min-width="150" /><ElTableColumn
-          label="状态"
-          width="100"
-          ><template #default="{ row }"
-            ><ElTag :type="getStatus(row.status).type" effect="plain">{{
-              getStatus(row.status).label
+            ><ElTag :type="getType(row.type).type">{{
+              uiText(getType(row.type).label)
             }}</ElTag></template
           ></ElTableColumn
-        ><ElTableColumn label="阅读情况" min-width="150"
+        ><ElTableColumn
+          prop="scope"
+          :label="uiText('发送范围')"
+          min-width="150"
+          :formatter="(row: NoticeItem) => uiText(row.scope)"
+        /><ElTableColumn :label="uiText('状态')" width="100"
+          ><template #default="{ row }"
+            ><ElTag :type="getStatus(row.status).type" effect="plain">{{
+              uiText(getStatus(row.status).label)
+            }}</ElTag></template
+          ></ElTableColumn
+        ><ElTableColumn :label="uiText('阅读情况')" min-width="150"
           ><template #default="{ row }"
             ><div v-if="row.status === 'published'" class="read-progress"
-              ><span>{{ row.readers }} / {{ row.recipients }} 人</span
+              ><span>{{ uiText('{0} / {1} 人', row.readers, row.recipients) }}</span
               ><ElProgress :percentage="readRate(row)" :show-text="false" :stroke-width="5" /></div
             ><span v-else>—</span></template
           ></ElTableColumn
-        ><ElTableColumn prop="creator" label="创建人" width="120" /><ElTableColumn
+        ><ElTableColumn prop="creator" :label="uiText('创建人')" width="120" /><ElTableColumn
           prop="publishTime"
-          label="发布时间"
+          :label="uiText('发布时间')"
           width="170"
-        /><ElTableColumn label="操作" width="220" fixed="right"
+        /><ElTableColumn :label="uiText('操作')" width="220" fixed="right"
           ><template #default="{ row }"
-            ><ElButton link type="primary" @click="view(row)">查看</ElButton
-            ><ElButton link type="primary" @click="edit(row)">编辑</ElButton
-            ><ElButton v-if="row.status === 'draft'" link type="success" @click="publish(row)"
-              >发布</ElButton
-            ><ElButton v-if="row.status === 'published'" link type="warning" @click="withdraw(row)"
-              >撤回</ElButton
-            ><ElButton link type="primary" @click="copy(row)">复制</ElButton></template
+            ><ElButton link type="primary" @click="view(row)">{{ uiText('查看') }}</ElButton
+            ><ElButton link type="primary" @click="edit(row)">{{ uiText('编辑') }}</ElButton
+            ><ElButton v-if="row.status === 'draft'" link type="success" @click="publish(row)">{{
+              uiText('发布')
+            }}</ElButton
+            ><ElButton
+              v-if="row.status === 'published'"
+              link
+              type="warning"
+              @click="withdraw(row)"
+              >{{ uiText('撤回') }}</ElButton
+            ><ElButton link type="primary" @click="copy(row)">{{
+              uiText('复制')
+            }}</ElButton></template
           ></ElTableColumn
         ></ElTable
       >
     </ElCard>
-    <ElDialog v-model="dialog" :title="form.id ? '编辑通知' : '新增通知'" width="min(680px, 94vw)"
+    <ElDialog
+      v-model="dialog"
+      :title="form.id ? uiText('编辑通知') : uiText('新增通知')"
+      width="min(680px, 94vw)"
       ><ElForm label-position="top"
-        ><ElFormItem label="通知标题" required
+        ><ElFormItem :label="uiText('通知标题')" required
           ><ElInput v-model="form.title" maxlength="60" show-word-limit /></ElFormItem
-        ><ElFormItem label="通知摘要" required
+        ><ElFormItem :label="uiText('通知摘要')" required
           ><ElInput v-model="form.summary" maxlength="100" show-word-limit /></ElFormItem
         ><ElRow :gutter="10"
           ><ElCol :span="12"
-            ><ElFormItem label="通知类型"
+            ><ElFormItem :label="uiText('通知类型')"
               ><ElSelect v-model="form.type"
                 ><ElOption
                   v-for="(item, key) in typeMeta"
                   :key="key"
-                  :label="item.label"
+                  :label="uiText(item.label)"
                   :value="key" /></ElSelect></ElFormItem></ElCol
           ><ElCol :span="12"
-            ><ElFormItem label="发送范围"
+            ><ElFormItem :label="uiText('发送范围')"
               ><ElSelect v-model="form.scope"
-                ><ElOption label="全部学校" value="全部学校" /><ElOption
-                  label="第一小学管理员"
+                ><ElOption :label="uiText('全部学校')" value="全部学校" /><ElOption
+                  :label="uiText('第一小学管理员')"
                   value="第一小学管理员" /><ElOption
-                  label="实验小学管理员"
+                  :label="uiText('实验小学管理员')"
                   value="实验小学管理员" /><ElOption
-                  label="指定学校（6）"
+                  :label="uiText('指定学校（6）')"
                   value="指定学校（6）" /></ElSelect></ElFormItem></ElCol></ElRow
-        ><ElFormItem label="通知内容" required
+        ><ElFormItem :label="uiText('通知内容')" required
           ><ElInput v-model="form.content" type="textarea" :rows="6" /></ElFormItem></ElForm
       ><template #footer
-        ><ElButton @click="dialog = false">取消</ElButton
-        ><ElButton @click="save('draft')">保存草稿</ElButton
-        ><ElButton type="primary" @click="save('published')">保存并发布</ElButton></template
+        ><ElButton @click="dialog = false">{{ uiText('取消') }}</ElButton
+        ><ElButton @click="save('draft')">{{ uiText('保存草稿') }}</ElButton
+        ><ElButton type="primary" @click="save('published')">{{
+          uiText('保存并发布')
+        }}</ElButton></template
       ></ElDialog
     >
-    <ElDrawer v-model="drawer" title="通知详情" size="min(640px, 92vw)"
+    <ElDrawer v-model="drawer" :title="uiText('通知详情')" size="min(640px, 92vw)"
       ><template v-if="active"
         ><h2>{{ active.title }}</h2
         ><div class="meta"
-          ><ElTag :type="getType(active.type).type">{{ getType(active.type).label }}</ElTag
-          ><span>{{ active.scope }}</span
+          ><ElTag :type="getType(active.type).type">{{ uiText(getType(active.type).label) }}</ElTag
+          ><span>{{ uiText(active.scope) }}</span
           ><span>{{ active.publishTime }}</span></div
         ><ElAlert :title="active.summary" type="info" :closable="false" /><p class="content">{{
           active.content
@@ -132,6 +158,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { computed, reactive, ref } from 'vue'
   import { useRouter } from 'vue-router'
   import { ElMessage } from 'element-plus'
@@ -172,19 +199,19 @@
     )
   )
   const stats = computed(() => [
-    { label: '全部通知', value: notices.value.length, icon: 'ri:notification-3-line' },
+    { label: uiText('全部通知'), value: notices.value.length, icon: 'ri:notification-3-line' },
     {
-      label: '已发布',
+      label: uiText('已发布'),
       value: notices.value.filter((n) => n.status === 'published').length,
       icon: 'ri:send-plane-line'
     },
     {
-      label: '草稿',
+      label: uiText('草稿'),
       value: notices.value.filter((n) => n.status === 'draft').length,
       icon: 'ri:draft-line'
     },
     {
-      label: '今日已读',
+      label: uiText('今日已读'),
       value: notices.value.reduce((s, n) => s + n.readers, 0),
       icon: 'ri:eye-line'
     }
@@ -217,12 +244,12 @@
     n.publishTime = '2026-09-09 10:35:00'
     n.recipients = n.scope === '全部学校' ? 36 : 4
     await saveNotices()
-    ElMessage.success('通知已发布（演示）')
+    ElMessage.success(uiText('通知已发布（演示）'))
   }
   async function withdraw(n: NoticeItem) {
     n.status = 'withdrawn'
     await saveNotices()
-    ElMessage.success('通知已撤回（演示）')
+    ElMessage.success(uiText('通知已撤回（演示）'))
   }
   function copy(n: NoticeItem) {
     Object.assign(form, n, { id: 0, title: `${n.title}（副本）` })
@@ -230,7 +257,7 @@
   }
   async function save(target: NoticeStatus) {
     if (!form.title.trim() || !form.summary.trim() || !form.content.trim()) {
-      ElMessage.warning('请填写标题、摘要和内容')
+      ElMessage.warning(uiText('请填写标题、摘要和内容'))
       return
     }
     const existing = notices.value.find((n) => n.id === form.id)
@@ -248,7 +275,7 @@
     else notices.value.unshift({ ...data, id: Math.max(...notices.value.map((n) => n.id)) + 1 })
     await saveNotices()
     dialog.value = false
-    ElMessage.success(target === 'published' ? '通知已发布（演示）' : '草稿已保存')
+    ElMessage.success(target === 'published' ? uiText('通知已发布（演示）') : uiText('草稿已保存'))
   }
 </script>
 <style scoped lang="scss">

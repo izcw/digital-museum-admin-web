@@ -19,6 +19,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import * as XLSX from 'xlsx'
   import FileSaver from 'file-saver'
   import { ref, computed, nextTick } from 'vue'
@@ -336,7 +337,7 @@
       // 显示成功消息
       if (props.showSuccessMessage) {
         ElMessage.success({
-          message: `成功导出 ${props.data.length} 条数据`,
+          message: uiText('成功导出 {0} 条数据', props.data.length),
           duration: 3000
         })
       }

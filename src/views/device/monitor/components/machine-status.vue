@@ -2,7 +2,9 @@
   <ElCard shadow="never" class="machine-status">
     <template #header
       ><div class="heading"
-        ><div><h3>一体机状态</h3><p>上方触控屏 · 左侧 3D 打印 · 右侧扭蛋奖励出货</p></div
+        ><div
+          ><h3>{{ uiText('一体机状态') }}</h3
+          ><p>{{ uiText('上方触控屏 · 左侧 3D 打印 · 右侧扭蛋奖励出货') }}</p></div
         ><ElTag :type="device.state === 'online' ? 'success' : 'info'">{{
           statusLabel
         }}</ElTag></div
@@ -13,21 +15,30 @@
         <div class="machine-stage" :class="{ 'is-offline': !poweredOn }">
           <div class="cabinet">
             <div class="brand"
-              >小小博物館
-              <span>一体机 {{ snapshot ? `已运行 ${device.uptime}` : '运行时间待上报' }}</span></div
+              >{{ uiText('小小博物館') }}
+              <span
+                >{{ uiText('一体机') }}
+                {{
+                  snapshot ? uiText('已运行 {0}', device.uptime) : uiText('运行时间待上报')
+                }}</span
+              ></div
             >
             <button class="screen" @click="emit('navigate', 'hardware')">
               <div v-if="!screenAvailable" class="screen-offline"
                 ><ArtSvgIcon icon="ri:shut-down-line" /><strong>{{ statusLabel }}</strong
                 ><small>{{
-                  device.state === 'offline' ? '设备当前处于离线状态' : '等待设备首次连接并上报'
+                  device.state === 'offline'
+                    ? uiText('设备当前处于离线状态')
+                    : uiText('等待设备首次连接并上报')
                 }}</small></div
               >
               <template v-else>
                 <div class="screen-top"
-                  ><span>{{ device.realDevice ? '设备资源遥测' : '55 英寸 · 16:9' }}</span
+                  ><span>{{
+                    device.realDevice ? uiText('设备资源遥测') : uiText('55 英寸 · 16:9')
+                  }}</span
                   ><ElTag size="small" type="info">{{
-                    device.realDevice ? '最新遥测' : value('示例快照')
+                    device.realDevice ? uiText('最新遥测') : value(uiText('示例快照'))
                   }}</ElTag></div
                 >
                 <ElRow :gutter="10" class="screen-rings">
@@ -48,47 +59,49 @@
                           ><strong>{{
                             snapshot && metric.value !== null
                               ? `${metric.value.toFixed(1)}%`
-                              : '待上报'
+                              : uiText('待上报')
                           }}</strong></template
                         >
                       </ElProgress>
                       <span>{{ metric.name }}</span
                       ><small>{{
-                        snapshot && metric.value !== null ? metric.detail : '等待采集'
+                        snapshot && metric.value !== null ? metric.detail : uiText('等待采集')
                       }}</small>
                     </div>
                   </ElCol>
                 </ElRow>
-                <small>查看硬件与网络 →</small>
+                <small>{{ uiText('查看硬件与网络 →') }}</small>
               </template>
             </button>
             <ElRow :gutter="10" class="lower-machine">
               <ElCol :span="12"
                 ><button class="printer" @click="emit('navigate', 'printing')"
-                  ><span class="module-label">3D 打印机</span
+                  ><span class="module-label">{{ uiText('3D 打印机') }}</span
                   ><ElTag size="small" :type="poweredOn ? 'primary' : 'info'">{{
-                    moduleAvailable ? '打印中' : moduleStatusLabel
+                    moduleAvailable ? uiText('打印中') : moduleStatusLabel
                   }}</ElTag>
                   <small>{{
-                    moduleAvailable ? '当前任务进度 64% · 剩余 28 分钟' : '暂无实时打印状态'
+                    moduleAvailable
+                      ? uiText('当前任务进度 64% · 剩余 28 分钟')
+                      : uiText('暂无实时打印状态')
                   }}</small>
                   <ElTag size="small" :type="moduleAvailable ? 'primary' : 'info'">{{
-                    moduleAvailable ? '耗材剩余 700 g' : '数量待上报'
+                    moduleAvailable ? uiText('耗材剩余 700 g') : uiText('数量待上报')
                   }}</ElTag
-                  ><small>{{ moduleAvailable ? '在用 620 g · 备用 80 g' : '—' }}</small
-                  ><small>{{ moduleAvailable ? '今日完成 6 件' : '—' }}</small></button
+                  ><small>{{ moduleAvailable ? uiText('在用 620 g · 备用 80 g') : '—' }}</small
+                  ><small>{{ moduleAvailable ? uiText('今日完成 6 件') : '—' }}</small></button
                 ></ElCol
               >
               <ElCol :span="12"
                 ><button class="dispenser" @click="emit('navigate', 'hardware')"
-                  ><span class="module-label">扭蛋奖励机</span
+                  ><span class="module-label">{{ uiText('扭蛋奖励机') }}</span
                   ><ElTag size="small" :type="moduleAvailable ? 'warning' : 'info'">{{
-                    moduleAvailable ? '剩余 42 / 80 件' : moduleStatusLabel
+                    moduleAvailable ? uiText('剩余 42 / 80 件') : moduleStatusLabel
                   }}</ElTag
                   ><small>{{
-                    moduleAvailable ? '今日出货 16 件 · A4 缺货' : '奖励库存待上报'
+                    moduleAvailable ? uiText('今日出货 16 件 · A4 缺货') : uiText('奖励库存待上报')
                   }}</small
-                  ><small>奖励出货口 · 非付费</small></button
+                  ><small>{{ uiText('奖励出货口 · 非付费') }}</small></button
                 ></ElCol
               >
             </ElRow>
@@ -104,16 +117,17 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { computed } from 'vue'
   import { storeToRefs } from 'pinia'
   import { useDeviceMonitorStore } from '@/store/modules/device-monitor'
   const { currentDevice } = storeToRefs(useDeviceMonitorStore())
   const device = computed(() => currentDevice.value!)
   const metrics = computed(() => [
-    { name: 'CPU', value: device.value.cpu, detail: '处理器使用率' },
-    { name: 'GPU', value: device.value.gpu, detail: '图形处理器使用率' },
-    { name: '内存', value: device.value.memory, detail: '内存使用率' },
-    { name: '磁盘', value: device.value.disk, detail: '磁盘使用率' }
+    { name: 'CPU', value: device.value.cpu, detail: uiText('处理器使用率') },
+    { name: 'GPU', value: device.value.gpu, detail: uiText('图形处理器使用率') },
+    { name: uiText('内存'), value: device.value.memory, detail: uiText('内存使用率') },
+    { name: uiText('磁盘'), value: device.value.disk, detail: uiText('磁盘使用率') }
   ])
   const emit = defineEmits<{ navigate: [tab: string] }>()
   const poweredOn = computed(() =>
@@ -123,37 +137,41 @@
   )
   const moduleAvailable = computed(() => !device.value.realDevice && poweredOn.value)
   const screenAvailable = computed(() => device.value.state === 'online')
-  const offlineLabel = computed(() => (device.value.powerState === '已关机' ? '未开机' : '未连接'))
+  const offlineLabel = computed(() =>
+    device.value.powerState === '已关机' ? uiText('未开机') : uiText('未连接')
+  )
   const moduleStatusLabel = computed(() =>
-    device.value.realDevice ? '待上报' : offlineLabel.value
+    device.value.realDevice ? uiText('待上报') : offlineLabel.value
   )
   const statusLabel = computed(() =>
     device.value.realDevice
       ? device.value.state === 'online'
-        ? '在线 · 遥测'
+        ? uiText('在线 · 遥测')
         : device.value.state === 'offline'
-          ? '已离线'
-          : '等待首次连接'
+          ? uiText('已离线')
+          : uiText('等待首次连接')
       : poweredOn.value
-        ? '运行中 · 演示状态'
+        ? uiText('运行中 · 演示状态')
         : offlineLabel.value
   )
   const snapshot = computed(() =>
     device.value.realDevice ? screenAvailable.value : device.value.state !== 'unknown'
   )
-  const value = (text: string) => (snapshot.value ? text : '待上报')
+  const value = (text: string) => (snapshot.value ? text : uiText('待上报'))
   const notice = computed(() =>
     device.value.realDevice
       ? device.value.state === 'online'
-        ? 'CPU、GPU、内存、磁盘和运行时长来自设备最新遥测；3D 打印机与奖励机状态仍等待设备接入。'
+        ? uiText(
+            'CPU、GPU、内存、磁盘和运行时长来自设备最新遥测；3D 打印机与奖励机状态仍等待设备接入。'
+          )
         : device.value.state === 'offline'
-          ? '设备已离线，资源指标不可作为当前状态；模块状态等待恢复连接。'
-          : '设备尚未首次连接，所有状态等待上报。'
+          ? uiText('设备已离线，资源指标不可作为当前状态；模块状态等待恢复连接。')
+          : uiText('设备尚未首次连接，所有状态等待上报。')
       : !snapshot.value
-        ? '设备尚未上报模块状态，示意图仅展示硬件布局。'
+        ? uiText('设备尚未上报模块状态，示意图仅展示硬件布局。')
         : device.value.state === 'offline'
-          ? '设备已离线，以下为最后一次示例快照，不代表当前状态。'
-          : '模拟设备状态，可点击机身模块查看对应监控；不执行硬件控制。'
+          ? uiText('设备已离线，以下为最后一次示例快照，不代表当前状态。')
+          : uiText('模拟设备状态，可点击机身模块查看对应监控；不执行硬件控制。')
   )
 </script>
 
@@ -179,8 +197,8 @@
   }
 
   .screen-metric strong {
-    font-size: clamp(9px, 3cqw, 14px) !important;
     max-width: 100%;
+    font-size: clamp(9px, 3cqw, 14px) !important;
     white-space: nowrap;
   }
 

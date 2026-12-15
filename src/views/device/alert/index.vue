@@ -3,13 +3,16 @@
     <header class="page-heading">
       <div
         ><div class="title-line"
-          ><h1>告警与故障</h1><ElTag type="info" effect="plain">演示数据</ElTag></div
-        ><p>集中处理一体机屏幕、客户端、网络、3D 打印机和奖励出货机异常。</p></div
+          ><h1>{{ uiText('告警与故障') }}</h1
+          ><ElTag type="info" effect="plain">{{ uiText('演示数据') }}</ElTag></div
+        ><p>{{ uiText('集中处理一体机屏幕、客户端、网络、3D 打印机和奖励出货机异常。') }}</p></div
       >
       <div class="header-actions"
         ><ElTag type="info" effect="plain"
-          ><ArtSvgIcon icon="ri:time-line" />示例快照 · 09-09 10:30</ElTag
-        ><ElButton @click="refresh"><ArtSvgIcon icon="ri:refresh-line" />刷新</ElButton></div
+          ><ArtSvgIcon icon="ri:time-line" />{{ uiText('示例快照 · 09-09 10:30') }}</ElTag
+        ><ElButton @click="refresh"
+          ><ArtSvgIcon icon="ri:refresh-line" />{{ uiText('刷新') }}</ElButton
+        ></div
       >
     </header>
 
@@ -26,7 +29,11 @@
     </ElRow>
 
     <ElAlert
-      title="紧急故障：文化长廊终端已离线 25 分钟。打印机本地门禁、温控及急停保护仍由设备端独立执行。"
+      :title="
+        uiText(
+          '紧急故障：文化长廊终端已离线 25 分钟。打印机本地门禁、温控及急停保护仍由设备端独立执行。'
+        )
+      "
       type="error"
       :closable="false"
       show-icon
@@ -37,8 +44,10 @@
       <ElCol :xs="24" :sm="24" :md="16" :lg="16" :xl="16"
         ><ElCard shadow="never" class="chart-card"
           ><div class="card-heading"
-            ><div><h2>近 24 小时告警趋势</h2><p>按小时统计新产生的告警数量。</p></div
-            ><ElTag type="info">示例</ElTag></div
+            ><div
+              ><h2>{{ uiText('近 24 小时告警趋势') }}</h2
+              ><p>{{ uiText('按小时统计新产生的告警数量。') }}</p></div
+            ><ElTag type="info">{{ uiText('示例') }}</ElTag></div
           ><ArtLineChart
             :data="trendSeries"
             :x-axis-data="trendTimes"
@@ -49,7 +58,10 @@
       <ElCol :xs="24" :sm="24" :md="8" :lg="8" :xl="8"
         ><ElCard shadow="never" class="chart-card"
           ><div class="card-heading"
-            ><div><h2>告警来源分布</h2><p>当前筛选范围内的告警类型。</p></div></div
+            ><div
+              ><h2>{{ uiText('告警来源分布') }}</h2
+              ><p>{{ uiText('当前筛选范围内的告警类型。') }}</p></div
+            ></div
           ><ArtRingChart
             :data="sourceDistribution"
             :show-legend="true"
@@ -61,33 +73,44 @@
 
     <ElCard shadow="never" class="list-card">
       <div class="card-heading"
-        ><div><h2>告警记录</h2><p>离线、硬件安全与出货异常应优先处理。</p></div
-        ><ElButton :disabled="!selectedIds.length" @click="batchAcknowledge"
-          >批量确认（{{ selectedIds.length }}）</ElButton
-        ></div
+        ><div
+          ><h2>{{ uiText('告警记录') }}</h2
+          ><p>{{ uiText('离线、硬件安全与出货异常应优先处理。') }}</p></div
+        ><ElButton :disabled="!selectedIds.length" @click="batchAcknowledge">{{
+          uiText('批量确认（{0}）', selectedIds.length)
+        }}</ElButton></div
       >
       <ElRow :gutter="10" class="filters">
         <ElCol :xs="24" :sm="12" :md="6" :lg="6" :xl="6"
-          ><ElInput v-model="filter.keyword" clearable placeholder="搜索设备、编号或故障内容"
+          ><ElInput
+            v-model="filter.keyword"
+            clearable
+            :placeholder="uiText('搜索设备、编号或故障内容')"
         /></ElCol>
         <ElCol :xs="12" :sm="6" :md="4" :lg="4" :xl="4"
-          ><ElSelect v-model="filter.severity" clearable placeholder="告警级别"
-            ><ElOption label="严重" value="critical" /><ElOption
-              label="警告"
-              value="warning" /><ElOption label="提醒" value="info" /></ElSelect
+          ><ElSelect v-model="filter.severity" clearable :placeholder="uiText('告警级别')"
+            ><ElOption :label="uiText('严重')" value="critical" /><ElOption
+              :label="uiText('警告')"
+              value="warning" /><ElOption :label="uiText('提醒')" value="info" /></ElSelect
         ></ElCol>
         <ElCol :xs="12" :sm="6" :md="4" :lg="4" :xl="4"
-          ><ElSelect v-model="filter.source" clearable placeholder="告警来源"
-            ><ElOption v-for="item in sources" :key="item" :label="item" :value="item" /></ElSelect
+          ><ElSelect v-model="filter.source" clearable :placeholder="uiText('告警来源')"
+            ><ElOption
+              v-for="item in sources"
+              :key="item"
+              :label="uiText(item)"
+              :value="item" /></ElSelect
         ></ElCol>
         <ElCol :xs="12" :sm="6" :md="4" :lg="4" :xl="4"
-          ><ElSelect v-model="filter.status" clearable placeholder="处理状态"
-            ><ElOption label="待处理" value="pending" /><ElOption
-              label="处理中"
-              value="processing" /><ElOption label="已恢复" value="resolved" /></ElSelect
+          ><ElSelect v-model="filter.status" clearable :placeholder="uiText('处理状态')"
+            ><ElOption :label="uiText('待处理')" value="pending" /><ElOption
+              :label="uiText('处理中')"
+              value="processing" /><ElOption :label="uiText('已恢复')" value="resolved" /></ElSelect
         ></ElCol>
         <ElCol :xs="12" :sm="6" :md="3" :lg="3" :xl="3"
-          ><ElButton class="full-button" @click="resetFilters">重置</ElButton></ElCol
+          ><ElButton class="full-button" @click="resetFilters">{{
+            uiText('重置')
+          }}</ElButton></ElCol
         >
       </ElRow>
       <ElTable
@@ -97,17 +120,17 @@
       >
         <ElTableColumn type="selection" width="46" /><ElTableColumn
           prop="time"
-          label="发生时间（示例）"
+          :label="uiText('发生时间（示例）')"
           width="170"
         />
-        <ElTableColumn label="级别" width="90"
+        <ElTableColumn :label="uiText('级别')" width="90"
           ><template #default="{ row }"
             ><ElTag :type="getSeverity(row.severity).type">{{
               getSeverity(row.severity).label
             }}</ElTag></template
           ></ElTableColumn
         >
-        <ElTableColumn label="设备" min-width="210"
+        <ElTableColumn :label="uiText('设备')" min-width="210"
           ><template #default="{ row }"
             ><div class="device-cell"
               ><strong>{{ row.device }}</strong
@@ -115,36 +138,47 @@
             ></template
           ></ElTableColumn
         >
-        <ElTableColumn prop="source" label="来源" width="130" /><ElTableColumn
+        <ElTableColumn
+          prop="source"
+          :formatter="(row: AlertRecord) => uiText(row.source)"
+          :label="uiText('来源')"
+          width="130"
+        /><ElTableColumn
           prop="title"
-          label="告警与故障"
+          :label="uiText('告警与故障')"
           min-width="240"
           show-overflow-tooltip
         />
-        <ElTableColumn label="持续时间" width="110"
-          ><template #default="{ row }">{{ row.duration }}</template></ElTableColumn
+        <ElTableColumn :label="uiText('持续时间')" width="110"
+          ><template #default="{ row }">{{ durationText(row.duration) }}</template></ElTableColumn
         >
-        <ElTableColumn label="状态" width="100"
+        <ElTableColumn :label="uiText('状态')" width="100"
           ><template #default="{ row }"
             ><ElTag :type="getStatus(row.status).type" effect="plain">{{
               getStatus(row.status).label
             }}</ElTag></template
           ></ElTableColumn
         >
-        <ElTableColumn label="操作" width="190" fixed="right"
+        <ElTableColumn :label="uiText('操作')" width="190" fixed="right"
           ><template #default="{ row }"
-            ><ElButton link type="primary" @click="openDetail(row)">查看详情</ElButton
-            ><ElButton v-if="row.status === 'pending'" link type="primary" @click="acknowledge(row)"
-              >确认</ElButton
-            ><ElButton v-if="row.status !== 'resolved'" link type="success" @click="resolve(row)"
-              >标记恢复</ElButton
-            ></template
+            ><ElButton link type="primary" @click="openDetail(row)">{{
+              uiText('查看详情')
+            }}</ElButton
+            ><ElButton
+              v-if="row.status === 'pending'"
+              link
+              type="primary"
+              @click="acknowledge(row)"
+              >{{ uiText('确认') }}</ElButton
+            ><ElButton v-if="row.status !== 'resolved'" link type="success" @click="resolve(row)">{{
+              uiText('标记恢复')
+            }}</ElButton></template
           ></ElTableColumn
         >
       </ElTable>
     </ElCard>
 
-    <ElDrawer v-model="drawerVisible" title="告警与故障详情" size="min(680px, 92vw)">
+    <ElDrawer v-model="drawerVisible" :title="uiText('告警与故障详情')" size="min(680px, 92vw)">
       <template v-if="activeAlert">
         <div class="drawer-title"
           ><div
@@ -157,25 +191,36 @@
           }}</ElTag></div
         >
         <ElDescriptions :column="2" border
-          ><ElDescriptionsItem label="告警编号">{{ activeAlert.id }}</ElDescriptionsItem
-          ><ElDescriptionsItem label="来源">{{ activeAlert.source }}</ElDescriptionsItem
-          ><ElDescriptionsItem label="设备">{{ activeAlert.device }}</ElDescriptionsItem
-          ><ElDescriptionsItem label="设备编号">{{ activeAlert.code }}</ElDescriptionsItem
-          ><ElDescriptionsItem label="所属学校" :span="2">{{
+          ><ElDescriptionsItem :label="uiText('告警编号')">{{ activeAlert.id }}</ElDescriptionsItem
+          ><ElDescriptionsItem :label="uiText('来源')">{{
+            uiText(activeAlert.source)
+          }}</ElDescriptionsItem
+          ><ElDescriptionsItem :label="uiText('设备')">{{ activeAlert.device }}</ElDescriptionsItem
+          ><ElDescriptionsItem :label="uiText('设备编号')">{{
+            activeAlert.code
+          }}</ElDescriptionsItem
+          ><ElDescriptionsItem :label="uiText('所属学校')" :span="2">{{
             activeAlert.school
           }}</ElDescriptionsItem
-          ><ElDescriptionsItem label="发生时间">{{ activeAlert.time }}</ElDescriptionsItem
-          ><ElDescriptionsItem label="最后上报">{{ activeAlert.lastReport }}</ElDescriptionsItem
-          ><ElDescriptionsItem label="持续时间">{{ activeAlert.duration }}</ElDescriptionsItem
-          ><ElDescriptionsItem label="数据状态">{{
+          ><ElDescriptionsItem :label="uiText('发生时间')">{{
+            activeAlert.time
+          }}</ElDescriptionsItem
+          ><ElDescriptionsItem :label="uiText('最后上报')">{{
+            activeAlert.lastReport
+          }}</ElDescriptionsItem
+          ><ElDescriptionsItem :label="uiText('持续时间')">{{
+            durationText(activeAlert.duration)
+          }}</ElDescriptionsItem
+          ><ElDescriptionsItem :label="uiText('数据状态')">{{
             activeAlert.dataState
           }}</ElDescriptionsItem></ElDescriptions
         >
         <section class="drawer-section"
-          ><h3>故障说明</h3><p>{{ activeAlert.description }}</p></section
+          ><h3>{{ uiText('故障说明') }}</h3
+          ><p>{{ activeAlert.description }}</p></section
         >
         <section class="drawer-section"
-          ><h3>影响范围</h3
+          ><h3>{{ uiText('影响范围') }}</h3
           ><ElAlert
             :title="activeAlert.impact"
             :type="activeAlert.severity === 'critical' ? 'error' : 'warning'"
@@ -183,7 +228,7 @@
             show-icon
         /></section>
         <section class="drawer-section"
-          ><h3>建议排查步骤</h3
+          ><h3>{{ uiText('建议排查步骤') }}</h3
           ><ElSteps
             direction="vertical"
             :active="activeAlert.status === 'resolved' ? activeAlert.steps.length : 1"
@@ -191,7 +236,7 @@
             ><ElStep v-for="step in activeAlert.steps" :key="step" :title="step" /></ElSteps
         ></section>
         <section class="drawer-section"
-          ><h3>处理记录</h3
+          ><h3>{{ uiText('处理记录') }}</h3
           ><ElTimeline
             ><ElTimelineItem
               v-for="log in activeAlert.logs"
@@ -204,17 +249,17 @@
         >
       </template>
       <template #footer
-        ><ElButton @click="drawerVisible = false">关闭</ElButton
+        ><ElButton @click="drawerVisible = false">{{ uiText('关闭') }}</ElButton
         ><ElButton
           v-if="activeAlert?.status === 'pending'"
           type="primary"
           @click="acknowledge(activeAlert)"
-          >确认告警</ElButton
+          >{{ uiText('确认告警') }}</ElButton
         ><ElButton
           v-if="activeAlert && activeAlert.status !== 'resolved'"
           type="success"
           @click="resolve(activeAlert)"
-          >标记已恢复</ElButton
+          >{{ uiText('标记已恢复') }}</ElButton
         ></template
       >
     </ElDrawer>
@@ -222,6 +267,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { computed, reactive, ref } from 'vue'
   import { ElMessage } from 'element-plus'
   import ArtStatsCard from '@/components/core/cards/art-stats-card/index.vue'
@@ -238,18 +284,25 @@
     type AlertRecord
   } from './records'
   const severityMeta = {
-    critical: { label: '严重', type: 'danger' as const },
-    warning: { label: '警告', type: 'warning' as const },
-    info: { label: '提醒', type: 'info' as const }
+    critical: { label: uiText('严重'), type: 'danger' as const },
+    warning: { label: uiText('警告'), type: 'warning' as const },
+    info: { label: uiText('提醒'), type: 'info' as const }
   }
   const statusMeta = {
-    pending: { label: '待处理', type: 'danger' as const },
-    processing: { label: '处理中', type: 'warning' as const },
-    resolved: { label: '已恢复', type: 'success' as const }
+    pending: { label: uiText('待处理'), type: 'danger' as const },
+    processing: { label: uiText('处理中'), type: 'warning' as const },
+    resolved: { label: uiText('已恢复'), type: 'success' as const }
   }
   const getSeverity = (severity: Severity) => severityMeta[severity]
   const getStatus = (status: Status) => statusMeta[status]
   const filter = reactive({ keyword: '', severity: '', source: '', status: '' })
+  function durationText(value: string) {
+    const hours = /^(\d+) 小时 (\d+) 分$/.exec(value)
+    if (hours) return uiText('{0} 小时 {1} 分', hours[1], hours[2])
+    const minutes = /^(\d+) 分钟$/.exec(value)
+    return minutes ? uiText('{0} 分钟', minutes[1]) : uiText(value)
+  }
+
   const sources = [
     '设备连接',
     '系统资源',
@@ -264,13 +317,13 @@
     activeAlert = ref<AlertRecord>()
   const summary = computed(() => [
     {
-      label: '待处理',
+      label: uiText('待处理'),
       value: alerts.value.filter((item) => item.status === 'pending').length,
       icon: 'ri:alarm-warning-line',
       style: 'bg-danger'
     },
     {
-      label: '严重故障',
+      label: uiText('严重故障'),
       value: alerts.value.filter(
         (item) => item.severity === 'critical' && item.status !== 'resolved'
       ).length,
@@ -278,13 +331,13 @@
       style: 'bg-danger'
     },
     {
-      label: '处理中',
+      label: uiText('处理中'),
       value: alerts.value.filter((item) => item.status === 'processing').length,
       icon: 'ri:loader-4-line',
       style: 'bg-warning'
     },
     {
-      label: '今日已恢复',
+      label: uiText('今日已恢复'),
       value: alerts.value.filter((item) => item.status === 'resolved').length,
       icon: 'ri:checkbox-circle-line',
       style: 'bg-success'
@@ -314,15 +367,15 @@
     '10:30'
   ]
   const trendSeries = [
-    { name: '严重', data: [0, 0, 0, 0, 0, 0, 0, 0, 1] },
-    { name: '警告', data: [0, 1, 0, 0, 0, 0, 0, 1, 3] },
-    { name: '提醒', data: [1, 0, 1, 0, 0, 0, 0, 1, 0] }
+    { name: uiText('严重'), data: [0, 0, 0, 0, 0, 0, 0, 0, 1] },
+    { name: uiText('警告'), data: [0, 1, 0, 0, 0, 0, 0, 1, 3] },
+    { name: uiText('提醒'), data: [1, 0, 1, 0, 0, 0, 0, 1, 0] }
   ]
   const sourceDistribution = [
-    { name: '设备与资源', value: 3 },
-    { name: '3D 打印机', value: 2 },
-    { name: '奖励出货机', value: 2 },
-    { name: '触控屏幕', value: 1 }
+    { name: uiText('设备与资源'), value: 3 },
+    { name: uiText('3D 打印机'), value: 2 },
+    { name: uiText('奖励出货机'), value: 2 },
+    { name: uiText('触控屏幕'), value: 1 }
   ]
   function openDetail(row: AlertRecord) {
     activeAlert.value = row
@@ -332,7 +385,7 @@
     row.status = 'processing'
     row.logs.push({ time: '09-09 10:31:00', text: '当前管理员已确认告警（演示）', type: 'primary' })
     await saveAlerts()
-    ElMessage.success('告警已确认')
+    ElMessage.success(uiText('告警已确认'))
   }
   async function resolve(row: AlertRecord) {
     row.status = 'resolved'
@@ -343,7 +396,7 @@
       type: 'success'
     })
     await saveAlerts()
-    ElMessage.success('已标记为恢复')
+    ElMessage.success(uiText('已标记为恢复'))
   }
   async function batchAcknowledge() {
     alerts.value
@@ -353,14 +406,14 @@
       })
     selectedIds.value = []
     await saveAlerts()
-    ElMessage.success('已批量确认待处理告警')
+    ElMessage.success(uiText('已批量确认待处理告警'))
   }
   function resetFilters() {
     Object.assign(filter, { keyword: '', severity: '', source: '', status: '' })
   }
   async function refresh() {
     await loadAlerts()
-    ElMessage.success('演示数据已刷新')
+    ElMessage.success(uiText('演示数据已刷新'))
   }
 </script>
 

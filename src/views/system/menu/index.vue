@@ -16,9 +16,9 @@
         @refresh="loadMenus"
       >
         <template #left>
-          <ElButton v-ripple type="primary" @click="handleAdd()">新增菜单</ElButton>
+          <ElButton v-ripple type="primary" @click="handleAdd()">{{ uiText('新增菜单') }}</ElButton>
           <ElButton v-ripple @click="toggleExpand">{{
-            isExpanded ? '收起全部' : '展开全部'
+            isExpanded ? uiText('收起全部') : uiText('展开全部')
           }}</ElButton>
         </template>
       </ArtTableHeader>
@@ -44,6 +44,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import {
     fetchCreateMenu,
     fetchDeleteMenu,
@@ -71,22 +72,22 @@
   const searchForm = ref<Api.SystemManage.MenuSearchParams>({ menuName: '', route: '' })
   const searchItems = computed(() => [
     {
-      label: '菜单名称',
+      label: uiText('菜单名称'),
       key: 'menuName',
       type: 'input',
-      props: { clearable: true, placeholder: '请输入菜单名称或语言键' }
+      props: { clearable: true, placeholder: uiText('请输入菜单名称或语言键') }
     },
     {
-      label: '路由',
+      label: uiText('路由'),
       key: 'route',
       type: 'input',
-      props: { clearable: true, placeholder: '请输入路由地址' }
+      props: { clearable: true, placeholder: uiText('请输入路由地址') }
     }
   ])
   const typeLabel: Record<MenuListItem['menuType'], string> = {
-    directory: '目录',
-    menu: '菜单',
-    button: '按钮'
+    directory: uiText('目录'),
+    menu: uiText('菜单'),
+    button: uiText('按钮')
   }
   const typeTag: Record<MenuListItem['menuType'], 'info' | 'primary' | 'warning'> = {
     directory: 'info',
@@ -97,38 +98,38 @@
   const { columnChecks, columns } = useTableColumns<MenuListItem>(() => [
     {
       prop: 'menuName',
-      label: '菜单名称',
+      label: uiText('菜单名称'),
       minWidth: 200,
       formatter: (row) => formatMenuTitle(row.menuName)
     },
     {
       prop: 'menuType',
-      label: '类型',
+      label: uiText('类型'),
       width: 90,
       formatter: (row) => h(ElTag, { type: typeTag[row.menuType] }, () => typeLabel[row.menuType])
     },
-    { prop: 'icon', label: '图标', minWidth: 150 },
-    { prop: 'route', label: '路由', minWidth: 170 },
-    { prop: 'permissionCode', label: '权限标识', minWidth: 170 },
-    { prop: 'sort', label: '排序', width: 80 },
+    { prop: 'icon', label: uiText('图标'), minWidth: 150 },
+    { prop: 'route', label: uiText('路由'), minWidth: 170 },
+    { prop: 'permissionCode', label: uiText('权限标识'), minWidth: 170 },
+    { prop: 'sort', label: uiText('排序'), width: 80 },
     {
       prop: 'enabled',
-      label: '状态',
+      label: uiText('状态'),
       width: 90,
       formatter: (row) =>
         h(ElTag, { type: row.enabled ? 'success' : 'warning' }, () =>
-          row.enabled ? '启用' : '禁用'
+          row.enabled ? uiText('启用') : uiText('禁用')
         )
     },
     {
       prop: 'updateTime',
-      label: '更新时间',
+      label: uiText('更新时间'),
       width: 180,
       formatter: (row) => formatDateTime(row.updateTime)
     },
     {
       prop: 'operation',
-      label: '操作',
+      label: uiText('操作'),
       width: 190,
       align: 'right',
       formatter: (row) =>
@@ -136,7 +137,7 @@
           row.menuType !== 'button'
             ? h(ArtButtonTable, {
                 type: 'add',
-                title: '新增子节点',
+                title: uiText('新增子节点'),
                 onClick: () => handleAdd(row.menuId)
               })
             : null,
@@ -191,34 +192,39 @@
       if (payload.menuId) {
         const { menuId, ...body } = payload
         await fetchUpdateMenu(menuId, body)
-        ElMessage.success(`${payload.menuType === 'button' ? '按钮' : '菜单'}已更新`)
+        ElMessage.success(
+          uiText('{0}已更新', payload.menuType === 'button' ? uiText('按钮') : uiText('菜单'))
+        )
       } else {
         await fetchCreateMenu(payload)
-        ElMessage.success(`${payload.menuType === 'button' ? '按钮' : '菜单'}已新增`)
+        ElMessage.success(
+          uiText('{0}已新增', payload.menuType === 'button' ? uiText('按钮') : uiText('菜单'))
+        )
       }
       dialogVisible.value = false
       await loadMenus()
     } catch (error) {
-      ElMessage.error(getErrorMessage(error, '保存失败，请检查权限标识是否重复'))
+      ElMessage.error(getErrorMessage(error, uiText('保存失败，请检查权限标识是否重复')))
     } finally {
       saving.value = false
     }
   }
   const handleDelete = async (row: MenuListItem) => {
-    const kind = row.menuType === 'button' ? '按钮' : '菜单'
+    const kind = row.menuType === 'button' ? uiText('按钮') : uiText('菜单')
     try {
       await ElMessageBox.confirm(
-        `确定删除${kind}“${formatMenuTitle(row.menuName)}”吗？`,
-        `删除${kind}`,
+        uiText('确定删除{0}“{1}”吗？', kind, formatMenuTitle(row.menuName)),
+        uiText('删除{0}', kind),
         {
           type: 'warning'
         }
       )
       await fetchDeleteMenu(row.menuId)
-      ElMessage.success(`${kind}已删除`)
+      ElMessage.success(uiText('{0}已删除', kind))
       await loadMenus()
     } catch (error) {
-      if (error !== 'cancel' && error !== 'close') ElMessage.error('删除失败，请先删除子节点')
+      if (error !== 'cancel' && error !== 'close')
+        ElMessage.error(uiText('删除失败，请先删除子节点'))
     }
   }
   const getErrorMessage = (error: unknown, fallback: string) => {

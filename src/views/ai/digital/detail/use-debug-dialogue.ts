@@ -1,3 +1,4 @@
+import { uiText } from '@/locales/labels'
 import { createGuideId as newDebugId } from './guide-uuid'
 import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 import { isAxiosError } from 'axios'
@@ -27,11 +28,11 @@ export async function debugError(error: unknown) {
         : error.response?.data
     const message = Array.isArray(data?.message) ? data.message.join('，') : data?.message
     if (typeof message === 'string' && message.trim()) return message
-    if (error.response?.status === 403) return '当前账户没有数字人调试权限。'
-    if (error.response?.status === 401) return '登录已过期，请重新登录。'
-    return '无法连接调试服务，请检查连接后重试。'
+    if (error.response?.status === 403) return uiText('当前账户没有数字人调试权限。')
+    if (error.response?.status === 401) return uiText('登录已过期，请重新登录。')
+    return uiText('无法连接调试服务，请检查连接后重试。')
   }
-  return error instanceof Error ? error.message : '调试请求未完成，请重试。'
+  return error instanceof Error ? error.message : uiText('调试请求未完成，请重试。')
 }
 type BuildRequest = (
   sessionId: string,
@@ -220,7 +221,7 @@ export function useDebugDialogue(
   }
   async function resumeVisitor(code: string) {
     const target = visitForCode(storageKey(), code)
-    if (!target) throw new Error('续聊码无效或当前账号没有该调试会话。')
+    if (!target) throw new Error(uiText('续聊码无效或当前账号没有该调试会话。'))
     reset()
     await openVisit(target, true)
   }
@@ -232,10 +233,11 @@ export function useDebugDialogue(
     try {
       const list = await readDebugSession(id, active.signal)
       if (active.signal.aborted || scope !== storageKey()) {
-        if (explicit) throw new Error('访客已经切换。')
+        if (explicit) throw new Error(uiText('访客已经切换。'))
         return
       }
-      if (list.some((t) => t.sessionId !== id)) throw new Error('调试服务返回了其他会话的记录。')
+      if (list.some((t) => t.sessionId !== id))
+        throw new Error(uiText('调试服务返回了其他会话的记录。'))
       setVisitor(id)
       if (explicit) visitVersion.value++
       turns.value = list
@@ -248,7 +250,7 @@ export function useDebugDialogue(
       }
     } catch (e) {
       if (active.signal.aborted || scope !== storageKey()) {
-        if (explicit) throw new Error('访客已经切换。')
+        if (explicit) throw new Error(uiText('访客已经切换。'))
         return
       }
       const message = await debugError(e)
@@ -328,7 +330,7 @@ export function useDebugDialogue(
       error.value =
         turn.errorMessage ||
         turn.userMessage ||
-        (turn.status === 'cancelled' ? '本轮已取消。' : '本轮未完成，可以重试。')
+        (turn.status === 'cancelled' ? uiText('本轮已取消。') : uiText('本轮未完成，可以重试。'))
     }
   }
   function monitorTurn(active: AbortController, since: number) {
@@ -346,7 +348,7 @@ export function useDebugDialogue(
           monitorTurn(active, since)
           return
         }
-        error.value = '等待时间较长，可重新读取本轮状态。'
+        error.value = uiText('等待时间较长，可重新读取本轮状态。')
       } catch (e) {
         const message = await debugError(e)
         if (!active.signal.aborted) error.value = message
@@ -450,7 +452,7 @@ export function useDebugDialogue(
     if (wasSent && id) {
       try {
         await cancelDebugTurn(id)
-        if (id === activeId) error.value = '本轮已取消。'
+        if (id === activeId) error.value = uiText('本轮已取消。')
       } catch (e) {
         const message = await debugError(e)
         if (id === activeId) error.value = message

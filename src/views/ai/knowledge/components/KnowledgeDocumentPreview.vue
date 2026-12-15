@@ -1,7 +1,7 @@
 <template>
   <div v-loading="loading" class="document-view">
     <details v-if="segment && citationState" open class="citation-location">
-      <summary>原文定位 · 第 {{ segment }} 段</summary>
+      <summary>{{ uiText('原文定位 · 第 {0} 段', segment) }}</summary>
       <blockquote v-if="citationState.text">{{ citationState.text }}</blockquote>
       <p v-else>{{ citationState.message }}</p>
     </details>
@@ -38,13 +38,16 @@
       <pre v-else-if="resource.type === 'text' && hasText">{{ text }}</pre>
       <ElEmpty
         v-else
-        :description="src ? '此格式可下载原件查看' : '暂无原文件，可通过替换文件补充'"
+        :description="
+          src ? uiText('此格式可下载原件查看') : uiText('暂无原文件，可通过替换文件补充')
+        "
         :image-size="64"
       />
     </template>
   </div>
 </template>
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { computed, defineAsyncComponent, ref, watch } from 'vue'
   import type { KnowledgeResource } from '../../shared/ai-store'
   import {
@@ -92,10 +95,12 @@
         citationState.value =
           text && matches
             ? { text }
-            : { message: '当前文档的分段与归档引用不一致，可返回问答记录核对当时的原文。' }
+            : { message: uiText('当前文档的分段与归档引用不一致，可返回问答记录核对当时的原文。') }
       } catch {
         if (active)
-          citationState.value = { message: '暂时无法读取该分段，可在问答记录中查看归档原文。' }
+          citationState.value = {
+            message: uiText('暂时无法读取该分段，可在问答记录中查看归档原文。')
+          }
       }
     },
     { immediate: true }
@@ -141,7 +146,8 @@
           src.value = resource.preview || ''
         }
       } catch (cause) {
-        if (active) error.value = cause instanceof Error ? cause.message : '原文件读取失败。'
+        if (active)
+          error.value = cause instanceof Error ? cause.message : uiText('原文件读取失败。')
       } finally {
         if (active) loading.value = false
       }

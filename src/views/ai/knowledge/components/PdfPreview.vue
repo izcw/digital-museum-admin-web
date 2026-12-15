@@ -9,10 +9,11 @@
       :total="total"
       :pager-count="5"
     />
-    <div ref="pageContainer" aria-label="PDF 页面" />
+    <div ref="pageContainer" :aria-label="uiText('PDF 页面')" />
   </div>
 </template>
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { ref, shallowRef, watch } from 'vue'
   import * as pdfjs from 'pdfjs-dist'
   import workerUrl from 'pdfjs-dist/build/pdf.worker.mjs?url'
@@ -45,7 +46,7 @@
         documentRef.value = pdf
       } catch {
         if (active) {
-          error.value = 'PDF 文件无法打开，可下载原件查看。'
+          error.value = uiText('PDF 文件无法打开，可下载原件查看。')
           loading.value = false
         }
       }
@@ -76,7 +77,7 @@
         if (active) container.replaceChildren(canvas)
         page.cleanup()
       } catch {
-        if (active) error.value = '本页渲染失败，可切换页码或下载原件。'
+        if (active) error.value = uiText('本页渲染失败，可切换页码或下载原件。')
       } finally {
         if (active) loading.value = false
       }

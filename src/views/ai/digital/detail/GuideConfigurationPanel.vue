@@ -1,23 +1,26 @@
 <template>
   <ElForm v-if="current" class="brain-settings" label-position="top" @submit.prevent>
-    <ElFormItem label="大脑 Brain">
+    <ElFormItem :label="uiText('大脑 Brain')">
       <ElSelect
         :model-value="current.modelId"
-        placeholder="选择模型"
+        :placeholder="uiText('选择模型')"
         filterable
-        aria-label="大脑模型"
+        :aria-label="uiText('大脑模型')"
         @update:model-value="setModel"
       >
         <ElOption v-for="model in models" :key="model.id" :value="model.id" :label="model.name" />
       </ElSelect>
     </ElFormItem>
-    <p class="save-hint"
-      >模型设置自动保存，发布后生效。所有数字人共享已向量化的资料，包括已启用的知识库和已发布的藏品。</p
-    >
+    <p class="save-hint">{{
+      uiText(
+        '模型设置自动保存，发布后生效。所有数字人共享已向量化的资料，包括已启用的知识库和已发布的藏品。'
+      )
+    }}</p>
   </ElForm>
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { computed } from 'vue'
   import { aiState } from '../../shared/ai-store'
   import { guideConfiguration } from '../../shared/scene-store'

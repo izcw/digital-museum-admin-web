@@ -1,97 +1,111 @@
 <template>
-  <section class="analysis" aria-label="本轮分析">
+  <section class="analysis" :aria-label="uiText('本轮分析')">
     <header
-      ><h3>本轮耗时</h3
-      ><span v-if="known(record.trace?.totalMs)"
-        >服务端处理 {{ duration(record.trace?.totalMs) }}</span
-      ></header
+      ><h3>{{ uiText('本轮耗时') }}</h3
+      ><span v-if="known(record.trace?.totalMs)">{{
+        uiText('服务端处理 {0}', duration(record.trace?.totalMs))
+      }}</span></header
     >
     <dl class="kpis">
-      <div v-for="[key, label, description] in stages" :key="key" :title="description">
-        <dt>{{ label }}</dt>
-        <dd>{{ inactive(key) ? '不适用' : duration(data[key]) }}</dd>
+      <div v-for="[key, label, description] in stages" :key="key" :title="uiText(description)">
+        <dt>{{ uiText(label) }}</dt>
+        <dd>{{ inactive(key) ? uiText('不适用') : duration(data[key]) }}</dd>
         <small v-if="data.stageRanges?.[key]"
           >{{ clock(data.stageRanges[key].start) }} ～ {{ clock(data.stageRanges[key].end) }}</small
         >
       </div>
       <div
         v-if="known(data.voiceOnset) && known(data.mouthFirstOpen)"
-        title="比较浏览器有声采样和开口绘制，25 帧/秒"
+        :title="uiText('比较浏览器有声采样和开口绘制，25 帧/秒')"
       >
-        <dt>开口与发声时差</dt>
+        <dt>{{ uiText('开口与发声时差') }}</dt>
         <dd
-          >{{ data.mouthFirstOpen! >= data.voiceOnset! ? '晚' : '早' }}
+          >{{ data.mouthFirstOpen! >= data.voiceOnset! ? uiText('晚') : uiText('早') }}
           {{ Math.abs(data.mouthFirstOpen! - data.voiceOnset!) }} ms</dd
         >
-        <small>{{ (Math.abs(data.mouthFirstOpen! - data.voiceOnset!) / 40).toFixed(1) }} 帧</small>
+        <small>{{
+          uiText('{0} 帧', (Math.abs(data.mouthFirstOpen! - data.voiceOnset!) / 40).toFixed(1))
+        }}</small>
       </div>
     </dl>
     <GuideTurnTimeline :live="live" :key="record.id" :trace="record.trace" />
     <div v-if="bars.length && !timeline.rows.length" class="stages">
-      <h4>阶段耗时对比</h4>
+      <h4>{{ uiText('阶段耗时对比') }}</h4>
       <div v-for="stage in bars" :key="stage.label" class="bar-row">
-        <span>{{ stage.label }}</span
+        <span>{{ uiText(stage.label) }}</span
         ><div class="bar-track"><i :style="{ width: (100 * stage.value) / maxStage + '%' }" /></div
         ><b>{{ duration(stage.value) }}</b>
       </div>
     </div>
     <div v-if="data.answerTextParts?.length" class="table-block">
-      <h4>回答文字分段返回</h4>
+      <h4>{{ uiText('回答文字分段返回') }}</h4>
       <table
         ><thead
           ><tr
-            ><th>批次</th><th>字数</th><th>提交后用时</th><th>与上段间隔</th><th>记录时刻</th></tr
+            ><th>{{ uiText('批次') }}</th
+            ><th>{{ uiText('字数') }}</th
+            ><th>{{ uiText('提交后用时') }}</th
+            ><th>{{ uiText('与上段间隔') }}</th
+            ><th>{{ uiText('记录时刻') }}</th></tr
           ></thead
         >
         <tbody
           ><tr v-for="(part, index) in data.answerTextParts" :key="index">
-            <td>{{ index + 1 }} · {{ speechPartNames[part.kind] || part.kind }}</td
+            <td>{{ index + 1 }} · {{ uiText(speechPartNames[part.kind] || part.kind) }}</td
             ><td>{{ count(part.chars) }}</td
             ><td>{{ duration(part.readyMs) }}</td> <td>{{ duration(arrivalGap(index)) }}</td
             ><td
               >{{ clock(part.readyAt) }}
-              <small v-if="part.source === 'server'">服务端就绪</small></td
+              <small v-if="part.source === 'server'">{{ uiText('服务端就绪') }}</small></td
             >
           </tr></tbody
         ></table
       >
     </div>
     <div v-if="data.synthesisParts?.length" class="table-block">
-      <h4>分段合成</h4
+      <h4>{{ uiText('分段合成') }}</h4
       ><table
         ><thead
-          ><tr><th>分段</th><th>字数</th><th>合成耗时</th><th>音频长度</th><th>状态</th></tr></thead
+          ><tr
+            ><th>{{ uiText('分段') }}</th
+            ><th>{{ uiText('字数') }}</th
+            ><th>{{ uiText('合成耗时') }}</th
+            ><th>{{ uiText('音频长度') }}</th
+            ><th>{{ uiText('状态') }}</th></tr
+          ></thead
         >
         <tbody
           ><tr v-for="(part, index) in data.synthesisParts" :key="index">
-            <td>{{ speechPartNames[part.kind] || part.kind }}</td
+            <td>{{ uiText(speechPartNames[part.kind] || part.kind) }}</td
             ><td>{{ count(part.textChars) }}</td
             ><td>{{ duration(part.durationMs) }}</td
             ><td>{{ duration(part.audioDurationMs) }}</td
             ><td>{{
-              part.discarded ? '预合成未采用' : statusNames[part.status || ''] || part.status || '—'
+              part.discarded
+                ? uiText('预合成未采用')
+                : uiText(statusNames[part.status || ''] || part.status || '—')
             }}</td>
           </tr></tbody
         ></table
       >
     </div>
-    <h3>用量与费用</h3>
+    <h3>{{ uiText('用量与费用') }}</h3>
     <div class="charts">
       <MetricBreakdown
-        title="Token 分布"
+        :title="uiText('Token 分布')"
         :parts="breakdown.tokens"
         :total="breakdown.total"
         :format="count"
       />
       <MetricBreakdown
-        title="预估费用分布"
+        :title="uiText('预估费用分布')"
         :parts="breakdown.costs"
         :total="breakdown.cost"
         :format="money"
       />
     </div>
     <details v-if="facts.length" class="more"
-      ><summary>耗时与用量明细</summary
+      ><summary>{{ uiText('耗时与用量明细') }}</summary
       ><dl>
         <div v-for="[name, value] in facts" :key="name"
           ><dt>{{ name }}</dt
@@ -100,11 +114,12 @@
       </dl></details
     >
     <p class="note">{{
-      data.resultWarning || '破折号表示未采集。费用为已记录的项目小计，以供应商账单为准。'
+      data.resultWarning || uiText('破折号表示未采集。费用为已记录的项目小计，以供应商账单为准。')
     }}</p>
   </section>
 </template>
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import type { LiveTurnClock } from '@/guide-sdk/turnTimeline'
   import { computed } from 'vue'
   import type { TurnAnalytics, TurnDetailRecord } from '@/api/conversation-records'
@@ -145,7 +160,7 @@
       ['text', 'narration', 'synthesis'].includes(props.record.trace?.inputMode || ''))
   const bars = computed(() => {
     const values = [
-      { label: '首段字幕', value: data.value.firstCaptionVisible },
+      { label: uiText('首段字幕'), value: data.value.firstCaptionVisible },
       ...stages.slice(0, 4).map(([key, label]) => ({ label, value: data.value[key] }))
     ]
     return values.flatMap(({ label, value }) => (known(value) ? [{ label, value }] : []))
@@ -158,19 +173,19 @@
     return known(current) && known(previous) && current >= previous ? current - previous : null
   }
   const timeFields: [keyof TurnAnalytics, string][] = [
-    ['firstCaptionVisible', '首段字幕'],
-    ['firstCaptionFromAudioMs', '音频首包至转写'],
-    ['asrConnectionMs', '识别连接就绪'],
-    ['firstCaptionFromLevelMs', '有效音量至首字（估测）'],
-    ['audioMs', '输入音频时长'],
-    ['replyAudioMs', '回答音频时长'],
-    ['firstAnswerText', '提交至首批回答文字'],
-    ['providerFirstTextMs', '提交至模型最早返回正文'],
-    ['synthesisStart', '提交至开始合成'],
-    ['speechQueueMs', '合成排队'],
-    ['firstAudioPacket', '合成请求至首个音频包'],
-    ['packetToFirstSound', '音频首包至首次出声'],
-    ['finished', '整轮播完']
+    ['firstCaptionVisible', uiText('首段字幕')],
+    ['firstCaptionFromAudioMs', uiText('音频首包至转写')],
+    ['asrConnectionMs', uiText('识别连接就绪')],
+    ['firstCaptionFromLevelMs', uiText('有效音量至首字（估测）')],
+    ['audioMs', uiText('输入音频时长')],
+    ['replyAudioMs', uiText('回答音频时长')],
+    ['firstAnswerText', uiText('提交至首批回答文字')],
+    ['providerFirstTextMs', uiText('提交至模型最早返回正文')],
+    ['synthesisStart', uiText('提交至开始合成')],
+    ['speechQueueMs', uiText('合成排队')],
+    ['firstAudioPacket', uiText('合成请求至首个音频包')],
+    ['packetToFirstSound', uiText('音频首包至首次出声')],
+    ['finished', uiText('整轮播完')]
   ]
   const facts = computed(() => {
     const t = data.value
@@ -183,65 +198,83 @@
     }
     for (const [key, label] of timeFields) {
       const retryStart = key === 'synthesisStart' && t.synthesisStartOrigin === 'speechRequest'
-      add(retryStart ? '重新合成请求至开始合成' : label, t[key], duration)
+      add(retryStart ? uiText('重新合成请求至开始合成') : label, t[key], duration)
     }
-    add('本轮等待识别连接升级', t.asrConnection?.upgradeMs, duration)
-    add('识别任务启动', t.asrConnection?.taskReadyMs, duration)
-    put('合成方式', t.synthesisMode)
+    add(uiText('本轮等待识别连接升级'), t.asrConnection?.upgradeMs, duration)
+    add(uiText('识别任务启动'), t.asrConnection?.taskReadyMs, duration)
+    put(uiText('合成方式'), t.synthesisMode)
     function handoff(name: string, gap?: number, state?: string) {
       if (known(gap)) add(name, gap, duration)
       else if (state)
-        put(name, state === 'not-applicable' ? '不适用' : state === 'pending' ? '待测' : '未测得')
+        put(
+          name,
+          state === 'not-applicable'
+            ? uiText('不适用')
+            : state === 'pending'
+              ? uiText('待测')
+              : uiText('未测得')
+        )
     }
-    handoff('首段接播停顿', t.splitHandoffGapMs, t.splitHandoffStatus)
-    handoff('衔接段至余文停顿', t.bridgeHandoffGapMs, t.bridgeHandoffStatus)
-    if (props.record.question) add('输入字符', Array.from(props.record.question).length)
-    if (props.record.answer) add('回答字符', Array.from(props.record.answer).length)
+    handoff(uiText('首段接播停顿'), t.splitHandoffGapMs, t.splitHandoffStatus)
+    handoff(uiText('衔接段至余文停顿'), t.bridgeHandoffGapMs, t.bridgeHandoffStatus)
+    if (props.record.question) add(uiText('输入字符'), Array.from(props.record.question).length)
+    if (props.record.answer) add(uiText('回答字符'), Array.from(props.record.answer).length)
     for (const [name, item] of [
-      ['识别', t.asrUsage],
-      ['回答', t.usage],
-      ['相关问题', t.relatedUsage],
-      ['复核', t.reviewUsage]
+      [uiText('识别'), t.asrUsage],
+      [uiText('回答'), t.usage],
+      [uiText('相关问题'), t.relatedUsage],
+      [uiText('复核'), t.reviewUsage]
     ] as const) {
       if (!item) continue
       add(name + ' Token', usageTokens(item))
-      add(name + '输入 Token', item.input)
-      add(name + '输出 Token', item.output)
-      add(name + '音频输入 Token', item.audio)
-      add(name + '缓存命中 Token', item.cached)
-      add(name + '费用', item.cost, money)
-      put(name + '计费模型', item.model)
+      add(name + uiText('输入 Token'), item.input)
+      add(name + uiText('输出 Token'), item.output)
+      add(name + uiText('音频输入 Token'), item.audio)
+      add(name + uiText('缓存命中 Token'), item.cached)
+      add(name + uiText('费用'), item.cost, money)
+      put(name + uiText('计费模型'), item.model)
       if (item.rates) {
         for (const [key, label] of [
-          ['input', '输入'],
-          ['cached', '缓存命中'],
-          ['audio', '音频输入'],
-          ['output', '输出']
+          ['input', uiText('输入')],
+          ['cached', uiText('缓存命中')],
+          ['audio', uiText('音频输入')],
+          ['output', uiText('输出')]
         ] as const) {
-          add(name + label + '单价', item.rates[key], (v) => `${v} 元 / 百万 Token`)
+          add(name + label + uiText('单价'), item.rates[key], (v) =>
+            uiText('{0} 元 / 百万 Token', v)
+          )
         }
       }
     }
     const usages = [t.usage, t.relatedUsage, t.asrUsage, t.reviewUsage].filter(Boolean)
     if (usages.length) {
-      put('Token 来源', usages.some((u) => u?.estimated) ? '含估算' : '平台返回')
-      if (usages.some((u) => u?.partial)) put('用量覆盖', '部分用量未返回')
+      put(
+        uiText('Token 来源'),
+        usages.some((u) => u?.estimated) ? uiText('含估算') : uiText('平台返回')
+      )
+      if (usages.some((u) => u?.partial)) put(uiText('用量覆盖'), uiText('部分用量未返回'))
     }
     add(
-      '音频输入 Token',
+      uiText('音频输入 Token'),
       t.asrUsage ? t.asrUsage.audio : t.usage?.audio,
-      t.asrUsage?.estimatedAudio || t.usage?.estimatedAudio ? (v) => '约 ' + count(v) : count
+      t.asrUsage?.estimatedAudio || t.usage?.estimatedAudio
+        ? (v) => uiText('约 ') + count(v)
+        : count
     )
-    add('输入 Token 总计', knownSum(usages.map((u) => u?.input)))
-    add('输出 Token 总计', knownSum(usages.map((u) => u?.output)))
-    add('合成计费字符', t.billedChars, t.estimatedChars ? (v) => '约 ' + count(v) : count)
-    add('合成字符单价', t.speechRatePer10k, (v) => `${v} 元 / 万字符`)
-    add('合成次数', t.speechCalls)
-    add('合成失败次数', t.speechFailedCalls)
-    add('近 60 秒合成请求', t.speechRequestCount)
-    put('合成失败阶段', t.speechFailureStage)
-    put('合成请求 ID', t.speechTraceId)
-    put('合成流 ID', t.speechStreamTraceId)
+    add(uiText('输入 Token 总计'), knownSum(usages.map((u) => u?.input)))
+    add(uiText('输出 Token 总计'), knownSum(usages.map((u) => u?.output)))
+    add(
+      uiText('合成计费字符'),
+      t.billedChars,
+      t.estimatedChars ? (v) => uiText('约 ') + count(v) : count
+    )
+    add(uiText('合成字符单价'), t.speechRatePer10k, (v) => uiText('{0} 元 / 万字符', v))
+    add(uiText('合成次数'), t.speechCalls)
+    add(uiText('合成失败次数'), t.speechFailedCalls)
+    add(uiText('近 60 秒合成请求'), t.speechRequestCount)
+    put(uiText('合成失败阶段'), t.speechFailureStage)
+    put(uiText('合成请求 ID'), t.speechTraceId)
+    put(uiText('合成流 ID'), t.speechStreamTraceId)
     return pairs
   })
 </script>

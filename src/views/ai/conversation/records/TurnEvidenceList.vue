@@ -1,6 +1,6 @@
 <template>
-  <section class="evidence" aria-label="引用与检索片段">
-    <h3>引用与检索片段</h3>
+  <section class="evidence" :aria-label="uiText('引用与检索片段')">
+    <h3>{{ uiText('引用与检索片段') }}</h3>
     <dl v-if="facts.length" class="fields">
       <div v-for="field in facts" :key="field.label"
         ><dt>{{ field.label }}</dt
@@ -8,7 +8,11 @@
       >
     </dl>
     <p v-if="!trace?.evidence?.length && !facts.length" class="empty">
-      {{ trace?.evidence ? '本轮没有可展示的来源片段。' : '这条记录没有保存引用和检索片段。' }}
+      {{
+        trace?.evidence
+          ? uiText('本轮没有可展示的来源片段。')
+          : uiText('这条记录没有保存引用和检索片段。')
+      }}
     </p>
     <component
       :is="group.cited ? 'section' : 'details'"
@@ -17,7 +21,7 @@
       :class="group.cited ? 'citations' : 'disclosure'"
     >
       <component :is="group.cited ? 'h4' : 'summary'" class="group-title">
-        {{ group.label }}<span class="count">{{ group.items.length }} 条</span>
+        {{ group.label }}<span class="count">{{ uiText('{0} 条', group.items.length) }}</span>
         <ElIcon v-if="!group.cited" class="chevron" aria-hidden="true"><ArrowRight /></ElIcon>
       </component>
 
@@ -30,10 +34,10 @@
         <summary class="document-heading">
           <ElIcon class="document-icon" aria-hidden="true"><Document /></ElIcon>
           <span class="document-info">
-            <strong>{{ item.document || '文献名称未记录' }}</strong>
+            <strong>{{ item.document || uiText('文献名称未记录') }}</strong>
             <span
-              >{{ citationLabel(item) || '来源未记录' }} ·
-              {{ item.locator || '文献位置未记录' }}</span
+              >{{ citationLabel(item) || uiText('来源未记录') }} ·
+              {{ item.locator || uiText('文献位置未记录') }}</span
             >
           </span>
           <ElIcon class="chevron" aria-hidden="true"><ArrowRight /></ElIcon>
@@ -46,18 +50,20 @@
                 (item.sourceType === 'knowledge' && item.sourceScope)
               "
             >
-              <button type="button" class="source-link" @click="compareVersion(item)"
-                >核对当前来源版本</button
-              >
+              <button type="button" class="source-link" @click="compareVersion(item)">{{
+                uiText('核对当前来源版本')
+              }}</button>
               <dd v-if="versions[String(item.resourceId) + ':' + item.version]">{{
                 versions[String(item.resourceId) + ':' + item.version]
               }}</dd>
             </div>
             <div v-if="item.cited === true || item.answerQuote">
-              <dt>回答原句</dt><dd>{{ item.answerQuote || '此条引用未定位到回答原句' }}</dd>
+              <dt>{{ uiText('回答原句') }}</dt
+              ><dd>{{ item.answerQuote || uiText('此条引用未定位到回答原句') }}</dd>
             </div>
             <div>
-              <dt>文献原文</dt><dd>{{ item.excerpt || '未记录' }}</dd>
+              <dt>{{ uiText('文献原文') }}</dt
+              ><dd>{{ item.excerpt || uiText('未记录') }}</dd>
             </div>
           </dl>
           <div
@@ -74,7 +80,7 @@
               type="button"
               class="source-link"
               @click="openKnowledge(item, true)"
-              >查看知识库文档</button
+              >{{ uiText('查看知识库文档') }}</button
             >
             <a
               v-if="item.sourceUrl"
@@ -82,11 +88,12 @@
               target="_blank"
               rel="noopener noreferrer"
             >
-              查看来源<ElIcon aria-hidden="true"><TopRight /></ElIcon>
+              {{ uiText('查看来源') }}<ElIcon aria-hidden="true"><TopRight /></ElIcon>
             </a>
             <details v-if="item.metadata.length" class="identifiers">
               <summary
-                >片段详情<ElIcon class="chevron" aria-hidden="true"><ArrowRight /></ElIcon
+                >{{ uiText('片段详情')
+                }}<ElIcon class="chevron" aria-hidden="true"><ArrowRight /></ElIcon
               ></summary>
               <dl class="fields">
                 <div v-for="field in item.metadata" :key="field.label">
@@ -102,7 +109,8 @@
 
     <details v-if="retrieval.length" class="disclosure">
       <summary class="group-title"
-        >处理与检索信息<ElIcon class="chevron" aria-hidden="true"><ArrowRight /></ElIcon
+        >{{ uiText('处理与检索信息')
+        }}<ElIcon class="chevron" aria-hidden="true"><ArrowRight /></ElIcon
       ></summary>
       <dl class="fields">
         <div v-for="field in retrieval" :key="field.label">
@@ -115,6 +123,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { computed, reactive } from 'vue'
   import { verifyAnswerSource } from '@/api/collections'
   import { apiServerRequest } from '@/api/auth'
@@ -137,27 +146,27 @@
           `/content-vectors/libraries/${item.knowledgeBaseId}/answer-source/${item.sourceScope}`
         )
         versions[key] = !data.revision
-          ? '此知识库当前没有可检索片段。'
+          ? uiText('此知识库当前没有可检索片段。')
           : data.revision === item.version
-            ? '当前版本与引用时一致。'
-            : '知识库已更新，下方为引用时的原文。'
+            ? uiText('当前版本与引用时一致。')
+            : uiText('知识库已更新，下方为引用时的原文。')
         return
       }
       const data = await verifyAnswerSource(String(item.resourceId))
       versions[key] = !data.published
-        ? '此藏品已下架。'
+        ? uiText('此藏品已下架。')
         : !item.version
-          ? '当前已发布，旧记录未保存版本。'
+          ? uiText('当前已发布，旧记录未保存版本。')
           : item.version === data.revision
-            ? '当前版本与引用时一致。'
-            : '藏品已更新，下方为引用时的原文。'
+            ? uiText('当前版本与引用时一致。')
+            : uiText('藏品已更新，下方为引用时的原文。')
     } catch (error) {
       versions[key] =
         isAxiosError(error) && error.response?.status === 404
           ? item.sourceType === 'knowledge'
-            ? '当前找不到此知识库来源。'
-            : '当前目录中已找不到此藏品。'
-          : '暂时无法核对，请重试。'
+            ? uiText('当前找不到此知识库来源。')
+            : uiText('当前目录中已找不到此藏品。')
+          : uiText('暂时无法核对，请重试。')
     }
   }
   const canOpenKnowledge = computed(() => router.hasRoute('AiKnowledgeBase'))
@@ -169,14 +178,14 @@
       if (!location) {
         ElMessage.warning(
           file
-            ? '当前知识库中找不到这份文档，可查看本轮归档的引用原文。'
-            : '当前目录中找不到该知识库。'
+            ? uiText('当前知识库中找不到这份文档，可查看本轮归档的引用原文。')
+            : uiText('当前目录中找不到该知识库。')
         )
         return
       }
       await router.push(location)
     } catch {
-      ElMessage.error('知识库暂时无法打开')
+      ElMessage.error(uiText('知识库暂时无法打开'))
     }
   }
   const facts = computed(() => {
@@ -185,19 +194,22 @@
     const stats = trace.collectionStatistics
     return [
       {
-        label: '统计时的已发布藏品',
-        value: stats && `${stats.total} 件 · ${stats.scope || '已发布藏品'}`
+        label: uiText('统计时的已发布藏品'),
+        value: stats && uiText('{0} 件 · {1}', stats.total, stats.scope || '已发布藏品')
       },
-      { label: '计算依据', value: trace.calculations?.join('\n') },
-      { label: '本轮日期依据', value: trace.retrievalMethod === '服务端日期' && trace.calendar }
+      { label: uiText('计算依据'), value: trace.calculations?.join('\n') },
+      {
+        label: uiText('本轮日期依据'),
+        value: trace.retrievalMethod === '服务端日期' && trace.calendar
+      }
     ].filter((field) => field.value)
   })
   const retrieval = computed(() =>
     [
-      { label: '历史问答查找方式', value: props.trace?.historyMethod },
-      { label: '实际检索文本', value: props.trace?.retrievalQuery },
-      { label: '回答处理方式', value: props.trace?.retrievalMethod },
-      { label: '召回条数上限（Top K）', value: props.trace?.topK }
+      { label: uiText('历史问答查找方式'), value: props.trace?.historyMethod },
+      { label: uiText('实际检索文本'), value: props.trace?.retrievalQuery },
+      { label: uiText('回答处理方式'), value: props.trace?.retrievalMethod },
+      { label: uiText('召回条数上限（Top K）'), value: props.trace?.topK }
     ].filter(({ value }) => value != null && value !== '')
   )
   function sourceUrl(raw?: string) {
@@ -216,16 +228,28 @@
       ...item,
       sourceUrl: sourceUrl(item.url),
       metadata: [
-        { label: '文献版本', value: item.version },
-        { label: '检索得分', value: item.score },
-        { label: '文档 ID', value: item.documentId },
-        { label: '片段 ID', value: item.chunkId }
+        { label: uiText('文献版本'), value: item.version },
+        { label: uiText('检索得分'), value: item.score },
+        { label: uiText('文档 ID'), value: item.documentId },
+        { label: uiText('片段 ID'), value: item.chunkId }
       ].filter(({ value }) => value != null && value !== '')
     }))
     return [
-      { label: '回答已引用', cited: true, items: items.filter((item) => item.cited === true) },
-      { label: '仅检索到', cited: false, items: items.filter((item) => item.cited === false) },
-      { label: '引用关系未记录', cited: false, items: items.filter((item) => item.cited == null) }
+      {
+        label: uiText('回答已引用'),
+        cited: true,
+        items: items.filter((item) => item.cited === true)
+      },
+      {
+        label: uiText('仅检索到'),
+        cited: false,
+        items: items.filter((item) => item.cited === false)
+      },
+      {
+        label: uiText('引用关系未记录'),
+        cited: false,
+        items: items.filter((item) => item.cited == null)
+      }
     ].filter((group) => group.items.length)
   })
 </script>

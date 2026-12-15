@@ -4,7 +4,7 @@
     <iframe
       ref="frame"
       v-show="!error"
-      title="Word 文档预览"
+      :title="uiText('Word 文档预览')"
       sandbox="allow-same-origin"
       :srcdoc="shell"
       @load="frameReady = true"
@@ -13,6 +13,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { ref, watch } from 'vue'
 
   const props = defineProps<{ src: string }>()
@@ -64,7 +65,8 @@
         await renderAsync(data, content, content, { renderAltChunks: false, useBase64URL: true })
         if (!controller.signal.aborted) fitPages()
       } catch {
-        if (!controller.signal.aborted) error.value = '无法预览此 Word 文档，可下载原件查看。'
+        if (!controller.signal.aborted)
+          error.value = uiText('无法预览此 Word 文档，可下载原件查看。')
       } finally {
         if (!controller.signal.aborted) loading.value = false
       }

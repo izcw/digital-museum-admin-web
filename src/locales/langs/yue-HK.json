@@ -1,0 +1,348 @@
+{
+  "httpMsg": {
+    "unauthorized": "未授權存取，請重新登入",
+    "forbidden": "你冇權限存取呢項資源。",
+    "notFound": "搵唔到要求嘅資源。",
+    "methodNotAllowed": "請求方法不允許",
+    "requestTimeout": "請求超時，請稍後再試",
+    "internalServerError": "伺服器內部錯誤，請稍後再試",
+    "badGateway": "閘道錯誤，請稍後再試",
+    "serviceUnavailable": "服務暫時不可用，請稍後再試",
+    "gatewayTimeout": "閘道超時，請稍後再試",
+    "requestCancelled": "請求已取消",
+    "networkError": "網絡連線出咗問題，請檢查網絡。",
+    "requestFailed": "請求失敗",
+    "requestConfigError": "請求設定錯誤"
+  },
+  "topBar": {
+    "search": {
+      "title": "搜尋"
+    },
+    "user": {
+      "userCenter": "個人中心",
+      "lockScreen": "鎖定螢幕",
+      "logout": "登出"
+    },
+    "language": "切換語言"
+  },
+  "common": {
+    "currencyUnit": "元",
+    "enable": "啟用",
+    "disable": "停用",
+    "tips": "提示",
+    "cancel": "取消",
+    "confirm": "確定",
+    "logOutTips": "確定要登出嗎？"
+  },
+  "search": {
+    "placeholder": "搜尋頁面",
+    "historyTitle": "搜尋紀錄",
+    "switchKeydown": "切換",
+    "selectKeydown": "選擇",
+    "exitKeydown": "關閉"
+  },
+  "setting": {
+    "menuType": {
+      "title": "選單版面",
+      "list": ["靠左", "頂部", "混合", "雙欄"]
+    },
+    "theme": {
+      "title": "主題風格",
+      "list": ["淺色", "深色", "跟隨系統"]
+    },
+    "menu": {
+      "title": "選單風格"
+    },
+    "color": {
+      "title": "系統主題色"
+    },
+    "box": {
+      "title": "卡片樣式",
+      "list": ["邊框", "陰影"]
+    },
+    "container": {
+      "title": "容器寬度",
+      "list": ["全寬", "固定寬度"]
+    },
+    "basics": {
+      "title": "基礎設定",
+      "list": {
+        "multiTab": "開啟多分頁列",
+        "accordion": "側欄一次只展開一個選單",
+        "collapseSidebar": "顯示收合側欄按鈕",
+        "fastEnter": "顯示快捷入口",
+        "reloadPage": "顯示重新載入按鈕",
+        "breadcrumb": "顯示頁面路徑",
+        "language": "顯示語言選擇",
+        "progressBar": "顯示頂部進度列",
+        "weakMode": "色弱模式",
+        "watermark": "全局水印",
+        "menuWidth": "選單寬度",
+        "tabStyle": "分頁風格",
+        "pageTransition": "頁面切換動畫",
+        "borderRadius": "自訂圓角"
+      }
+    },
+    "tabStyle": {
+      "default": "預設",
+      "card": "卡片",
+      "google": "Google"
+    },
+    "transition": {
+      "list": {
+        "none": "無動畫",
+        "fade": "淡入淡出",
+        "slideLeft": "左側滑入",
+        "slideBottom": "下方滑入",
+        "slideTop": "上方滑入"
+      }
+    },
+    "actions": {
+      "resetConfig": "重設設定",
+      "copyConfig": "複製設定",
+      "copySuccess": "已將設定複製到剪貼簿，你可以貼到 src/config/setting.ts。",
+      "copyFailed": "複製失敗，請再試",
+      "resetFailed": "重設失敗，請重新整理頁面後再試"
+    }
+  },
+  "notice": {
+    "title": "通知",
+    "btnRead": "標為已讀",
+    "bar": ["通知", "訊息", "待辦事項"],
+    "text": ["暫時未有"],
+    "viewAll": "查看全部"
+  },
+  "worktab": {
+    "btn": {
+      "refresh": "重新整理",
+      "fixed": "釘選",
+      "unfixed": "取消釘選",
+      "closeLeft": "關閉左側",
+      "closeRight": "關閉右側",
+      "closeOther": "關閉其他",
+      "closeAll": "關閉全部"
+    }
+  },
+  "login": {
+    "leftView": {
+      "title": "央博流動博物館一體機（小小博物館）",
+      "subTitle": "將沉浸式中華文化智慧課堂帶入校園｜香港小學先導計劃"
+    },
+    "title": "歡迎返嚟",
+    "subTitle": "請輸入帳戶名稱同密碼登入",
+    "roles": {
+      "super": "超級管理員",
+      "admin": "管理員",
+      "user": "普通用戶"
+    },
+    "placeholder": {
+      "username": "請輸入帳戶名稱",
+      "password": "請輸入密碼",
+      "slider": "請拖曳滑塊完成驗證"
+    },
+    "sliderText": "按住滑塊拖曳",
+    "sliderSuccessText": "驗證成功",
+    "rememberPwd": "記住密碼",
+    "forgetPwd": "唔記得密碼？",
+    "btnText": "登入",
+    "noAccount": "仲未有帳戶？",
+    "register": "註冊",
+    "success": {
+      "title": "登入成功",
+      "message": "歡迎返嚟"
+    },
+    "legacyCredentials": "呢個瀏覽器有待轉移嘅模型憑證。請用原本嘅帳戶登入，進入模型管理後就會自動轉移。",
+    "failed": "登入唔到，請稍後再試。",
+    "invalid": "帳戶名稱或密碼唔正確。",
+    "expired": "登入已失效，請重新登入。"
+  },
+  "forgetPassword": {
+    "title": "唔記得密碼？",
+    "subTitle": "輸入你嘅電郵地址重設密碼",
+    "placeholder": "請輸入您的電郵地址",
+    "submitBtnText": "提交",
+    "backBtnText": "返回"
+  },
+  "register": {
+    "title": "建立帳戶",
+    "subTitle": "請填妥以下資料完成註冊。",
+    "placeholder": {
+      "username": "請輸入帳戶",
+      "password": "請輸入密碼",
+      "confirmPassword": "請再次輸入密碼"
+    },
+    "rule": {
+      "confirmPasswordRequired": "請再次輸入密碼",
+      "passwordMismatch": "兩次輸入嘅密碼唔一致。",
+      "usernameLength": "長度在 3 到 20 個字符",
+      "passwordLength": "密碼長度不能小於6位",
+      "agreementRequired": "請同意隱私協議"
+    },
+    "agreeText": "我同意",
+    "privacyPolicy": "《隱私政策》",
+    "submitBtnText": "註冊",
+    "hasAccount": "已經有帳戶？",
+    "toLogin": "去登入"
+  },
+  "lockScreen": {
+    "pwdError": "密碼唔正確。",
+    "lock": {
+      "inputPlaceholder": "請輸入鎖定螢幕嘅密碼",
+      "btnText": "鎖定"
+    },
+    "unlock": {
+      "inputPlaceholder": "請輸入解鎖密碼",
+      "btnText": "解鎖",
+      "backBtnText": "返回登入頁"
+    }
+  },
+  "greeting": {
+    "dawn": "凌晨了！",
+    "morning": "上午好！",
+    "afternoon": "下午好！",
+    "evening": "晚上好！"
+  },
+  "exceptionPage": {
+    "gohome": "返回首頁",
+    "403": "你冇權限瀏覽呢個頁面。",
+    "404": "搵唔到你要嘅頁面。",
+    "500": "伺服器出咗問題，請稍後再試。"
+  },
+  "menus": {
+    "login": {
+      "title": "登入"
+    },
+    "register": {
+      "title": "註冊"
+    },
+    "forgetPassword": {
+      "title": "忘記密碼"
+    },
+    "outside": {
+      "title": "內嵌頁面"
+    },
+    "dashboard": {
+      "title": "儀表板",
+      "console": "工作台",
+      "analysis": "分析頁",
+      "ecommerce": "電子商務"
+    },
+    "widgets": {
+      "title": "組件中心",
+      "icon": "圖示",
+      "imageCrop": "圖像裁剪",
+      "excel": "Excel 導入導出",
+      "video": "影片播放器",
+      "countTo": "數字滾動",
+      "wangEditor": "富文本編輯器",
+      "watermark": "水印",
+      "contextMenu": "右鍵選單",
+      "qrcode": "二維碼",
+      "drag": "拖曳",
+      "textScroll": "文字滾動",
+      "fireworks": "禮花",
+      "elementUI": "組件總覽"
+    },
+    "template": {
+      "title": "模板中心",
+      "chat": "聊天",
+      "cards": "卡片",
+      "banners": "橫幅",
+      "charts": "圖表",
+      "map": "地圖",
+      "calendar": "日歷",
+      "pricing": "定價"
+    },
+    "article": {
+      "title": "文章管理",
+      "articleList": "文章清單",
+      "articleDetail": "文章詳情",
+      "comment": "留言管理",
+      "articlePublish": "文章發佈"
+    },
+    "result": {
+      "title": "結果頁面",
+      "success": "成功頁",
+      "fail": "失敗頁"
+    },
+    "exception": {
+      "title": "異常頁面",
+      "forbidden": "403",
+      "notFound": "404",
+      "serverError": "500"
+    },
+    "examples": {
+      "title": "功能範例",
+      "tabs": "分頁",
+      "tablesBasic": "基礎表格",
+      "tables": "高級表格",
+      "tablesTree": "左右布局表格",
+      "forms": "表格",
+      "searchBar": "搜尋表格",
+      "socketChat": "Socket 連線",
+      "permission": {
+        "title": "前端權限",
+        "switchRole": "切換權限",
+        "buttonAuth": "按鈕權限演示",
+        "pageVisibility": "超級管理員可見"
+      }
+    },
+    "system": {
+      "title": "系統管理",
+      "user": "用戶管理",
+      "role": "角色管理",
+      "userCenter": "個人中心",
+      "menu": "選單管理",
+      "nested": "嵌套選單",
+      "menu1": "選單1",
+      "menu2": "選單2",
+      "menu21": "選單2-1",
+      "menu3": "選單3",
+      "menu31": "選單3-1",
+      "menu32": "選單3-2",
+      "menu321": "選單3-2-1"
+    },
+    "safeguard": {
+      "title": "運維管理",
+      "server": "伺服器管理"
+    },
+    "plan": {
+      "title": "版本計劃",
+      "log": "更新日志"
+    },
+    "help": {
+      "title": "幫助中心",
+      "document": "官方文檔",
+      "liteVersion": "精簡版本",
+      "oldVersion": "v2.6.1 版本"
+    }
+  },
+  "table": {
+    "form": {
+      "reset": "重設",
+      "submit": "提交"
+    },
+    "searchBar": {
+      "reset": "重設",
+      "search": "搜尋",
+      "expand": "展開",
+      "collapse": "收合",
+      "searchInputPlaceholder": "請輸入",
+      "searchSelectPlaceholder": "請選擇"
+    },
+    "selection": "選擇",
+    "sizeOptions": {
+      "small": "緊湊",
+      "default": "預設",
+      "large": "寬鬆"
+    },
+    "column": {
+      "selection": "勾選",
+      "expand": "展開",
+      "index": "序號"
+    },
+    "zebra": "斑馬紋",
+    "border": "邊框",
+    "headerBackground": "表頭背景"
+  }
+}

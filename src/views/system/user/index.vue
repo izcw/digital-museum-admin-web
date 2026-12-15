@@ -6,7 +6,7 @@
     <ElCard class="art-table-card">
       <ArtTableHeader v-model:columns="columnChecks" :loading="loading" @refresh="refreshData">
         <template #left>
-          <ElButton v-ripple @click="showDialog('add')">新增用户</ElButton>
+          <ElButton v-ripple @click="showDialog('add')">{{ uiText('新增用户') }}</ElButton>
         </template>
       </ArtTableHeader>
 
@@ -31,6 +31,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { ElMessage, ElMessageBox, ElTag } from 'element-plus'
   import ArtButtonTable from '@/components/core/forms/art-button-table/index.vue'
   import { useTable } from '@/hooks/core/useTable'
@@ -63,20 +64,20 @@
   })
 
   const USER_STATUS_CONFIG = {
-    enabled: { type: 'success' as const, text: '启用' },
-    disabled: { type: 'info' as const, text: '停用' }
+    enabled: { type: 'success' as const, text: uiText('启用') },
+    disabled: { type: 'info' as const, text: uiText('停用') }
   } as const
 
   const GENDER_LABELS: Record<string, string> = {
-    unknown: '未知',
-    male: '男',
-    female: '女'
+    unknown: uiText('未知'),
+    male: uiText('男'),
+    female: uiText('女')
   }
 
   const getUserStatusConfig = (status: string) =>
     USER_STATUS_CONFIG[status as keyof typeof USER_STATUS_CONFIG] || {
       type: 'info' as const,
-      text: status || '未知'
+      text: status || uiText('未知')
     }
 
   const {
@@ -99,20 +100,20 @@
       apiFn: fetchGetUserList,
       apiParams: { current: 1, size: 20, ...searchForm.value },
       columnsFactory: () => [
-        { type: 'index', width: 70, label: '序号' },
-        { prop: 'userName', label: '用户名', minWidth: 140 },
+        { type: 'index', width: 70, label: uiText('序号') },
+        { prop: 'userName', label: uiText('用户名'), minWidth: 140 },
         {
           prop: 'userGender',
-          label: '性别',
+          label: uiText('性别'),
           width: 90,
-          formatter: (row) => GENDER_LABELS[row.userGender] || '未知'
+          formatter: (row) => GENDER_LABELS[row.userGender] || uiText('未知')
         },
-        { prop: 'nickName', label: '昵称', minWidth: 140 },
-        { prop: 'userPhone', label: '手机号', minWidth: 140 },
-        { prop: 'userEmail', label: '邮箱', minWidth: 200 },
+        { prop: 'nickName', label: uiText('昵称'), minWidth: 140 },
+        { prop: 'userPhone', label: uiText('手机号'), minWidth: 140 },
+        { prop: 'userEmail', label: uiText('邮箱'), minWidth: 200 },
         {
           prop: 'status',
-          label: '状态',
+          label: uiText('状态'),
           width: 100,
           formatter: (row) => {
             const config = getUserStatusConfig(row.status)
@@ -121,7 +122,7 @@
         },
         {
           prop: 'userRoles',
-          label: '角色权限',
+          label: uiText('角色权限'),
           minWidth: 180,
           formatter: (row: UserListItem) =>
             row.userRoles.length
@@ -130,25 +131,25 @@
                   { class: 'flex flex-wrap gap-1' },
                   row.userRoles.map((role) => h(ElTag, { key: role, type: 'primary' }, () => role))
                 )
-              : h('span', { class: 'text-g-500' }, '未分配')
+              : h('span', { class: 'text-g-500' }, uiText('未分配'))
         },
         {
           prop: 'createTime',
-          label: '创建时间',
+          label: uiText('创建时间'),
           minWidth: 180,
           sortable: true,
           formatter: (row: UserListItem) => formatDateTime(row.createTime)
         },
         {
           prop: 'updateTime',
-          label: '更新时间',
+          label: uiText('更新时间'),
           minWidth: 180,
           sortable: true,
           formatter: (row: UserListItem) => formatDateTime(row.updateTime)
         },
         {
           prop: 'operation',
-          label: '操作',
+          label: uiText('操作'),
           width: 120,
           fixed: 'right',
           formatter: (row: UserListItem) =>
@@ -180,16 +181,16 @@
       if (dialogType.value === 'add') {
         await fetchCreateUser(payload)
         await refreshCreate()
-        ElMessage.success('用户新增成功')
+        ElMessage.success(uiText('用户新增成功'))
       } else {
         await fetchUpdateUser(currentUserData.value.id!, payload)
         await refreshUpdate()
-        ElMessage.success('用户更新成功')
+        ElMessage.success(uiText('用户更新成功'))
       }
       dialogVisible.value = false
       currentUserData.value = {}
     } catch (error) {
-      ElMessage.error(getErrorMessage(error, '保存用户失败'))
+      ElMessage.error(getErrorMessage(error, uiText('保存用户失败')))
     } finally {
       saving.value = false
     }
@@ -198,20 +199,20 @@
   const disableUser = async (row: UserListItem) => {
     try {
       await ElMessageBox.confirm(
-        `确定要注销用户“${row.userName}”吗？注销后将无法登录。`,
-        '注销用户',
+        uiText('确定要注销用户“{0}”吗？注销后将无法登录。', row.userName),
+        uiText('注销用户'),
         {
-          confirmButtonText: '确定注销',
-          cancelButtonText: '取消',
+          confirmButtonText: uiText('确定注销'),
+          cancelButtonText: uiText('取消'),
           type: 'warning'
         }
       )
       await fetchDeleteUser(row.id)
       await refreshRemove()
-      ElMessage.success('用户已注销')
+      ElMessage.success(uiText('用户已注销'))
     } catch (error) {
       if (error === 'cancel' || error === 'close') return
-      ElMessage.error(getErrorMessage(error, '注销用户失败'))
+      ElMessage.error(getErrorMessage(error, uiText('注销用户失败')))
     }
   }
 

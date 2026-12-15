@@ -33,7 +33,8 @@
  */
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { LanguageEnum } from '@/enums/appEnum'
+import type { LanguageEnum } from '@/enums/appEnum'
+import { displayLanguage } from '@/locales/languages'
 import { router } from '@/router'
 import { useSettingStore } from './setting'
 import { useWorktabStore } from './worktab'
@@ -51,7 +52,7 @@ export const useUserStore = defineStore(
   'userStore',
   () => {
     // 语言设置
-    const language = ref(LanguageEnum.ZH)
+    const language = displayLanguage
     // 登录状态
     const isLogin = ref(false)
     // 锁屏状态
@@ -95,8 +96,8 @@ export const useUserStore = defineStore(
      * @param lang 语言枚举值
      */
     const setLanguage = (lang: LanguageEnum) => {
-      setPageTitle(router.currentRoute.value)
       language.value = lang
+      setPageTitle(router.currentRoute.value)
     }
 
     /**

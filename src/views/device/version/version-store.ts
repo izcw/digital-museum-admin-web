@@ -1,3 +1,4 @@
+import { uiText } from '@/locales/labels'
 import { apiServerRequest } from '@/api/auth'
 
 export type VersionStatus =
@@ -151,7 +152,7 @@ export async function addVersionDraft(draft: VersionDraft) {
   const formData = new FormData()
   formData.append('version', draft.version)
   formData.append('releaseNotes', draft.releaseNotes)
-  if (!draft.file) throw new Error('创建版本草稿必须选择安装包')
+  if (!draft.file) throw new Error(uiText('创建版本草稿必须选择安装包'))
   formData.append('file', draft.file)
   const { data } = await apiServerRequest.post<VersionRecord>('/ota/versions', formData)
   return synchronizeVersion(data)

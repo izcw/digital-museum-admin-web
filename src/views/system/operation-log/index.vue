@@ -5,11 +5,15 @@
       <ArtTableHeader v-model:columns="columnChecks" :loading="loading" @refresh="refreshData">
         <template #left>
           <ElSpace>
-            <ElButton type="danger" plain :disabled="!selectedRows.length" @click="deleteSelected"
-              >删除</ElButton
+            <ElButton
+              type="danger"
+              plain
+              :disabled="!selectedRows.length"
+              @click="deleteSelected"
+              >{{ uiText('删除') }}</ElButton
             >
-            <ElButton type="danger" plain @click="clearLogs">清空</ElButton>
-            <ElButton @click="exportLogs">导出</ElButton>
+            <ElButton type="danger" plain @click="clearLogs">{{ uiText('清空') }}</ElButton>
+            <ElButton @click="exportLogs">{{ uiText('导出') }}</ElButton>
           </ElSpace>
         </template>
       </ArtTableHeader>
@@ -28,6 +32,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { ElMessage, ElMessageBox, ElTag } from 'element-plus'
   import ArtButtonTable from '@/components/core/forms/art-button-table/index.vue'
   import { useTable } from '@/hooks/core/useTable'
@@ -72,41 +77,41 @@
       apiParams: { current: 1, size: 20 },
       columnsFactory: () => [
         { type: 'selection', width: 50 },
-        { prop: 'logCode', label: '日志编号', minWidth: 130, fixed: 'left' },
-        { prop: 'module', label: '系统模块', minWidth: 130 },
+        { prop: 'logCode', label: uiText('日志编号'), minWidth: 130, fixed: 'left' },
+        { prop: 'module', label: uiText('系统模块'), minWidth: 130 },
         {
           prop: 'operationType',
-          label: '操作类型',
+          label: uiText('操作类型'),
           width: 110,
           formatter: (row: LogItem) => h(ElTag, { type: 'info' }, () => row.operationType)
         },
-        { prop: 'operatorName', label: '操作人员', minWidth: 120 },
-        { prop: 'ipAddress', label: '操作地址', minWidth: 140 },
+        { prop: 'operatorName', label: uiText('操作人员'), minWidth: 120 },
+        { prop: 'ipAddress', label: uiText('操作地址'), minWidth: 140 },
         {
           prop: 'status',
-          label: '状态',
+          label: uiText('状态'),
           width: 90,
           formatter: (row: LogItem) =>
             h(ElTag, { type: row.status === 'success' ? 'success' : 'danger' }, () =>
-              row.status === 'success' ? '成功' : '失败'
+              row.status === 'success' ? uiText('成功') : uiText('失败')
             )
         },
         {
           prop: 'operationTime',
-          label: '操作日期',
+          label: uiText('操作日期'),
           minWidth: 180,
           sortable: true,
           formatter: (row: LogItem) => formatDateTime(row.operationTime)
         },
         {
           prop: 'durationMs',
-          label: '消耗时间',
+          label: uiText('消耗时间'),
           width: 110,
-          formatter: (row: LogItem) => `${row.durationMs} 毫秒`
+          formatter: (row: LogItem) => uiText('{0} 毫秒', row.durationMs)
         },
         {
           prop: 'operation',
-          label: '操作',
+          label: uiText('操作'),
           width: 110,
           fixed: 'right',
           formatter: (row: LogItem) =>
@@ -115,7 +120,7 @@
                 type: 'view',
                 role: 'button',
                 tabindex: 0,
-                'aria-label': '查看',
+                'aria-label': uiText('查看'),
                 onClick: () => openDetail(row),
                 onKeydown: (event: KeyboardEvent) => {
                   if (event.key === 'Enter') openDetail(row)
@@ -125,7 +130,7 @@
                 type: 'delete',
                 role: 'button',
                 tabindex: 0,
-                'aria-label': '删除日志',
+                'aria-label': uiText('删除日志'),
                 onClick: () => deleteOne(row),
                 onKeydown: (event: KeyboardEvent) => {
                   if (event.key === 'Enter') deleteOne(row)
@@ -167,7 +172,7 @@
     } catch {
       if (requestId === detailRequestId) {
         detailVisible.value = false
-        ElMessage.error('获取日志详情失败')
+        ElMessage.error(uiText('获取日志详情失败'))
       }
     } finally {
       if (requestId === detailRequestId) detailLoading.value = false
@@ -175,52 +180,56 @@
   }
   const deleteOne = async (row: LogItem) => {
     try {
-      await ElMessageBox.confirm(`确定删除日志“${row.logCode}”吗？`, '删除日志', {
+      await ElMessageBox.confirm(uiText('确定删除日志“{0}”吗？', row.logCode), uiText('删除日志'), {
         type: 'warning'
       })
       await fetchDeleteOperationLog(row.id)
       await refreshRemove()
-      ElMessage.success('日志已删除')
+      ElMessage.success(uiText('日志已删除'))
     } catch (error) {
-      if (error !== 'cancel' && error !== 'close') ElMessage.error('删除日志失败')
+      if (error !== 'cancel' && error !== 'close') ElMessage.error(uiText('删除日志失败'))
     }
   }
   const deleteSelected = async () => {
     try {
       await ElMessageBox.confirm(
-        `确定删除选中的 ${selectedRows.value.length} 条日志吗？`,
-        '批量删除',
+        uiText('确定删除选中的 {0} 条日志吗？', selectedRows.value.length),
+        uiText('批量删除'),
         { type: 'warning' }
       )
       await Promise.all(selectedRows.value.map((row) => fetchDeleteOperationLog(row.id)))
       selectedRows.value = []
       await refreshRemove()
-      ElMessage.success('选中日志已删除')
+      ElMessage.success(uiText('选中日志已删除'))
     } catch (error) {
-      if (error !== 'cancel' && error !== 'close') ElMessage.error('批量删除失败')
+      if (error !== 'cancel' && error !== 'close') ElMessage.error(uiText('批量删除失败'))
     }
   }
   const clearLogs = async () => {
     try {
-      await ElMessageBox.confirm('将永久清空全部操作日志，确定继续吗？', '清空操作日志', {
-        type: 'warning',
-        confirmButtonText: '确定清空'
-      })
+      await ElMessageBox.confirm(
+        uiText('将永久清空全部操作日志，确定继续吗？'),
+        uiText('清空操作日志'),
+        {
+          type: 'warning',
+          confirmButtonText: uiText('确定清空')
+        }
+      )
       await fetchClearOperationLogs()
       selectedRows.value = []
       replaceSearchParams(appliedFilters.value)
       await refreshData()
-      ElMessage.success('操作日志已清空')
+      ElMessage.success(uiText('操作日志已清空'))
     } catch (error) {
-      if (error !== 'cancel' && error !== 'close') ElMessage.error('清空日志失败')
+      if (error !== 'cancel' && error !== 'close') ElMessage.error(uiText('清空日志失败'))
     }
   }
   const exportLogs = async () => {
     try {
       download(await fetchExportOperationLogs(appliedFilters.value), `操作日志-${Date.now()}.csv`)
-      ElMessage.success('导出成功')
+      ElMessage.success(uiText('导出成功'))
     } catch {
-      ElMessage.error('导出失败')
+      ElMessage.error(uiText('导出失败'))
     }
   }
   const download = (blob: Blob, name: string) => {

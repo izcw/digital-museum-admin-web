@@ -1,3 +1,4 @@
+import { uiText } from '@/locales/labels'
 import type { DashboardData, Slice, TurnDay } from '@/api/dashboard'
 
 const number = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 })
@@ -46,7 +47,8 @@ export const usagePercent = (value: number | null) => (value === null ? '—' : 
 
 export function categories(slices: Slice[], total: number) {
   const rest = total - slices.reduce((sum, entry) => sum + entry.value, 0)
-  return rest > 0 ? [...slices, { name: '其余分类', value: rest }] : slices
+  const localized = slices.map((entry) => ({ ...entry, name: uiText(entry.name) }))
+  return rest > 0 ? [...localized, { name: uiText('其余分类'), value: rest }] : localized
 }
 
 export function summaryCards(d: DashboardData) {
@@ -125,4 +127,4 @@ const sectionNames: Record<string, string> = {
 }
 
 export const issueText = (keys: string[]) =>
-  keys.map((k) => sectionNames[k] || '部分模块').join('、')
+  keys.map((k) => uiText(sectionNames[k] || '部分模块')).join(uiText('、'))

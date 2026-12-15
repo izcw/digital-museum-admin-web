@@ -1,37 +1,48 @@
 <template>
   <div class="device-memory">
     <ElSkeleton v-if="loading" :rows="3" animated />
-    <ElResult v-else-if="loadError" icon="warning" title="问答记忆加载失败">
-      <template #extra><ElButton @click="refresh++">重试</ElButton></template>
+    <ElResult v-else-if="loadError" icon="warning" :title="uiText('问答记忆加载失败')">
+      <template #extra
+        ><ElButton @click="refresh++">{{ uiText('重试') }}</ElButton></template
+      >
     </ElResult>
     <template v-else-if="summary">
       <header>
-        <h3>本机问答</h3>
-        <ElButton type="primary" plain @click="$emit('view-records')">查看对话记录</ElButton>
+        <h3>{{ uiText('本机问答') }}</h3>
+        <ElButton type="primary" plain @click="$emit('view-records')">{{
+          uiText('查看对话记录')
+        }}</ElButton>
       </header>
       <dl class="metrics">
         <div
-          ><dt>累计提问</dt><dd>{{ summary.total }} 条</dd></div
+          ><dt>{{ uiText('累计提问') }}</dt
+          ><dd>{{ uiText('{0} 条', summary.total) }}</dd></div
         >
         <div
-          ><dt>最近提问</dt><dd>{{ formatDateTime(summary.lastAskedAt, '暂无提问') }}</dd></div
+          ><dt>{{ uiText('最近提问') }}</dt
+          ><dd>{{ formatDateTime(summary.lastAskedAt, uiText('暂无提问')) }}</dd></div
         >
         <div
-          ><dt>最近同步</dt><dd>{{ formatDateTime(summary.lastSyncedAt, '尚未同步') }}</dd></div
+          ><dt>{{ uiText('最近同步') }}</dt
+          ><dd>{{ formatDateTime(summary.lastSyncedAt, uiText('尚未同步')) }}</dd></div
         >
       </dl>
       <section class="retention">
         <div class="retention-heading">
-          <h3>记忆保留期限</h3>
-          <ElButton v-if="summary.canManage && !editing" link type="primary" @click="editRetention"
-            >修改</ElButton
+          <h3>{{ uiText('记忆保留期限') }}</h3>
+          <ElButton
+            v-if="summary.canManage && !editing"
+            link
+            type="primary"
+            @click="editRetention"
+            >{{ uiText('修改') }}</ElButton
           >
         </div>
         <p v-if="!editing">{{ retentionLabel(summary.retentionDays) }}</p>
         <form v-else @submit.prevent="saveRetention">
-          <ElRadioGroup v-model="limited" aria-label="记忆保留方式" :disabled="saving">
-            <ElRadio :value="false">长期保留</ElRadio>
-            <ElRadio :value="true">按天保留</ElRadio>
+          <ElRadioGroup v-model="limited" :aria-label="uiText('记忆保留方式')" :disabled="saving">
+            <ElRadio :value="false">{{ uiText('长期保留') }}</ElRadio>
+            <ElRadio :value="true">{{ uiText('按天保留') }}</ElRadio>
           </ElRadioGroup>
           <div v-if="limited" class="days">
             <ElInputNumber
@@ -41,18 +52,18 @@
               :step="1"
               step-strictly
               :disabled="saving"
-              aria-label="保留天数"
+              :aria-label="uiText('保留天数')"
             />
-            天
+            {{ uiText('天') }}
           </div>
           <div>
-            <ElButton :disabled="saving" @click="editing = false">取消</ElButton>
+            <ElButton :disabled="saving" @click="editing = false">{{ uiText('取消') }}</ElButton>
             <ElButton
               native-type="submit"
               type="primary"
               :loading="saving"
               :disabled="!validRetention"
-              >保存</ElButton
+              >{{ uiText('保存') }}</ElButton
             >
           </div>
         </form>
@@ -62,6 +73,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { computed, ref, shallowRef, watch } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import {
@@ -110,7 +122,7 @@
   )
 
   function retentionLabel(value: number | null) {
-    return value == null ? '长期保留' : `保留 ${value} 天`
+    return value == null ? uiText('长期保留') : uiText('保留 {0} 天', value)
   }
 
   function editRetention() {
@@ -133,9 +145,13 @@
       if (value != null && (item.retentionDays == null || value < item.retentionDays)) {
         try {
           await ElMessageBox.confirm(
-            `超过 ${value} 天的问答记忆将被清理，确定缩短保留期限？`,
-            '修改保留期限',
-            { type: 'warning', confirmButtonText: '确认修改', cancelButtonText: '取消' }
+            uiText('超过 {0} 天的问答记忆将被清理，确定缩短保留期限？', value),
+            uiText('修改保留期限'),
+            {
+              type: 'warning',
+              confirmButtonText: uiText('确认修改'),
+              cancelButtonText: uiText('取消')
+            }
           )
         } catch {
           return
@@ -143,10 +159,10 @@
       }
       await updateDeviceMemoryRetention(item.deviceId, value)
       if (props.deviceId !== item.deviceId) return
-      ElMessage.success('记忆保留期限已更新')
+      ElMessage.success(uiText('记忆保留期限已更新'))
       refresh.value++
     } catch (error) {
-      ElMessage.error(schoolError(error, '记忆保留期限保存失败'))
+      ElMessage.error(schoolError(error, uiText('记忆保留期限保存失败')))
     } finally {
       saving.value = false
     }

@@ -2,14 +2,14 @@
   <div class="board-row">
     <DashboardPanel
       v-if="logs"
-      title="系统访问"
-      :note="format(total) + ' 次'"
+      :title="uiText('系统访问')"
+      :note="uiText('{0} 次', format(total))"
       :to="isLogin ? 'LoginLog' : 'OperationLog'"
     >
       <template v-if="data.operations && data.logins" #tools>
-        <ElRadioGroup v-model="logView" size="small" aria-label="系统访问记录">
-          <ElRadioButton value="operations">操作</ElRadioButton>
-          <ElRadioButton value="logins">登录</ElRadioButton>
+        <ElRadioGroup v-model="logView" size="small" :aria-label="uiText('系统访问记录')">
+          <ElRadioButton value="operations">{{ uiText('操作') }}</ElRadioButton>
+          <ElRadioButton value="logins">{{ uiText('登录') }}</ElRadioButton>
         </ElRadioGroup>
       </template>
       <ArtBarChart
@@ -24,12 +24,12 @@
         bar-width="48%"
         height="var(--detail-chart-height)"
       />
-      <ElEmpty v-else description="该时段暂无记录" :image-size="80" />
+      <ElEmpty v-else :description="uiText('该时段暂无记录')" :image-size="80" />
     </DashboardPanel>
     <DashboardPanel
       v-if="data.user || data.role || data.menu"
-      title="系统管理"
-      note="已启用 / 总数"
+      :title="uiText('系统管理')"
+      :note="uiText('已启用 / 总数')"
     >
       <div class="detail-list flex-fill">
         <DashboardLink
@@ -53,8 +53,10 @@
     </DashboardPanel>
     <DashboardPanel
       v-if="data.notices"
-      title="通知中心"
-      :note="'已发布 ' + format(data.notices.total) + ' · 未读 ' + format(data.notices.unread)"
+      :title="uiText('通知中心')"
+      :note="
+        uiText('已发布 {0} · 未读 {1}', format(data.notices.total), format(data.notices.unread))
+      "
       :to="['NotificationInbox', 'NotificationManage']"
     >
       <div v-if="data.notices.items.length" class="detail-list flex-fill">
@@ -67,7 +69,7 @@
           <span
             class="notice-indicator"
             :class="{ unread: item.unread }"
-            :aria-label="item.unread ? '未读' : '已读'"
+            :aria-label="item.unread ? uiText('未读') : uiText('已读')"
           ></span>
           <div class="detail-copy">
             <strong class="clip" :title="item.title">{{ item.title }}</strong>
@@ -75,19 +77,20 @@
           </div>
         </DashboardLink>
       </div>
-      <ElEmpty v-else description="暂无已发布通知" :image-size="70" />
+      <ElEmpty v-else :description="uiText('暂无已发布通知')" :image-size="70" />
     </DashboardPanel>
     <DashboardPanel
       v-if="data.personal"
-      title="我的登录"
-      :note="'近 ' + data.days + ' 天 · 当前账号'"
+      :title="uiText('我的登录')"
+      :note="uiText('近 {0} 天 · 当前账号', data.days)"
     >
       <div class="metrics">
         <div
-          ><small>成功登录</small><strong>{{ format(data.personal.total) }}</strong></div
+          ><small>{{ uiText('成功登录') }}</small
+          ><strong>{{ format(data.personal.total) }}</strong></div
         >
         <div
-          ><small>最近登录时间</small
+          ><small>{{ uiText('最近登录时间') }}</small
           ><strong>{{
             data.personal.latest ? timeInChina(data.personal.latest) : '—'
           }}</strong></div
@@ -98,6 +101,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import type { DashboardData } from '@/api/dashboard'
   import { useSettingStore } from '@/store/modules/setting'
   import { format, percentage, timeInChina } from '../metrics'
@@ -106,7 +110,12 @@
 
   const props = defineProps<{ data: DashboardData }>()
   const setting = useSettingStore()
-  const noticeType = { announcement: '公告', update: '更新', warning: '提醒', system: '系统' }
+  const noticeType = {
+    announcement: uiText('公告'),
+    update: uiText('更新'),
+    warning: uiText('提醒'),
+    system: uiText('系统')
+  }
   const logView = ref<'logins' | 'operations'>(props.data.operations ? 'operations' : 'logins')
   const isLogin = computed(
     () => (logView.value === 'logins' && !!props.data.logins) || !props.data.operations
@@ -114,15 +123,19 @@
   const logs = computed(() => (isLogin.value ? props.data.logins : props.data.operations))
   const total = computed(() => logs.value?.reduce((sum, point) => sum + point.total, 0) || 0)
   const logSeries = computed(() => [
-    { name: '成功', data: logs.value?.map((p) => p.success) ?? [] },
-    { name: '失败', data: logs.value?.map((p) => p.total - p.success) ?? [] }
+    { name: uiText('成功'), data: logs.value?.map((p) => p.success) ?? [] },
+    { name: uiText('失败'), data: logs.value?.map((p) => p.total - p.success) ?? [] }
   ])
   const management = computed(() => {
     const { user, role, menu } = props.data
     return [
-      ...(user ? [{ name: '用户', route: 'User', icon: 'ri:group-line', ...user }] : []),
-      ...(role ? [{ name: '角色', route: 'Role', icon: 'ri:shield-user-line', ...role }] : []),
-      ...(menu ? [{ name: '菜单与目录', route: 'Menus', icon: 'ri:menu-2-line', ...menu }] : [])
+      ...(user ? [{ name: uiText('用户'), route: 'User', icon: 'ri:group-line', ...user }] : []),
+      ...(role
+        ? [{ name: uiText('角色'), route: 'Role', icon: 'ri:shield-user-line', ...role }]
+        : []),
+      ...(menu
+        ? [{ name: uiText('菜单与目录'), route: 'Menus', icon: 'ri:menu-2-line', ...menu }]
+        : [])
     ]
   })
 </script>

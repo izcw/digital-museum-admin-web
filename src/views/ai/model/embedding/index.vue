@@ -10,13 +10,13 @@
       <ArtTableHeader v-model:columns="columnChecks" :loading="loading" @refresh="refresh">
         <template #left>
           <ElButton v-ripple :disabled="!record || busy" @click="edit">{{
-            configured ? '编辑模型' : '配置模型'
+            configured ? uiText('编辑模型') : uiText('配置模型')
           }}</ElButton>
           <ElButton
             :disabled="!configured || busy"
             :loading="pending === 'row'"
             @click="test(false)"
-            >测试全部模型</ElButton
+            >{{ uiText('测试全部模型') }}</ElButton
           >
         </template>
       </ArtTableHeader>
@@ -24,49 +24,57 @@
       <ArtTable :loading="loading" :data="rows" :columns="columns">
         <template #configured>
           <ElTag :type="configured ? 'success' : 'info'" effect="light">{{
-            configured ? '已配置' : '待配置'
+            configured ? uiText('已配置') : uiText('待配置')
           }}</ElTag>
         </template>
         <template #index="{ row }">
           <ElTooltip :disabled="!row.error" :content="row.error">
             <ElTag :type="row.error ? 'danger' : row.ready < row.total ? 'warning' : 'info'">
-              {{ row.error ? '索引失败' : row.ready + ' / ' + row.total + ' 已就绪' }}
+              {{
+                row.error ? uiText('索引失败') : uiText('{0} / {1} 已就绪', row.ready, row.total)
+              }}
             </ElTag>
           </ElTooltip>
         </template>
         <template #operation>
-          <ElButton link type="primary" :disabled="busy" @click="edit">编辑</ElButton>
+          <ElButton link type="primary" :disabled="busy" @click="edit">{{
+            uiText('编辑')
+          }}</ElButton>
           <ElButton
             link
             :loading="pending === 'row'"
             :disabled="!configured || busy"
             @click="test(false)"
-            >连接测试</ElButton
+            >{{ uiText('连接测试') }}</ElButton
           >
-          <ElButton link :disabled="!configured || busy" @click="retry">重试索引</ElButton>
+          <ElButton link :disabled="!configured || busy" @click="retry">{{
+            uiText('重试索引')
+          }}</ElButton>
         </template>
       </ArtTable>
     </ElCard>
     <ElDialog
       v-model="visible"
-      :title="configured ? '编辑向量模型' : '配置向量模型'"
+      :title="configured ? uiText('编辑向量模型') : uiText('配置向量模型')"
       width="min(860px, 94vw)"
       align-center
       :close-on-click-modal="false"
       @closed="draft.apiKey = ''"
     >
       <ElForm :model="draft" label-width="140px" @submit.prevent>
-        <ElFormItem label="模型标识" required
+        <ElFormItem :label="uiText('模型标识')" required
           ><ElInput v-model.trim="draft.model" maxlength="120"
         /></ElFormItem>
-        <ElFormItem label="百炼服务地域">
+        <ElFormItem :label="uiText('百炼服务地域')">
           <ElSelect v-model="draft.endpoint">
-            <ElOption label="中国内地（北京）" :value="domestic" />
-            <ElOption label="国际（新加坡）" :value="international" />
+            <ElOption :label="uiText('中国内地（北京）')" :value="domestic" />
+            <ElOption :label="uiText('国际（新加坡）')" :value="international" />
           </ElSelect>
         </ElFormItem>
-        <ElFormItem label="接口地址"><ElInput :model-value="draft.endpoint" readonly /></ElFormItem>
-        <ElFormItem label="向量维度">1024</ElFormItem>
+        <ElFormItem :label="uiText('接口地址')"
+          ><ElInput :model-value="draft.endpoint" readonly
+        /></ElFormItem>
+        <ElFormItem :label="uiText('向量维度')">1024</ElFormItem>
         <ElFormItem label="API Key" required
           ><ElInput
             v-model="draft.apiKey"
@@ -74,35 +82,37 @@
             show-password
             autocomplete="new-password"
             :placeholder="
-              (draft.endpoint === record?.endpoint && record.maskedKey) || '输入百炼 API Key'
+              (draft.endpoint === record?.endpoint && record.maskedKey) ||
+              uiText('输入百炼 API Key')
             "
         /></ElFormItem>
-        <ElFormItem label="连接测试"
+        <ElFormItem :label="uiText('连接测试')"
           ><ElButton
             :loading="pending === 'draft'"
             :disabled="busy || !canSubmit"
             @click="test(true)"
-            >测试连接</ElButton
+            >{{ uiText('测试连接') }}</ElButton
           ></ElFormItem
         >
-        <ElFormItem v-if="feedback" label="测试结果"
+        <ElFormItem v-if="feedback" :label="uiText('测试结果')"
           ><span role="status">{{ feedback }}</span></ElFormItem
         >
       </ElForm>
       <template #footer>
-        <ElButton :disabled="busy" @click="visible = false">取消</ElButton>
+        <ElButton :disabled="busy" @click="visible = false">{{ uiText('取消') }}</ElButton>
         <ElButton
           type="primary"
           :loading="pending === 'save'"
           :disabled="busy || !canSubmit"
           @click="save"
-          >保存并建立索引</ElButton
+          >{{ uiText('保存并建立索引') }}</ElButton
         >
       </template>
     </ElDialog>
   </div>
 </template>
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { isAxiosError } from 'axios'
   import { ElMessage } from 'element-plus'
   import type { ConnectionResult } from '@/api/ai-models'
@@ -152,21 +162,21 @@
     applied = ref({ ...filters.value })
   const searchItems = [
     {
-      label: '模型标识',
+      label: uiText('模型标识'),
       key: 'model',
       type: 'input',
-      props: { placeholder: '请输入模型标识', clearable: true }
+      props: { placeholder: uiText('请输入模型标识'), clearable: true }
     },
     {
-      label: '状态',
+      label: uiText('状态'),
       key: 'status',
       type: 'select',
       props: {
-        placeholder: '请选择状态',
+        placeholder: uiText('请选择状态'),
         clearable: true,
         options: [
-          { label: '已配置', value: 'ready' },
-          { label: '待配置', value: 'new' }
+          { label: uiText('已配置'), value: 'ready' },
+          { label: uiText('待配置'), value: 'new' }
         ]
       }
     }
@@ -190,7 +200,7 @@
     return [
       {
         ...item,
-        name: '百炼向量模型',
+        name: uiText('百炼向量模型'),
         baseUrl: item.endpoint,
         inputCapabilities: ['文本'],
         outputCapabilities: ['向量'],
@@ -205,27 +215,32 @@
       compact: true,
       references: ({ knowledgeCount, collectionCount }) => ({
         count: knowledgeCount + collectionCount,
-        description: `已建立向量索引的知识库 ${knowledgeCount} 个、藏品 ${collectionCount} 件`
+        description: uiText(
+          '已建立向量索引的知识库 {0} 个、藏品 {1} 件',
+          knowledgeCount,
+          collectionCount
+        )
       }),
       connection: () => (pending.value === 'row' ? 'pending' : lastTest.value),
       extra: [
         {
           prop: 'endpoint',
-          label: '服务地域',
+          label: uiText('服务地域'),
           minWidth: 120,
-          formatter: (r) => (r.endpoint === international ? '百炼 · 新加坡' : '百炼 · 北京')
+          formatter: (r) =>
+            r.endpoint === international ? uiText('百炼 · 新加坡') : uiText('百炼 · 北京')
         },
-        { prop: 'dimensions', label: '向量维度', width: 90, formatter: () => 1024 },
-        { prop: 'configured', label: '配置状态', width: 90, useSlot: true },
-        { prop: 'index', label: '服务端索引', minWidth: 160, useSlot: true }
+        { prop: 'dimensions', label: uiText('向量维度'), width: 90, formatter: () => 1024 },
+        { prop: 'configured', label: uiText('配置状态'), width: 90, useSlot: true },
+        { prop: 'index', label: uiText('服务端索引'), minWidth: 160, useSlot: true }
       ]
     }),
-    { prop: 'operation', label: '操作', width: 230, fixed: 'right', useSlot: true }
+    { prop: 'operation', label: uiText('操作'), width: 230, fixed: 'right', useSlot: true }
   ])
   function errorText(e: unknown) {
     if (isAxiosError(e) && typeof e.response?.data?.message === 'string')
       return e.response.data.message
-    return e instanceof Error ? e.message : '请求失败'
+    return e instanceof Error ? e.message : uiText('请求失败')
   }
   async function refresh() {
     loading.value = true
@@ -238,7 +253,7 @@
         !Number.isFinite(data.ready) ||
         !Number.isFinite(data.total)
       ) {
-        throw new Error('未能读取向量模型配置，请检查管理端与 API 服务的连接。')
+        throw new Error(uiText('未能读取向量模型配置，请检查管理端与 API 服务的连接。'))
       }
       record.value = data
       error.value = ''
@@ -261,7 +276,7 @@
     return {
       ok: true,
       latencyMs: data.latencyMs,
-      message: data.dimensions + ' 维 · 示例相似度 ' + data.similarity.toFixed(3)
+      message: uiText('{0} 维 · 示例相似度 {1}', data.dimensions, data.similarity.toFixed(3))
     }
   }
   async function test(editing: boolean) {
@@ -305,7 +320,7 @@
       lastTest.value = embeddingResult(data)
       visible.value = false
       await refresh()
-      ElMessage.success('模型已保存，服务端正在建立索引')
+      ElMessage.success(uiText('模型已保存，服务端正在建立索引'))
     } catch (e) {
       ElMessage.error(errorText(e))
     } finally {
@@ -317,7 +332,7 @@
     try {
       await apiServerRequest.post('/content-vectors/retry')
       await refresh()
-      ElMessage.success('已提交索引重试')
+      ElMessage.success(uiText('已提交索引重试'))
     } catch (e) {
       ElMessage.error(errorText(e))
     } finally {

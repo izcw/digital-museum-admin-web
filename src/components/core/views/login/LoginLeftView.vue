@@ -3,12 +3,16 @@
   <div class="login-left-view">
     <div class="logo">
       <ArtLogo class="icon" size="46" />
-      <h1 class="title">{{ AppConfig.systemInfo.name }}</h1>
+      <h1 class="title">{{ uiText(AppConfig.systemInfo.name.trim()) }}</h1>
     </div>
 
     <div class="left-img">
       <!-- <ThemeSvg :src="loginIcon" size="100%" /> -->
-      <img :src="loginIcon" alt="数字博物馆学习插画" class="w-full h-full object-contain" />
+      <img
+        :src="loginIcon"
+        :alt="uiText('数字博物馆学习插画')"
+        class="w-full h-full object-contain"
+      />
     </div>
 
     <div class="text-wrap">
@@ -73,6 +77,7 @@
 
 <script setup lang="ts">
   import AppConfig from '@/config'
+  import { uiText } from '@/locales'
   // import loginIcon from '@imgs/login/museum-learning-icon.png'
   import loginIcon from '@imgs/common/logo-txt.png'
 
@@ -172,11 +177,17 @@
 
           @if $direction == 'up' {
             transform: translateY(30px) rotate($rotation);
-          } @else if $direction == 'down' {
+          }
+
+          @if $direction == 'down' {
             transform: translateY(-30px) rotate($rotation);
-          } @else if $direction == 'left' {
+          }
+
+          @if $direction == 'left' {
             transform: translateX(-30px) rotate($rotation);
-          } @else if $direction == 'right' {
+          }
+
+          @if $direction == 'right' {
             transform: translateX(30px) rotate($rotation);
           }
         }
@@ -186,7 +197,9 @@
 
           @if $direction == 'up' or $direction == 'down' {
             transform: translateY(0) rotate($rotation);
-          } @else {
+          }
+
+          @if $direction != 'up' and $direction != 'down' {
             transform: translateX(0) rotate($rotation);
           }
         }

@@ -2,26 +2,34 @@
   <div class="device-model-page art-full-height">
     <ElCard class="search-card" shadow="never">
       <ElForm :model="searchForm" inline @submit.prevent="handleSearch">
-        <ElFormItem label="型号名称">
-          <ElInput v-model="searchForm.keyword" clearable placeholder="请输入型号名称或编码" />
+        <ElFormItem :label="uiText('型号名称')">
+          <ElInput
+            v-model="searchForm.keyword"
+            clearable
+            :placeholder="uiText('请输入型号名称或编码')"
+          />
         </ElFormItem>
-        <ElFormItem label="生产厂商">
-          <ElInput v-model="searchForm.manufacturer" clearable placeholder="请输入生产厂商" />
+        <ElFormItem :label="uiText('生产厂商')">
+          <ElInput
+            v-model="searchForm.manufacturer"
+            clearable
+            :placeholder="uiText('请输入生产厂商')"
+          />
         </ElFormItem>
-        <ElFormItem label="状态">
+        <ElFormItem :label="uiText('状态')">
           <ElSelect
             v-model="searchForm.status"
             clearable
-            placeholder="全部状态"
+            :placeholder="uiText('全部状态')"
             style="width: 140px"
           >
-            <ElOption label="启用" value="enabled" />
-            <ElOption label="停用" value="disabled" />
+            <ElOption :label="uiText('启用')" value="enabled" />
+            <ElOption :label="uiText('停用')" value="disabled" />
           </ElSelect>
         </ElFormItem>
         <ElFormItem>
-          <ElButton type="primary" @click="handleSearch">查询</ElButton>
-          <ElButton @click="handleReset">重置</ElButton>
+          <ElButton type="primary" @click="handleSearch">{{ uiText('查询') }}</ElButton>
+          <ElButton @click="handleReset">{{ uiText('重置') }}</ElButton>
         </ElFormItem>
       </ElForm>
     </ElCard>
@@ -34,7 +42,7 @@
         @refresh="refreshData"
       >
         <template #left>
-          <ElButton v-ripple @click="openDialog('add')">新增型号</ElButton>
+          <ElButton v-ripple @click="openDialog('add')">{{ uiText('新增型号') }}</ElButton>
         </template>
       </ArtTableHeader>
 
@@ -50,7 +58,7 @@
 
     <ElDialog
       v-model="dialogVisible"
-      :title="dialogType === 'add' ? '新增设备型号' : '编辑设备型号'"
+      :title="dialogType === 'add' ? uiText('新增设备型号') : uiText('编辑设备型号')"
       width="760px"
       align-center
       :close-on-click-modal="false"
@@ -59,7 +67,7 @@
       <ElForm ref="formRef" :model="form" :rules="rules" label-width="100px">
         <ElRow :gutter="20">
           <ElCol :span="24">
-            <ElFormItem label="型号图片" prop="image">
+            <ElFormItem :label="uiText('型号图片')" prop="image">
               <div class="model-image-field">
                 <ElUpload
                   :auto-upload="false"
@@ -71,52 +79,70 @@
                     <ElImage v-if="form.image" :src="form.image" fit="contain" />
                     <div v-else class="model-image-placeholder">
                       <ArtSvgIcon icon="ri:image-add-line" />
-                      <span>上传型号图片</span>
+                      <span>{{ uiText('上传型号图片') }}</span>
                     </div>
                   </div>
                 </ElUpload>
                 <div class="model-image-help">
-                  <span>支持 JPG、PNG、WebP，建议使用方形或透明背景图片，不超过 5MB</span>
+                  <span>{{
+                    uiText('支持 JPG、PNG、WebP，建议使用方形或透明背景图片，不超过 5MB')
+                  }}</span>
                   <ElButton v-if="form.image" link type="danger" @click="form.image = ''">
-                    移除图片
+                    {{ uiText('移除图片') }}
                   </ElButton>
                 </div>
               </div>
             </ElFormItem>
           </ElCol>
           <ElCol :span="12">
-            <ElFormItem label="型号名称" prop="modelName">
-              <ElInput v-model="form.modelName" maxlength="80" placeholder="请输入型号名称" />
+            <ElFormItem :label="uiText('型号名称')" prop="modelName">
+              <ElInput
+                v-model="form.modelName"
+                maxlength="80"
+                :placeholder="uiText('请输入型号名称')"
+              />
             </ElFormItem>
           </ElCol>
           <ElCol :span="12">
-            <ElFormItem label="型号编码" prop="modelCode">
-              <ElInput v-model="form.modelCode" maxlength="50" placeholder="如 DM-55-A01" />
+            <ElFormItem :label="uiText('型号编码')" prop="modelCode">
+              <ElInput
+                v-model="form.modelCode"
+                maxlength="50"
+                :placeholder="uiText('如 DM-55-A01')"
+              />
             </ElFormItem>
           </ElCol>
           <ElCol :span="12">
-            <ElFormItem label="生产厂商" prop="manufacturer">
-              <ElInput v-model="form.manufacturer" maxlength="80" placeholder="请输入生产厂商" />
+            <ElFormItem :label="uiText('生产厂商')" prop="manufacturer">
+              <ElInput
+                v-model="form.manufacturer"
+                maxlength="80"
+                :placeholder="uiText('请输入生产厂商')"
+              />
             </ElFormItem>
           </ElCol>
           <ElCol :span="12">
-            <ElFormItem label="操作系统">
-              <ElInput v-model="form.operatingSystem" maxlength="80" placeholder="如 Android 13" />
+            <ElFormItem :label="uiText('操作系统')">
+              <ElInput
+                v-model="form.operatingSystem"
+                maxlength="80"
+                :placeholder="uiText('如 Android 13')"
+              />
             </ElFormItem>
           </ElCol>
           <ElCol :span="8"
             ><ElFormItem label="CPU"><ElInput v-model="form.cpu" /></ElFormItem
           ></ElCol>
           <ElCol :span="8"
-            ><ElFormItem label="内存"
-              ><ElInput v-model="form.memory" placeholder="如 8 GB" /></ElFormItem
+            ><ElFormItem :label="uiText('内存')"
+              ><ElInput v-model="form.memory" :placeholder="uiText('如 8 GB')" /></ElFormItem
           ></ElCol>
           <ElCol :span="8"
-            ><ElFormItem label="存储"
-              ><ElInput v-model="form.storage" placeholder="如 128 GB" /></ElFormItem
+            ><ElFormItem :label="uiText('存储')"
+              ><ElInput v-model="form.storage" :placeholder="uiText('如 128 GB')" /></ElFormItem
           ></ElCol>
           <ElCol :span="8">
-            <ElFormItem label="屏幕尺寸">
+            <ElFormItem :label="uiText('屏幕尺寸')">
               <ElInputNumber
                 v-model="form.screenSize"
                 :min="1"
@@ -127,25 +153,29 @@
             </ElFormItem>
           </ElCol>
           <ElCol :span="8"
-            ><ElFormItem label="分辨率"
-              ><ElInput v-model="form.resolution" placeholder="如 3840×2160" /></ElFormItem
+            ><ElFormItem :label="uiText('分辨率')"
+              ><ElInput
+                v-model="form.resolution"
+                :placeholder="uiText('如 3840×2160')" /></ElFormItem
           ></ElCol>
           <ElCol :span="8">
-            <ElFormItem label="屏幕方向">
+            <ElFormItem :label="uiText('屏幕方向')">
               <ElSelect v-model="form.orientation" class="w-full">
-                <ElOption label="横屏" value="landscape" />
-                <ElOption label="竖屏" value="portrait" />
+                <ElOption :label="uiText('横屏')" value="landscape" />
+                <ElOption :label="uiText('竖屏')" value="portrait" />
               </ElSelect>
             </ElFormItem>
           </ElCol>
           <ElCol :span="12">
-            <ElFormItem label="支持触控"><ElSwitch v-model="form.touchSupported" /></ElFormItem>
+            <ElFormItem :label="uiText('支持触控')"
+              ><ElSwitch v-model="form.touchSupported"
+            /></ElFormItem>
           </ElCol>
           <ElCol :span="12">
-            <ElFormItem label="启用状态"><ElSwitch v-model="enabled" /></ElFormItem>
+            <ElFormItem :label="uiText('启用状态')"><ElSwitch v-model="enabled" /></ElFormItem>
           </ElCol>
           <ElCol :span="24">
-            <ElFormItem label="备注">
+            <ElFormItem :label="uiText('备注')">
               <ElInput
                 v-model="form.remark"
                 type="textarea"
@@ -158,14 +188,15 @@
         </ElRow>
       </ElForm>
       <template #footer>
-        <ElButton @click="dialogVisible = false">取消</ElButton>
-        <ElButton type="primary" @click="handleSubmit">保存</ElButton>
+        <ElButton @click="dialogVisible = false">{{ uiText('取消') }}</ElButton>
+        <ElButton type="primary" @click="handleSubmit">{{ uiText('保存') }}</ElButton>
       </template>
     </ElDialog>
   </div>
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import {
     ElImage,
     ElMessage,
@@ -219,13 +250,17 @@
     set: (value: boolean) => (form.status = value ? 'enabled' : 'disabled')
   })
   const rules: FormRules = {
-    image: [{ required: true, message: '请上传型号图片', trigger: 'change' }],
-    modelName: [{ required: true, message: '请输入型号名称', trigger: 'blur' }],
+    image: [{ required: true, message: uiText('请上传型号图片'), trigger: 'change' }],
+    modelName: [{ required: true, message: uiText('请输入型号名称'), trigger: 'blur' }],
     modelCode: [
-      { required: true, message: '请输入型号编码', trigger: 'blur' },
-      { pattern: /^[A-Za-z0-9_-]+$/, message: '仅支持字母、数字、下划线和短横线', trigger: 'blur' }
+      { required: true, message: uiText('请输入型号编码'), trigger: 'blur' },
+      {
+        pattern: /^[A-Za-z0-9_-]+$/,
+        message: uiText('仅支持字母、数字、下划线和短横线'),
+        trigger: 'blur'
+      }
     ],
-    manufacturer: [{ required: true, message: '请输入生产厂商', trigger: 'blur' }]
+    manufacturer: [{ required: true, message: uiText('请输入生产厂商'), trigger: 'blur' }]
   }
 
   const filteredModels = computed(() => {
@@ -252,10 +287,10 @@
     { immediate: true }
   )
   const { columns, columnChecks } = useTableColumns<DeviceModel>(() => [
-    { type: 'globalIndex', label: '序号', width: 70, fixed: 'left' },
+    { type: 'globalIndex', label: uiText('序号'), width: 70, fixed: 'left' },
     {
       prop: 'image',
-      label: '型号图片',
+      label: uiText('型号图片'),
       width: 100,
       fixed: 'left',
       formatter: (row) =>
@@ -272,84 +307,89 @@
                 background: 'var(--el-fill-color-light)'
               }
             })
-          : h('span', { class: 'text-g-400' }, '暂无图片')
+          : h('span', { class: 'text-g-400' }, uiText('暂无图片'))
     },
-    { prop: 'modelCode', label: '型号编码', minWidth: 140, fixed: 'left' },
+    { prop: 'modelCode', label: uiText('型号编码'), minWidth: 140, fixed: 'left' },
     {
       prop: 'modelName',
-      label: '型号名称',
+      label: uiText('型号名称'),
       minWidth: 220,
       fixed: 'left',
       showOverflowTooltip: true
     },
-    { prop: 'manufacturer', label: '生产厂商', minWidth: 160, showOverflowTooltip: true },
-    { prop: 'operatingSystem', label: '操作系统', minWidth: 150, showOverflowTooltip: true },
-    { prop: 'cpu', label: 'CPU 配置', minWidth: 160, showOverflowTooltip: true },
-    { prop: 'memory', label: '内存配置', minWidth: 110 },
-    { prop: 'storage', label: '存储配置', minWidth: 120 },
+    { prop: 'manufacturer', label: uiText('生产厂商'), minWidth: 160, showOverflowTooltip: true },
+    {
+      prop: 'operatingSystem',
+      label: uiText('操作系统'),
+      minWidth: 150,
+      showOverflowTooltip: true
+    },
+    { prop: 'cpu', label: uiText('CPU 配置'), minWidth: 160, showOverflowTooltip: true },
+    { prop: 'memory', label: uiText('内存配置'), minWidth: 110 },
+    { prop: 'storage', label: uiText('存储配置'), minWidth: 120 },
     {
       prop: 'screenSize',
-      label: '屏幕尺寸',
+      label: uiText('屏幕尺寸'),
       width: 110,
-      formatter: (row) => (row.screenSize ? `${row.screenSize} 英寸` : '-')
+      formatter: (row) => (row.screenSize ? uiText('{0} 英寸', row.screenSize) : '-')
     },
     {
       prop: 'resolution',
-      label: '分辨率',
+      label: uiText('分辨率'),
       minWidth: 130,
       formatter: (row) => row.resolution || '-'
     },
     {
       prop: 'orientation',
-      label: '屏幕方向',
+      label: uiText('屏幕方向'),
       width: 100,
-      formatter: (row) => (row.orientation === 'landscape' ? '横屏' : '竖屏')
+      formatter: (row) => (row.orientation === 'landscape' ? uiText('横屏') : uiText('竖屏'))
     },
     {
       prop: 'touchSupported',
-      label: '触控支持',
+      label: uiText('触控支持'),
       width: 100,
-      formatter: (row) => (row.touchSupported ? '支持' : '不支持')
+      formatter: (row) => (row.touchSupported ? uiText('支持') : uiText('不支持'))
     },
     {
       prop: 'deviceCount',
-      label: '关联设备',
+      label: uiText('关联设备'),
       width: 100,
       formatter: (row) => getModelDeviceCount(row.id)
     },
     {
       prop: 'status',
-      label: '状态',
+      label: uiText('状态'),
       width: 90,
       formatter: (row) =>
         h(ElTag, { type: row.status === 'enabled' ? 'success' : 'info' }, () =>
-          row.status === 'enabled' ? '启用' : '停用'
+          row.status === 'enabled' ? uiText('启用') : uiText('停用')
         )
     },
     {
       prop: 'remark',
-      label: '备注',
+      label: uiText('备注'),
       minWidth: 180,
       showOverflowTooltip: true,
       formatter: (row) => row.remark || '-'
     },
     {
       prop: 'createdAt',
-      label: '创建时间',
+      label: uiText('创建时间'),
       width: 180,
       sortable: true,
       formatter: (row) => formatDateTime(row.createdAt)
     },
     {
       prop: 'updatedAt',
-      label: '更新时间',
+      label: uiText('更新时间'),
       width: 180,
       sortable: true,
       formatter: (row) => formatDateTime(row.updatedAt)
     },
     {
       prop: 'operation',
-      label: '操作',
+      label: uiText('操作'),
       width: 120,
       fixed: 'right',
       disabled: true,
@@ -371,7 +411,7 @@
   const refreshData = async () => {
     await loadDeviceModels()
     handleSearch()
-    ElMessage.success('数据已刷新')
+    ElMessage.success(uiText('数据已刷新'))
   }
   const handleSizeChange = (size: number) => {
     pagination.size = size
@@ -411,11 +451,11 @@
     const file = uploadFile.raw
     if (!file) return
     if (!file.type.startsWith('image/')) {
-      ElMessage.warning('请选择图片文件')
+      ElMessage.warning(uiText('请选择图片文件'))
       return
     }
     if (file.size > 5 * 1024 * 1024) {
-      ElMessage.warning('型号图片不能超过 5MB')
+      ElMessage.warning(uiText('型号图片不能超过 5MB'))
       return
     }
     const reader = new FileReader()
@@ -433,22 +473,27 @@
         item.modelCode.toLowerCase() === form.modelCode.trim().toLowerCase() &&
         item.id !== editingId.value
     )
-    if (duplicated) return void ElMessage.warning('型号编码已存在')
+    if (duplicated) return void ElMessage.warning(uiText('型号编码已存在'))
     await saveDeviceModel(
       { ...form, modelCode: form.modelCode.trim(), modelName: form.modelName.trim() },
       editingId.value
     )
     dialogVisible.value = false
-    ElMessage.success(dialogType.value === 'add' ? '型号新增成功' : '型号修改成功')
+    ElMessage.success(dialogType.value === 'add' ? uiText('型号新增成功') : uiText('型号修改成功'))
   }
   const handleDelete = async (row: DeviceModel) => {
-    if (getModelDeviceCount(row.id)) return void ElMessage.warning('该型号已关联设备，无法删除')
+    if (getModelDeviceCount(row.id))
+      return void ElMessage.warning(uiText('该型号已关联设备，无法删除'))
     try {
-      await ElMessageBox.confirm(`确定删除型号“${row.modelName}”吗？`, '删除型号', {
-        type: 'warning'
-      })
+      await ElMessageBox.confirm(
+        uiText('确定删除型号“{0}”吗？', row.modelName),
+        uiText('删除型号'),
+        {
+          type: 'warning'
+        }
+      )
       await removeDeviceModel(row.id)
-      ElMessage.success('型号删除成功')
+      ElMessage.success(uiText('型号删除成功'))
     } catch (error) {
       if (error !== 'cancel' && error !== 'close') throw error
     }

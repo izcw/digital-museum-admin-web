@@ -16,7 +16,7 @@
         @refresh="refreshData"
       >
         <template #left>
-          <ElButton v-ripple @click="showDialog('add')">新增角色</ElButton>
+          <ElButton v-ripple @click="showDialog('add')">{{ uiText('新增角色') }}</ElButton>
         </template>
       </ArtTableHeader>
 
@@ -46,6 +46,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { ElMessage, ElMessageBox, ElTag } from 'element-plus'
   import type { ButtonMoreItem } from '@/components/core/forms/art-button-more/index.vue'
   import ArtButtonMore from '@/components/core/forms/art-button-more/index.vue'
@@ -93,51 +94,51 @@
       apiParams: { current: 1, size: 20 },
       excludeParams: ['daterange'],
       columnsFactory: () => [
-        { prop: 'index', label: '序号', width: 100 },
-        { prop: 'roleName', label: '角色名称', minWidth: 120 },
-        { prop: 'roleCode', label: '角色编码', minWidth: 120 },
+        { prop: 'index', label: uiText('序号'), width: 100 },
+        { prop: 'roleName', label: uiText('角色名称'), minWidth: 120 },
+        { prop: 'roleCode', label: uiText('角色编码'), minWidth: 120 },
         {
           prop: 'description',
-          label: '角色描述',
+          label: uiText('角色描述'),
           minWidth: 150,
           showOverflowTooltip: true
         },
         {
           prop: 'enabled',
-          label: '角色状态',
+          label: uiText('角色状态'),
           width: 100,
           formatter: (row) =>
             h(ElTag, { type: row.enabled ? 'success' : 'warning' }, () =>
-              row.enabled ? '启用' : '禁用'
+              row.enabled ? uiText('启用') : uiText('禁用')
             )
         },
         {
           prop: 'createTime',
-          label: '创建日期',
+          label: uiText('创建日期'),
           width: 180,
           sortable: true,
           formatter: (row: RoleListItem) => formatDateTime(row.createTime)
         },
         {
           prop: 'updateTime',
-          label: '更新日期',
+          label: uiText('更新日期'),
           width: 180,
           sortable: true,
           formatter: (row: RoleListItem) => formatDateTime(row.updateTime)
         },
         {
           prop: 'operation',
-          label: '操作',
+          label: uiText('操作'),
           width: 80,
           fixed: 'right',
           formatter: (row: RoleListItem) =>
             h(ArtButtonMore, {
               list: [
-                { key: 'permission', label: '菜单权限', icon: 'ri:user-3-line' },
-                { key: 'edit', label: '编辑角色', icon: 'ri:edit-2-line' },
+                { key: 'permission', label: uiText('菜单权限'), icon: 'ri:user-3-line' },
+                { key: 'edit', label: uiText('编辑角色'), icon: 'ri:edit-2-line' },
                 {
                   key: 'delete',
-                  label: '删除角色',
+                  label: uiText('删除角色'),
                   icon: 'ri:delete-bin-4-line',
                   color: '#f56c6c'
                 }
@@ -172,17 +173,21 @@
   }
   const deleteRole = async (row: RoleListItem) => {
     try {
-      await ElMessageBox.confirm(`确定删除角色“${row.roleName}”吗？`, '删除角色', {
-        confirmButtonText: '确定删除',
-        cancelButtonText: '取消',
-        type: 'warning'
-      })
+      await ElMessageBox.confirm(
+        uiText('确定删除角色“{0}”吗？', row.roleName),
+        uiText('删除角色'),
+        {
+          confirmButtonText: uiText('确定删除'),
+          cancelButtonText: uiText('取消'),
+          type: 'warning'
+        }
+      )
       await fetchDeleteRole(row.roleId)
       await refreshRemove()
-      ElMessage.success('角色删除成功')
+      ElMessage.success(uiText('角色删除成功'))
     } catch (error) {
       if (error === 'cancel' || error === 'close') return
-      ElMessage.error(getErrorMessage(error, '角色删除失败'))
+      ElMessage.error(getErrorMessage(error, uiText('角色删除失败')))
     }
   }
   const getErrorMessage = (error: unknown, fallback: string) => {

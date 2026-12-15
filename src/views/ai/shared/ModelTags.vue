@@ -3,15 +3,16 @@
     <ElTag v-for="tag in tags" :key="tag" size="small">
       <span v-if="capabilities && icons[tag]" class="capability-tag">
         <component :is="icons[tag]" :width="14" :height="14" aria-hidden="true" />
-        {{ tag }}
+        {{ uiText(tag) }}
       </span>
-      <template v-else>{{ tag }}</template>
+      <template v-else>{{ uiText(tag) }}</template>
     </ElTag>
   </div>
   <template v-else>—</template>
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import type { Component } from 'vue'
   import { Share } from '@element-plus/icons-vue'
   import { capabilityIcons } from '../llm/types'

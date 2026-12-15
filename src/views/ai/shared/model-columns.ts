@@ -1,3 +1,4 @@
+import { uiText } from '@/locales/labels'
 import { h } from 'vue'
 import { ElButton, ElMessageBox } from 'element-plus'
 import type { ConnectionResult } from '@/api/ai-models'
@@ -47,49 +48,50 @@ interface ModelColumns<T> {
 export function modelColumns<T extends ModelTableRow>(options: ModelColumns<T>): ColumnOption<T>[] {
   const { compact } = options
   return [
-    { prop: 'name', label: '配置名称', minWidth: compact ? 125 : 180, fixed: 'left' },
-    { prop: 'model', label: '模型标识', minWidth: compact ? 170 : 190 },
+    { prop: 'name', label: uiText('配置名称'), minWidth: compact ? 125 : 180, fixed: 'left' },
+    { prop: 'model', label: uiText('模型标识'), minWidth: compact ? 170 : 190 },
     ...capabilityGroups.map(({ key, label }) => ({
       prop: key,
-      label,
+      label: uiText(label),
       minWidth: compact ? 90 : 155,
       formatter: (row: T) =>
         h(ModelTags, { tags: orderedCapabilities(row[key]), capabilities: true })
     })),
     {
       prop: 'languages',
-      label: '语言标签',
+      label: uiText('语言标签'),
       minWidth: compact ? 90 : 170,
       formatter: (r) => h(ModelTags, { tags: r.languages })
     },
     {
       prop: 'provider',
-      label: '连接协议',
+      label: uiText('连接协议'),
       minWidth: compact ? 110 : 155,
-      formatter: (r) => connectionProtocol(r.baseUrl) || '—'
+      formatter: (r) => uiText(connectionProtocol(r.baseUrl) || '—')
     },
     {
       prop: 'apiKeyConfigured',
-      label: '凭据',
+      label: uiText('凭据'),
       minWidth: 145,
       formatter: (r) =>
-        r.maskedKey || (r.apiKey ? '已填写' : r.apiKeyConfigured ? '需重新填写' : '未配置')
+        r.maskedKey ||
+        (r.apiKey ? uiText('已填写') : r.apiKeyConfigured ? uiText('需重新填写') : uiText('未配置'))
     },
     {
       prop: 'isDefault',
-      label: '默认',
+      label: uiText('默认'),
       width: compact ? 60 : 90,
-      formatter: (r) => (r.isDefault ? '默认' : '—')
+      formatter: (r) => (r.isDefault ? uiText('默认') : '—')
     },
     {
       prop: 'status',
-      label: '可用状态',
+      label: uiText('可用状态'),
       width: compact ? 90 : 100,
-      formatter: (r) => statusLabels[r.status]
+      formatter: (r) => uiText(statusLabels[r.status])
     },
     {
       prop: 'references',
-      label: '引用',
+      label: uiText('引用'),
       width: compact ? 60 : 90,
       formatter: (r) => {
         const refs = options.references(r)
@@ -99,7 +101,8 @@ export function modelColumns<T extends ModelTableRow>(options: ModelColumns<T>):
           {
             link: true,
             type: 'primary',
-            onClick: () => ElMessageBox.alert(refs.description || '暂无引用', '引用对象')
+            onClick: () =>
+              ElMessageBox.alert(refs.description || uiText('暂无引用'), uiText('引用对象'))
           },
           () => String(refs.count)
         )
@@ -108,13 +111,13 @@ export function modelColumns<T extends ModelTableRow>(options: ModelColumns<T>):
     ...(options.extra ?? []),
     {
       prop: 'createdAt',
-      label: '创建时间',
+      label: uiText('创建时间'),
       width: 170,
       formatter: (r) => formatDateTime(r.createdAt)
     },
     {
       prop: 'updatedAt',
-      label: '更新时间',
+      label: uiText('更新时间'),
       width: 170,
       formatter: (r) => formatDateTime(r.updatedAt)
     },

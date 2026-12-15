@@ -1,3 +1,4 @@
+import { uiText } from '@/locales/labels'
 import type { KnowledgeResource } from '../shared/ai-store'
 
 export interface KnowledgeFaqEntry {
@@ -359,7 +360,7 @@ async function readLegacyAsset<T>(store: string, key: string): Promise<T> {
     const request = db.transaction(store).objectStore(store).get(key)
     request.onsuccess = () =>
       request.result === undefined
-        ? reject(new Error('当前浏览器中找不到此文件，请重新上传原文件。'))
+        ? reject(new Error(uiText('当前浏览器中找不到此文件，请重新上传原文件。')))
         : resolve(request.result as T)
     request.onerror = () => reject(request.error)
   })
@@ -459,12 +460,12 @@ export async function readResourceBlob(resource: KnowledgeResource): Promise<Blo
   if (resource.assetKey) return readAsset<Blob>('files', resource.assetKey)
   if (resource.preview) {
     const response = await fetch(resource.preview)
-    if (!response.ok) throw new Error('原文件加载失败')
+    if (!response.ok) throw new Error(uiText('原文件加载失败'))
     return response.blob()
   }
   if (['text', 'markdown'].includes(resource.type))
     return new Blob([resource.content], { type: 'text/plain;charset=utf-8' })
-  throw new Error('没有可下载的原文件，请重新选择原文件。')
+  throw new Error(uiText('没有可下载的原文件，请重新选择原文件。'))
 }
 
 function legacySheet(resource: KnowledgeResource): KnowledgeSheet[] {

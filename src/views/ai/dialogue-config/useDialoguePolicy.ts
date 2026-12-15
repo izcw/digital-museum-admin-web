@@ -1,3 +1,4 @@
+import { uiText } from '@/locales/labels'
 import { computed, ref, watch, type Ref } from 'vue'
 import axios from 'axios'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -13,7 +14,7 @@ interface Snapshot {
 }
 function validateSnapshot(data: Snapshot) {
   if (!data || !Array.isArray(data.rows) || typeof data.revision !== 'string')
-    throw new Error('对话配置接口返回了无效数据')
+    throw new Error(uiText('对话配置接口返回了无效数据'))
   return data
 }
 export function useDialoguePolicy(kind: Ref<Kind>) {
@@ -45,7 +46,7 @@ export function useDialoguePolicy(kind: Ref<Kind>) {
         revision.value = data.revision
       }
     } catch {
-      if (request === token) error.value = '对话配置加载失败，请检查连接和访问权限。'
+      if (request === token) error.value = uiText('对话配置加载失败，请检查连接和访问权限。')
     } finally {
       if (request === token) busy.value = false
     }
@@ -70,13 +71,13 @@ export function useDialoguePolicy(kind: Ref<Kind>) {
       if (request !== token) return false
       if (axios.isAxiosError(cause) && cause.response?.status === 409) {
         revision.value = ''
-        error.value = '配置已被其他管理员修改，请重新加载后编辑。'
+        error.value = uiText('配置已被其他管理员修改，请重新加载后编辑。')
       }
       ElMessage.error(
         error.value ||
           (axios.isAxiosError(cause) && typeof cause.response?.data?.message === 'string'
             ? cause.response.data.message
-            : '保存失败，请重试。')
+            : uiText('保存失败，请重试。'))
       )
       return false
     } finally {
@@ -112,8 +113,8 @@ export function useDialoguePolicy(kind: Ref<Kind>) {
     if (!canImport.value) return
     try {
       await ElMessageBox.confirm(
-        '将此浏览器中的旧配置保存到当前管理范围？请确认这些规则和话术属于当前学校。',
-        '导入本地配置',
+        uiText('将此浏览器中的旧配置保存到当前管理范围？请确认这些规则和话术属于当前学校。'),
+        uiText('导入本地配置'),
         { type: 'warning' }
       )
     } catch {
@@ -129,7 +130,7 @@ export function useDialoguePolicy(kind: Ref<Kind>) {
           continue
         next.push({ ...clone(preset), id: Math.max(0, ...next.map((r) => r.id)) + 1 })
       }
-    if (await commit(next)) ElMessage.success('对话配置已导入')
+    if (await commit(next)) ElMessage.success(uiText('对话配置已导入'))
   }
   return { active, scope, rows, revision, error, busy, load, commit, canImport, importLegacy }
 }

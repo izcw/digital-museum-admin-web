@@ -2,19 +2,28 @@
   <div class="board-row">
     <DashboardPanel
       v-if="data.load"
-      title="设备负载"
-      hint="图例显示最近有上报的时段内的平均使用率，缺测显示为 —。点击图例可切换曲线显示。"
+      :title="uiText('设备负载')"
+      :hint="
+        uiText('图例显示最近有上报的时段内的平均使用率，缺测显示为 —。点击图例可切换曲线显示。')
+      "
       to="DeviceMonitor"
     >
       <template #tools>
-        <ElRadioGroup v-model="interval" size="small" aria-label="设备负载统计范围">
-          <ElRadioButton value="minutes">近 1 小时</ElRadioButton>
-          <ElRadioButton value="hours">近 24 小时</ElRadioButton>
+        <ElRadioGroup v-model="interval" size="small" :aria-label="uiText('设备负载统计范围')">
+          <ElRadioButton value="minutes">{{ uiText('近 1 小时') }}</ElRadioButton>
+          <ElRadioButton value="hours">{{ uiText('近 24 小时') }}</ElRadioButton>
         </ElRadioGroup>
       </template>
       <div v-if="latest" class="load-values">
-        <span>{{ latest.time }} {{ interval === 'minutes' ? '分钟均值' : '小时均值' }}</span>
-        <SeriesLegend v-model="hidden" :items="processors" aria-label="显示或隐藏处理器使用率" />
+        <span
+          >{{ latest.time }}
+          {{ interval === 'minutes' ? uiText('分钟均值') : uiText('小时均值') }}</span
+        >
+        <SeriesLegend
+          v-model="hidden"
+          :items="processors"
+          :aria-label="uiText('显示或隐藏处理器使用率')"
+        />
       </div>
       <ArtLineChart
         v-if="latest && visible.length"
@@ -32,26 +41,26 @@
       />
       <ElEmpty
         v-else
-        :description="latest ? '请点选上方的 CPU 或 GPU' : '该时段暂无设备负载上报'"
+        :description="latest ? uiText('请点选上方的 CPU 或 GPU') : uiText('该时段暂无设备负载上报')"
         :image-size="70"
       />
     </DashboardPanel>
 
     <DashboardPanel
       v-if="release"
-      title="版本与更新"
-      hint="按历次设备更新记录统计。"
+      :title="uiText('版本与更新')"
+      :hint="uiText('按历次设备更新记录统计。')"
       to="DeviceVersion"
     >
       <BreakdownRing
         :center="format(release.total)"
-        label="更新记录"
+        :label="uiText('更新记录')"
         :items="[
-          { name: '已安装', value: release.installed },
-          { name: '待更新', value: release.pending },
-          { name: '失败', value: release.failed },
+          { name: uiText('已安装'), value: release.installed },
+          { name: uiText('待更新'), value: release.pending },
+          { name: uiText('失败'), value: release.failed },
           {
-            name: '其他状态',
+            name: uiText('其他状态'),
             value: release.total - release.installed - release.failed - release.pending
           }
         ]"
@@ -59,49 +68,55 @@
       />
       <div class="metrics footer-metrics">
         <div
-          ><small>版本</small><strong>{{ format(release.versions) }}</strong></div
+          ><small>{{ uiText('版本') }}</small
+          ><strong>{{ format(release.versions) }}</strong></div
         >
         <div
-          ><small>发布任务</small><strong>{{ format(release.tasks) }}</strong></div
+          ><small>{{ uiText('发布任务') }}</small
+          ><strong>{{ format(release.tasks) }}</strong></div
         >
         <div
-          ><small>发布中</small><strong>{{ format(release.releasing) }}</strong></div
+          ><small>{{ uiText('发布中') }}</small
+          ><strong>{{ format(release.releasing) }}</strong></div
         >
       </div>
     </DashboardPanel>
 
     <DashboardPanel
       v-if="alerts"
-      title="设备告警"
-      :note="alerts.examples ? alerts.examples + ' 条示例未计入' : undefined"
+      :title="uiText('设备告警')"
+      :note="alerts.examples ? uiText('{0} 条示例未计入', alerts.examples) : undefined"
       to="DeviceAlert"
     >
       <div class="metrics compact">
         <div
-          ><small>待处理</small><strong>{{ format(alerts.pending) }}</strong></div
+          ><small>{{ uiText('待处理') }}</small
+          ><strong>{{ format(alerts.pending) }}</strong></div
         >
         <div
-          ><small>处理中</small><strong>{{ format(alerts.processing) }}</strong></div
+          ><small>{{ uiText('处理中') }}</small
+          ><strong>{{ format(alerts.processing) }}</strong></div
         >
         <div
-          ><small>已解决</small><strong>{{ format(alerts.resolved) }}</strong></div
+          ><small>{{ uiText('已解决') }}</small
+          ><strong>{{ format(alerts.resolved) }}</strong></div
         >
       </div>
       <div v-if="alerts.items.length" class="detail-list flex-fill">
         <div v-for="(item, i) in alerts.items" :key="i" class="detail-row">
           <ElTag :type="item.demo ? 'info' : severity(item.severity)" size="small">{{
-            item.demo ? '示例' : statuses[item.status]
+            item.demo ? uiText('示例') : statuses[item.status]
           }}</ElTag>
           <span class="clip flex-fill" :title="item.title">{{ item.title }}</span>
           <small>{{ item.time?.slice(0, 5) }}</small>
         </div>
       </div>
-      <ElEmpty v-else description="暂无告警记录" :image-size="60" />
+      <ElEmpty v-else :description="uiText('暂无告警记录')" :image-size="60" />
     </DashboardPanel>
 
     <DashboardPanel
       v-if="!data.devices && (data.types || data.tags || data.identities)"
-      title="设备管理"
+      :title="uiText('设备管理')"
     >
       <DeviceCounts :data="data" />
     </DashboardPanel>
@@ -109,6 +124,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import type { AlertSeverity, DashboardData } from '@/api/dashboard'
   import { useSettingStore } from '@/store/modules/setting'
   import { format, latestLoad, usagePercent } from '../metrics'
@@ -121,7 +137,11 @@
   const setting = useSettingStore()
   const alerts = computed(() => props.data.alerts)
   const release = computed(() => props.data.releases)
-  const statuses = { pending: '待处理', processing: '处理中', resolved: '已解决' }
+  const statuses = {
+    pending: uiText('待处理'),
+    processing: uiText('处理中'),
+    resolved: uiText('已解决')
+  }
   const severity = (level: AlertSeverity) =>
     level === 'critical' ? 'danger' : level === 'warning' ? 'warning' : 'info'
   const interval = ref<'minutes' | 'hours'>(

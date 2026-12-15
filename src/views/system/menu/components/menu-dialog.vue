@@ -22,20 +22,23 @@
     >
       <template #menuCategory>
         <ElRadioGroup v-model="form.menuCategory" :disabled="isEdit">
-          <ElRadioButton value="menu">菜单</ElRadioButton>
-          <ElRadioButton value="button">按钮</ElRadioButton>
+          <ElRadioButton value="menu">{{ uiText('菜单') }}</ElRadioButton>
+          <ElRadioButton value="button">{{ uiText('按钮') }}</ElRadioButton>
         </ElRadioGroup>
       </template>
     </ArtForm>
 
     <template #footer>
-      <ElButton :disabled="loading" @click="handleCancel">取 消</ElButton>
-      <ElButton type="primary" :loading="loading" @click="handleSubmit">确 定</ElButton>
+      <ElButton :disabled="loading" @click="handleCancel">{{ uiText('取 消') }}</ElButton>
+      <ElButton type="primary" :loading="loading" @click="handleSubmit">{{
+        uiText('确 定')
+      }}</ElButton>
     </template>
   </ElDialog>
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import type { FormRules } from 'element-plus'
   import { ElIcon, ElTooltip } from 'element-plus'
   import { QuestionFilled } from '@element-plus/icons-vue'
@@ -130,7 +133,7 @@
     () => `${isEdit.value ? '编辑' : '新建'}${form.menuCategory === 'button' ? '按钮' : '菜单'}`
   )
   const availableParents = computed(() => [
-    { label: '顶级菜单', value: null },
+    { label: uiText('顶级菜单'), value: null },
     ...props.parentOptions.filter((option) => option.value !== form.menuId)
   ])
 
@@ -144,16 +147,19 @@
 
   const formItems = computed<FormItem[]>(() => {
     const commonItems: FormItem[] = [
-      { label: '菜单类型', key: 'menuCategory', span: 24 },
+      { label: uiText('菜单类型'), key: 'menuCategory', span: 24 },
       {
-        label: '所属菜单',
+        label: uiText('所属菜单'),
         key: 'parentId',
         type: 'select',
         span: 12,
         props: {
           options: availableParents.value,
           clearable: true,
-          placeholder: form.menuCategory === 'button' ? '请选择按钮所属菜单' : '请选择父级菜单',
+          placeholder:
+            form.menuCategory === 'button'
+              ? uiText('请选择按钮所属菜单')
+              : uiText('请选择父级菜单'),
           style: { width: '100%' }
         }
       }
@@ -163,114 +169,128 @@
       return [
         ...commonItems,
         {
-          label: '权限名称',
+          label: uiText('权限名称'),
           key: 'permissionName',
           type: 'input',
-          props: { placeholder: '如：新增、编辑、删除', maxlength: 50 }
+          props: { placeholder: uiText('如：新增、编辑、删除'), maxlength: 50 }
         },
         {
-          label: '权限标识',
+          label: uiText('权限标识'),
           key: 'buttonPermission',
           type: 'input',
-          props: { placeholder: '如：add、edit、delete', maxlength: 100 }
+          props: { placeholder: uiText('如：add、edit、delete'), maxlength: 100 }
         },
         {
-          label: '权限排序',
+          label: uiText('权限排序'),
           key: 'sort',
           type: 'number',
           props: { min: 0, controlsPosition: 'right', style: { width: '100%' } }
         },
-        { label: '是否启用', key: 'enabled', type: 'switch' }
+        { label: uiText('是否启用'), key: 'enabled', type: 'switch' }
       ]
     }
 
     const switchSpan = width.value < 640 ? 12 : 6
     return [
       ...commonItems,
-      { label: '菜单名称', key: 'menuName', type: 'input', props: { maxlength: 50 } },
+      { label: uiText('菜单名称'), key: 'menuName', type: 'input', props: { maxlength: 50 } },
       {
         label: createLabelTooltip(
-          '路由地址',
-          '一级菜单使用以 / 开头的绝对路径；二级及以下可使用相对路径。'
+          uiText('路由地址'),
+          uiText('一级菜单使用以 / 开头的绝对路径；二级及以下可使用相对路径。')
         ),
         key: 'route',
         type: 'input',
-        props: { placeholder: '如：/dashboard 或 user', maxlength: 200 }
-      },
-      {
-        label: createLabelTooltip('路由名称', 'Vue Router 的唯一 name，如 Dashboard、User。'),
-        key: 'routeName',
-        type: 'input',
-        props: { placeholder: '如：Dashboard', maxlength: 100 }
+        props: { placeholder: uiText('如：/dashboard 或 user'), maxlength: 200 }
       },
       {
         label: createLabelTooltip(
-          '组件路径',
-          '布局菜单填写 /index/index；具体页面填写 /system/user；目录可留空。'
+          uiText('路由名称'),
+          uiText('Vue Router 的唯一 name，如 Dashboard、User。')
+        ),
+        key: 'routeName',
+        type: 'input',
+        props: { placeholder: uiText('如：Dashboard'), maxlength: 100 }
+      },
+      {
+        label: createLabelTooltip(
+          uiText('组件路径'),
+          uiText('布局菜单填写 /index/index；具体页面填写 /system/user；目录可留空。')
         ),
         key: 'component',
         type: 'input',
-        props: { placeholder: '如：/system/user', maxlength: 200 }
+        props: { placeholder: uiText('如：/system/user'), maxlength: 200 }
       },
-      { label: '图标', key: 'icon', type: 'input', props: { placeholder: '如：ri:user-line' } },
       {
-        label: createLabelTooltip('权限编码', '后端 RBAC 权限编码，如 system:user。'),
+        label: uiText('图标'),
+        key: 'icon',
+        type: 'input',
+        props: { placeholder: uiText('如：ri:user-line') }
+      },
+      {
+        label: createLabelTooltip(
+          uiText('权限编码'),
+          uiText('后端 RBAC 权限编码，如 system:user。')
+        ),
         key: 'permissionCode',
         type: 'input',
-        props: { placeholder: '如：system:user', maxlength: 100 }
+        props: { placeholder: uiText('如：system:user'), maxlength: 100 }
       },
       {
-        label: '角色权限',
+        label: uiText('角色权限'),
         key: 'roles',
         type: 'inputtag',
-        props: { placeholder: '前端权限模式使用；输入后按回车' }
+        props: { placeholder: uiText('前端权限模式使用；输入后按回车') }
       },
       {
-        label: '菜单排序',
+        label: uiText('菜单排序'),
         key: 'sort',
         type: 'number',
         props: { min: 0, controlsPosition: 'right', style: { width: '100%' } }
       },
       {
-        label: '外部链接',
+        label: uiText('外部链接'),
         key: 'link',
         type: 'input',
         props: { placeholder: 'https://example.com' }
       },
       {
-        label: '文本徽章',
+        label: uiText('文本徽章'),
         key: 'textBadge',
         type: 'input',
-        props: { placeholder: '如：New、Hot' }
+        props: { placeholder: uiText('如：New、Hot') }
       },
       {
-        label: createLabelTooltip('激活路径', '隐藏详情页可指定需要高亮的父菜单路径。'),
+        label: createLabelTooltip(
+          uiText('激活路径'),
+          uiText('隐藏详情页可指定需要高亮的父菜单路径。')
+        ),
         key: 'activePath',
         type: 'input',
-        props: { placeholder: '如：/system/user' }
+        props: { placeholder: uiText('如：/system/user') }
       },
-      { label: '是否启用', key: 'enabled', type: 'switch', span: switchSpan },
-      { label: '页面缓存', key: 'keepAlive', type: 'switch', span: switchSpan },
-      { label: '隐藏菜单', key: 'isHide', type: 'switch', span: switchSpan },
-      { label: '是否内嵌', key: 'isIframe', type: 'switch', span: switchSpan },
-      { label: '显示徽章', key: 'showBadge', type: 'switch', span: switchSpan },
-      { label: '固定标签', key: 'fixedTab', type: 'switch', span: switchSpan },
-      { label: '标签隐藏', key: 'isHideTab', type: 'switch', span: switchSpan },
-      { label: '全屏页面', key: 'isFullPage', type: 'switch', span: switchSpan }
+      { label: uiText('是否启用'), key: 'enabled', type: 'switch', span: switchSpan },
+      { label: uiText('页面缓存'), key: 'keepAlive', type: 'switch', span: switchSpan },
+      { label: uiText('隐藏菜单'), key: 'isHide', type: 'switch', span: switchSpan },
+      { label: uiText('是否内嵌'), key: 'isIframe', type: 'switch', span: switchSpan },
+      { label: uiText('显示徽章'), key: 'showBadge', type: 'switch', span: switchSpan },
+      { label: uiText('固定标签'), key: 'fixedTab', type: 'switch', span: switchSpan },
+      { label: uiText('标签隐藏'), key: 'isHideTab', type: 'switch', span: switchSpan },
+      { label: uiText('全屏页面'), key: 'isFullPage', type: 'switch', span: switchSpan }
     ]
   })
 
   const rules = computed<FormRules>(() => ({
     parentId:
       form.menuCategory === 'button'
-        ? [{ required: true, message: '请选择按钮所属菜单', trigger: 'change' }]
+        ? [{ required: true, message: uiText('请选择按钮所属菜单'), trigger: 'change' }]
         : [],
-    menuName: [{ required: true, message: '请输入菜单名称', trigger: 'blur' }],
-    route: [{ required: true, message: '请输入路由地址', trigger: 'blur' }],
-    routeName: [{ required: true, message: '请输入路由名称', trigger: 'blur' }],
-    permissionCode: [{ required: true, message: '请输入权限编码', trigger: 'blur' }],
-    permissionName: [{ required: true, message: '请输入权限名称', trigger: 'blur' }],
-    buttonPermission: [{ required: true, message: '请输入权限标识', trigger: 'blur' }]
+    menuName: [{ required: true, message: uiText('请输入菜单名称'), trigger: 'blur' }],
+    route: [{ required: true, message: uiText('请输入路由地址'), trigger: 'blur' }],
+    routeName: [{ required: true, message: uiText('请输入路由名称'), trigger: 'blur' }],
+    permissionCode: [{ required: true, message: uiText('请输入权限编码'), trigger: 'blur' }],
+    permissionName: [{ required: true, message: uiText('请输入权限名称'), trigger: 'blur' }],
+    buttonPermission: [{ required: true, message: uiText('请输入权限标识'), trigger: 'blur' }]
   }))
 
   const stringValue = (value: unknown) => (typeof value === 'string' ? value : '')

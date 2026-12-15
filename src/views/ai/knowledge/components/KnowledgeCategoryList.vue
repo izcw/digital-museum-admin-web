@@ -18,7 +18,9 @@
           v-if="groups?.includes(name)"
           type="button"
           class="disclosure"
-          :aria-label="(name === expanded ? '收起' : '展开') + name"
+          :aria-label="
+            name === expanded ? uiText('收起{0}', uiText(name)) : uiText('展开{0}', uiText(name))
+          "
           :aria-expanded="name === expanded"
           @click="emit('toggle', name)"
           ><ElIcon><ArrowDown v-if="name === expanded" /><ArrowRight v-else /></ElIcon
@@ -32,15 +34,15 @@
           <ElIcon v-if="!groups?.includes(name)"
             ><component :is="icons.get(name) || Folder"
           /></ElIcon>
-          <span class="category-label" :title="name">{{ name }}</span>
+          <span class="category-label" :title="uiText(name)">{{ uiText(name) }}</span>
           <span class="count">{{ counts.get(name) || 0 }}</span>
         </button>
         <span
           v-if="level === 'era'"
           class="order-lock order-indicator"
           role="img"
-          aria-label="年代顺序已锁定"
-          title="年代顺序已锁定"
+          :aria-label="uiText('年代顺序已锁定')"
+          :title="uiText('年代顺序已锁定')"
         >
           <ElIcon><Lock /></ElIcon>
         </span>
@@ -49,8 +51,8 @@
           type="button"
           class="category-grip order-indicator"
           :class="level + '-grip'"
-          :aria-label="'调整' + name + '的顺序'"
-          title="拖拽排序，或使用上下方向键"
+          :aria-label="uiText('调整{0}的顺序', uiText(name))"
+          :title="uiText('拖拽排序，或使用上下方向键')"
           @keydown.up.prevent="move(index, -1)"
           @keydown.down.prevent="move(index, 1)"
           ><span aria-hidden="true"></span
@@ -62,6 +64,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { usePreferredReducedMotion } from '@vueuse/core'
   import { computed, type Component } from 'vue'
   import { VueDraggable } from 'vue-draggable-plus'

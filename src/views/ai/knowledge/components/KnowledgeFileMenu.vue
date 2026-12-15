@@ -9,29 +9,35 @@
     @dragstart.stop.prevent
   >
     <ElDropdown trigger="click" placement="bottom-end">
-      <button type="button" class="file-menu__trigger" :aria-label="resource.name + ' 文件操作'">
+      <button
+        type="button"
+        class="file-menu__trigger"
+        :aria-label="resource.name + uiText(' 文件操作')"
+      >
         <ElIcon aria-hidden="true"><MoreFilled /></ElIcon>
       </button>
       <template #dropdown>
         <ElDropdownMenu>
           <ElDropdownItem :icon="EditPen" @click="emit('edit')">
-            {{ ['text', 'markdown'].includes(resource.type) ? '编辑正文' : '编辑说明' }}
+            {{
+              ['text', 'markdown'].includes(resource.type) ? uiText('编辑正文') : uiText('编辑说明')
+            }}
           </ElDropdownItem>
           <ElDropdownItem
             v-if="['解析失败', '等待解析', '待解析'].includes(resource.parseStatus)"
             :icon="Refresh"
             @click="emit('process')"
-            >重新解析</ElDropdownItem
+            >{{ uiText('重新解析') }}</ElDropdownItem
           >
           <ElDropdownItem
             :icon="ChatDotRound"
             :disabled="resource.status !== 'enabled' && resource.parseStatus !== '已完成'"
             @click="emit('participation')"
           >
-            {{ resource.status === 'enabled' ? '不参与问答' : '参与问答' }}
+            {{ resource.status === 'enabled' ? uiText('不参与问答') : uiText('参与问答') }}
           </ElDropdownItem>
           <ElDropdownItem divided class="file-menu__remove" :icon="Delete" @click="emit('remove')">
-            删除文件
+            {{ uiText('删除文件') }}
           </ElDropdownItem>
         </ElDropdownMenu>
       </template>
@@ -40,6 +46,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { ChatDotRound, Delete, EditPen, MoreFilled, Refresh } from '@element-plus/icons-vue'
   import type { KnowledgeResource } from '../../shared/ai-store'
 

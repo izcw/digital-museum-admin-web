@@ -1,12 +1,12 @@
 <template>
   <div class="guide-detail" :class="{ 'debug-detail': guide && section.key === 'debug' }">
     <header class="guide-heading">
-      <RouterLink :to="{ name: 'AiDigitalList' }">返回数字人列表</RouterLink>
+      <RouterLink :to="{ name: 'AiDigitalList' }">{{ uiText('返回数字人列表') }}</RouterLink>
       <strong v-if="guide">{{ guide.name }}</strong>
     </header>
     <template v-if="guide">
       <div class="workspace">
-        <nav aria-label="数字人详情菜单">
+        <nav :aria-label="uiText('数字人详情菜单')">
           <RouterLink
             v-for="item in sections"
             :key="item.key"
@@ -19,7 +19,7 @@
             <span>{{ item.label }}</span>
           </RouterLink>
         </nav>
-        <section v-if="section.key === 'debug'" class="debug-viewport" aria-label="调试">
+        <section v-if="section.key === 'debug'" class="debug-viewport" :aria-label="uiText('调试')">
           <GuideDebugPanel :key="guide.id" :guide-id="guide.id" :portrait="playerPortrait" />
         </section>
         <div v-else class="panel">
@@ -58,7 +58,7 @@
             />
             <GuideUsageSettings v-else :key="guide.id" :guide-id="guide.id" />
           </section>
-          <section class="stage-shell" aria-label="数字人预览">
+          <section class="stage-shell" :aria-label="uiText('数字人预览')">
             <div v-if="activeAction" class="stage video-stage">
               <img v-if="!player && playerPortrait" :src="playerPortrait" alt="" />
               <video
@@ -85,20 +85,20 @@
                     playingGroup ? clipIndex + 1 + ' / ' + playingGroup.videos.length + ' · ' : ''
                   }}{{ activeAction.name }}</span
                 >
-                <ElButton size="small" @click="stopAction">返回形象</ElButton>
+                <ElButton size="small" @click="stopAction">{{ uiText('返回形象') }}</ElButton>
               </div>
-              <span v-if="playbackFailed" class="playback-error" role="status"
-                >当前浏览器无法播放此视频</span
-              >
+              <span v-if="playbackFailed" class="playback-error" role="status">{{
+                uiText('当前浏览器无法播放此视频')
+              }}</span>
             </div>
             <button
               v-else
               class="stage"
               type="button"
-              :aria-label="'放大查看' + guide.name + '的全身形象'"
+              :aria-label="uiText('放大查看') + guide.name + uiText('的全身形象')"
               @click="previewOpen = true"
             >
-              <img :src="guide.avatar || defaultAvatar" :alt="guide.name + '的全身形象'" />
+              <img :src="guide.avatar || defaultAvatar" :alt="guide.name + uiText('的全身形象')" />
               <span class="expand"
                 ><ElIcon><ZoomIn /></ElIcon
               ></span>
@@ -115,14 +115,15 @@
       />
     </template>
     <section v-else-if="route.params.id === 'new'" class="new-guide">
-      <h2>新增数字人</h2>
+      <h2>{{ uiText('新增数字人') }}</h2>
       <GuideIdentityFields />
     </section>
-    <ElEmpty v-else description="此数字人不存在或已删除" />
+    <ElEmpty v-else :description="uiText('此数字人不存在或已删除')" />
   </div>
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { computed, nextTick, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue'
   import { useRoute } from 'vue-router'
   import { ZoomIn } from '@element-plus/icons-vue'
@@ -142,12 +143,12 @@
 
   const route = useRoute()
   const sections = [
-    { key: 'appearance', label: '形象' },
-    { key: 'voice', label: '音色' },
-    { key: 'brain', label: '大脑' },
-    { key: 'actions', label: '动作' },
-    { key: 'debug', label: '调试' },
-    { key: 'settings', label: '配置' }
+    { key: 'appearance', label: uiText('形象') },
+    { key: 'voice', label: uiText('音色') },
+    { key: 'brain', label: uiText('大脑') },
+    { key: 'actions', label: uiText('动作') },
+    { key: 'debug', label: uiText('调试') },
+    { key: 'settings', label: uiText('配置') }
   ]
   const section = computed(() => {
     const requested = route.query.section

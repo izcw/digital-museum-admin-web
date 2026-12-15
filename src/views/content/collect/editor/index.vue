@@ -2,26 +2,32 @@
   <div class="collection-editor-page art-full-height" v-loading="loading">
     <ElCard class="editor-page-header" shadow="never">
       <div class="editor-heading">
-        <ElButton class="back-button" circle aria-label="返回小小博物馆" @click="goBack">
+        <ElButton class="back-button" circle :aria-label="uiText('返回小小博物馆')" @click="goBack">
           <ArtSvgIcon icon="ri:arrow-left-line" />
         </ElButton>
         <div>
-          <h2>{{ isEditing ? '编辑藏品' : '新增藏品' }}</h2>
-          <p>{{ isEditing ? `正在维护“${originalTitle}”的资料` : '创建一件新的数字藏品资料' }}</p>
+          <h2>{{ isEditing ? uiText('编辑藏品') : uiText('新增藏品') }}</h2>
+          <p>{{
+            isEditing
+              ? uiText('正在维护“{0}”的资料', originalTitle)
+              : uiText('创建一件新的数字藏品资料')
+          }}</p>
         </div>
       </div>
       <div class="editor-actions">
-        <ElButton @click="goBack">取消</ElButton>
+        <ElButton @click="goBack">{{ uiText('取消') }}</ElButton>
         <ElButton type="primary" :loading="saving" @click="saveDraft">
           <ArtSvgIcon icon="ri:save-line" />
-          保存
+          {{ uiText('保存') }}
         </ElButton>
       </div>
     </ElCard>
 
     <ElCard class="editor-content-card" shadow="never">
       <ElAlert
-        title="资料、图集顺序、3D 模型和打印文件将保存到服务端；发布后客户端才能加载该藏品。"
+        :title="
+          uiText('资料、图集顺序、3D 模型和打印文件将保存到服务端；发布后客户端才能加载该藏品。')
+        "
         type="success"
         :closable="false"
         show-icon
@@ -31,80 +37,90 @@
       <ElTabs v-model="editorTab" class="editor-tabs">
         <ElTabPane name="text">
           <template #label>
-            <span class="tab-label"><ArtSvgIcon icon="ri:file-text-line" />文本资料</span>
+            <span class="tab-label"
+              ><ArtSvgIcon icon="ri:file-text-line" />{{ uiText('文本资料') }}</span
+            >
           </template>
           <ElForm :model="draft" label-position="top" class="text-form">
             <ElRow :gutter="18">
               <ElCol :span="24">
                 <div class="publish-setting">
                   <div>
-                    <strong>发布状态</strong>
-                    <p>发布后客户端才能加载并展示该藏品。</p>
+                    <strong>{{ uiText('发布状态') }}</strong>
+                    <p>{{ uiText('发布后客户端才能加载并展示该藏品。') }}</p>
                   </div>
                   <ElSwitch
                     v-model="draft.published"
                     inline-prompt
-                    active-text="已发布"
-                    inactive-text="未发布"
+                    :active-text="uiText('已发布')"
+                    :inactive-text="uiText('未发布')"
                     :width="72"
                   />
                 </div>
               </ElCol>
               <ElCol :xs="24" :sm="12">
-                <ElFormItem label="藏品名称" required>
-                  <ElInput v-model="draft.title" placeholder="请输入藏品名称" />
+                <ElFormItem :label="uiText('藏品名称')" required>
+                  <ElInput v-model="draft.title" :placeholder="uiText('请输入藏品名称')" />
                 </ElFormItem>
               </ElCol>
               <ElCol :span="24">
-                <ElFormItem label="藏宝（客户端自动下载并优先展示）">
+                <ElFormItem :label="uiText('藏宝（客户端自动下载并优先展示）')">
                   <ElSwitch v-model="draft.treasured" />
                 </ElFormItem>
               </ElCol>
               <ElCol :xs="24" :sm="12">
-                <ElFormItem label="分类" required>
+                <ElFormItem :label="uiText('分类')" required>
                   <ElSelect v-model="draft.category" class="w-full">
                     <ElOption
                       v-for="category in categories.slice(1)"
                       :key="category"
-                      :label="category"
+                      :label="uiText(category)"
                       :value="category"
                     />
                   </ElSelect>
                 </ElFormItem>
               </ElCol>
               <ElCol :xs="24" :sm="8">
-                <ElFormItem label="年代">
+                <ElFormItem :label="uiText('年代')">
                   <ElSelect
                     v-model="draft.period"
                     filterable
                     allow-create
                     default-first-option
-                    placeholder="请选择或输入年代"
+                    :placeholder="uiText('请选择或输入年代')"
                     class="w-full"
                   >
                     <ElOption
                       v-for="period in periodOptions"
                       :key="period.value"
-                      :label="period.label"
+                      :label="uiText(period.label)"
                       :value="period.value"
                     />
                   </ElSelect>
                 </ElFormItem>
               </ElCol>
               <ElCol :xs="24" :sm="8">
-                <ElFormItem label="材质"><ElInput v-model="draft.material" /></ElFormItem>
+                <ElFormItem :label="uiText('材质')"
+                  ><ElInput v-model="draft.material"
+                /></ElFormItem>
               </ElCol>
               <ElCol :xs="24" :sm="8">
-                <ElFormItem label="文物级别"><ElInput v-model="draft.level" /></ElFormItem>
+                <ElFormItem :label="uiText('文物级别')"
+                  ><ElInput v-model="draft.level"
+                /></ElFormItem>
               </ElCol>
               <ElCol :xs="24" :sm="12">
-                <ElFormItem label="馆藏单位"><ElInput v-model="draft.museum" /></ElFormItem>
+                <ElFormItem :label="uiText('馆藏单位')"
+                  ><ElInput v-model="draft.museum"
+                /></ElFormItem>
               </ElCol>
               <ElCol :xs="24" :sm="12">
-                <ElFormItem label="尺寸"><ElInput v-model="draft.dimensions" /></ElFormItem>
+                <ElFormItem :label="uiText('尺寸')"
+                  ><ElInput v-model="draft.dimensions"
+                /></ElFormItem>
               </ElCol>
               <ElCol :span="24">
-                <ElFormItem label="文物介绍（Markdown）" class="markdown-form-item">
+                <ElFormItem :label="uiText('文物介绍（Markdown）')" class="markdown-form-item">
                   <MarkdownEditor v-model="draft.description" />
                 </ElFormItem>
               </ElCol>
@@ -115,15 +131,15 @@
         <ElTabPane name="gallery">
           <template #label>
             <span class="tab-label">
-              <ArtSvgIcon icon="ri:image-2-line" />图集
+              <ArtSvgIcon icon="ri:image-2-line" />{{ uiText('图集') }}
               <ElBadge :value="editorGallery.length" type="info" />
             </span>
           </template>
           <div class="asset-panel">
             <div class="asset-panel-header">
               <div>
-                <h3>藏品图集</h3>
-                <p>第一张图片将作为藏品卡片封面，拖动图片下方的手柄可调整顺序。</p>
+                <h3>{{ uiText('藏品图集') }}</h3>
+                <p>{{ uiText('第一张图片将作为藏品卡片封面，拖动图片下方的手柄可调整顺序。') }}</p>
               </div>
               <ElUpload
                 multiple
@@ -132,7 +148,9 @@
                 :show-file-list="false"
                 :on-change="handleGalleryChange"
               >
-                <ElButton type="primary"><ArtSvgIcon icon="ri:add-line" />添加图片</ElButton>
+                <ElButton type="primary"
+                  ><ArtSvgIcon icon="ri:add-line" />{{ uiText('添加图片') }}</ElButton
+                >
               </ElUpload>
             </div>
             <VueDraggable
@@ -173,13 +191,13 @@
                     @show="setImagePreviewBackground(true)"
                     @close="setImagePreviewBackground(false)"
                   />
-                  <span v-if="index === 0" class="cover-label">封面</span>
+                  <span v-if="index === 0" class="cover-label">{{ uiText('封面') }}</span>
                   <div class="gallery-item-actions">
                     <ElButton
                       text
                       circle
                       type="danger"
-                      aria-label="移除图片"
+                      :aria-label="uiText('移除图片')"
                       @click="removeGalleryImage(index)"
                     >
                       <ArtSvgIcon icon="ri:delete-bin-line" />
@@ -188,21 +206,25 @@
                 </div>
                 <div class="gallery-item-footer">
                   <span>{{ index + 1 }}/{{ editorGallery.length }}</span>
-                  <button class="gallery-drag-handle" type="button" aria-label="拖拽调整顺序">
+                  <button
+                    class="gallery-drag-handle"
+                    type="button"
+                    :aria-label="uiText('拖拽调整顺序')"
+                  >
                     <ArtSvgIcon icon="ri:drag-move-2-line" />
-                    移动
+                    {{ uiText('移动') }}
                   </button>
                 </div>
               </div>
             </VueDraggable>
-            <ElEmpty v-else description="尚未添加藏品图片" :image-size="90" />
+            <ElEmpty v-else :description="uiText('尚未添加藏品图片')" :image-size="90" />
           </div>
         </ElTabPane>
 
         <ElTabPane name="model">
           <template #label>
             <span class="tab-label">
-              <ArtSvgIcon icon="ri:box-3-line" />3D 模型
+              <ArtSvgIcon icon="ri:box-3-line" />{{ uiText('3D 模型') }}
               <span v-if="editorModelName" class="status-dot"></span>
             </span>
           </template>
@@ -213,19 +235,23 @@
                 <div class="model-preview-content">
                   <span class="model-preview-icon"><ArtSvgIcon icon="ri:box-3-line" /></span>
                   <strong>{{ editorModelName }}</strong>
-                  <small>GLB 三维模型</small>
+                  <small>{{ uiText('GLB 三维模型') }}</small>
                 </div>
                 <span class="model-preview-hint">
-                  <ArtSvgIcon icon="ri:drag-move-2-line" />模型预览器接入后可旋转查看
+                  <ArtSvgIcon icon="ri:drag-move-2-line" />{{
+                    uiText('模型预览器接入后可旋转查看')
+                  }}
                 </span>
               </div>
               <div class="model-file-card">
                 <div class="model-file-icon"><ArtSvgIcon icon="ri:file-3-line" /></div>
                 <div class="model-file-info">
                   <strong>{{ editorModelName }}</strong>
-                  <span>当前模型资源 · GLB 格式</span>
+                  <span>{{ uiText('当前模型资源 · GLB 格式') }}</span>
                 </div>
-                <ElButton type="danger" plain @click="removeModel">移除模型</ElButton>
+                <ElButton type="danger" plain @click="removeModel">{{
+                  uiText('移除模型')
+                }}</ElButton>
               </div>
             </div>
             <ElUpload
@@ -238,13 +264,17 @@
               :on-change="handleModelChange"
             >
               <ArtSvgIcon icon="ri:box-3-line" class="model-upload-icon" />
-              <div class="el-upload__text">将 GLB 文件拖到此处，或 <em>点击选择</em></div>
+              <div class="el-upload__text"
+                >{{ uiText('将 GLB 文件拖到此处，或') }} <em>{{ uiText('点击选择') }}</em></div
+              >
               <template #tip>
-                <div class="el-upload__tip">仅支持 GLB 格式，建议使用经过压缩的兼容版本。</div>
+                <div class="el-upload__tip">{{
+                  uiText('仅支持 GLB 格式，建议使用经过压缩的兼容版本。')
+                }}</div>
               </template>
             </ElUpload>
             <ElAlert
-              title="模型保存后，藏品卡片右上角将显示 3D 标识。"
+              :title="uiText('模型保存后，藏品卡片右上角将显示 3D 标识。')"
               type="info"
               :closable="false"
               show-icon
@@ -255,7 +285,7 @@
         <ElTabPane name="gcode">
           <template #label>
             <span class="tab-label"
-              ><ArtSvgIcon icon="ri:printer-line" />3D 打印
+              ><ArtSvgIcon icon="ri:printer-line" />{{ uiText('3D 打印') }}
               <span v-if="editorGcodeName" class="status-dot"></span>
             </span>
           </template>
@@ -264,9 +294,9 @@
               <div class="model-file-icon"><ArtSvgIcon icon="ri:printer-line" /></div>
               <div class="model-file-info">
                 <strong>{{ editorGcodeName }}</strong>
-                <span>G-code 打印文件 · 保存后显示可打印</span>
+                <span>{{ uiText('G-code 打印文件 · 保存后显示可打印') }}</span>
               </div>
-              <ElButton type="danger" plain @click="removeGcode">移除文件</ElButton>
+              <ElButton type="danger" plain @click="removeGcode">{{ uiText('移除文件') }}</ElButton>
             </div>
             <ElUpload
               drag
@@ -278,17 +308,19 @@
             >
               <ArtSvgIcon icon="ri:printer-line" class="model-upload-icon" />
               <div class="el-upload__text"
-                >将 G-code 文件拖到此处，或
-                <em>{{ editorGcodeName ? '替换文件' : '点击选择' }}</em></div
+                >{{ uiText('将 G-code 文件拖到此处，或') }}
+                <em>{{ editorGcodeName ? uiText('替换文件') : uiText('点击选择') }}</em></div
               >
               <template #tip
-                ><div class="el-upload__tip"
-                  >仅支持 .gcode 格式，文件大小不超过 500MB。</div
-                ></template
+                ><div class="el-upload__tip">{{
+                  uiText('仅支持 .gcode 格式，文件大小不超过 500MB。')
+                }}</div></template
               >
             </ElUpload>
             <ElAlert
-              title="上传并保存打印文件后，藏品卡片和详情将显示“可打印”；移除并保存后取消标识。"
+              :title="
+                uiText('上传并保存打印文件后，藏品卡片和详情将显示“可打印”；移除并保存后取消标识。')
+              "
               type="info"
               :closable="false"
               show-icon
@@ -302,6 +334,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { ElMessage, type UploadFile } from 'element-plus'
   import { VueDraggable } from 'vue-draggable-plus'
   import MarkdownEditor from '@/views/ai/knowledge/components/MarkdownEditor.vue'
@@ -374,7 +407,7 @@
         else collections.value.unshift(item)
       }
     } catch (error) {
-      ElMessage.error(error instanceof Error ? error.message : '未找到要编辑的藏品')
+      ElMessage.error(error instanceof Error ? error.message : uiText('未找到要编辑的藏品'))
       await router.replace({ name: 'Collect' })
       return
     } finally {
@@ -404,7 +437,8 @@
       published: item?.published || false,
       treasured: item?.treasured || false
     })
-    if (route.query.imported === '1') ElMessage.success('资源包已导入，请核对并完善藏品资料')
+    if (route.query.imported === '1')
+      ElMessage.success(uiText('资源包已导入，请核对并完善藏品资料'))
   }
 
   function goBack() {
@@ -418,7 +452,7 @@
     if (saving.value) return
     if (!draft.title.trim()) {
       editorTab.value = 'text'
-      ElMessage.warning('请填写藏品名称')
+      ElMessage.warning(uiText('请填写藏品名称'))
       return
     }
     saving.value = true
@@ -457,10 +491,10 @@
       const index = collections.value.findIndex((item) => item.id === saved.id)
       if (index >= 0) collections.value.splice(index, 1, saved)
       else collections.value.unshift(saved)
-      ElMessage.success(editingItem.value ? '藏品资料已更新' : '藏品已添加')
+      ElMessage.success(editingItem.value ? uiText('藏品资料已更新') : uiText('藏品已添加'))
       goBack()
     } catch (error) {
-      ElMessage.error(error instanceof Error ? error.message : '藏品保存失败')
+      ElMessage.error(error instanceof Error ? error.message : uiText('藏品保存失败'))
     } finally {
       saving.value = false
     }
@@ -469,7 +503,7 @@
   function handleGalleryChange(file: UploadFile) {
     if (!file.raw) return
     if (!file.raw.type.startsWith('image/')) {
-      ElMessage.warning('请选择 JPG、PNG 或 WebP 图片')
+      ElMessage.warning(uiText('请选择 JPG、PNG 或 WebP 图片'))
       return
     }
     const url = URL.createObjectURL(file.raw)
@@ -496,7 +530,7 @@
   function handleModelChange(file: UploadFile) {
     const fileName = file.name || file.raw?.name || ''
     if (!fileName.toLowerCase().endsWith('.glb')) {
-      ElMessage.warning('请选择 GLB 格式的三维模型')
+      ElMessage.warning(uiText('请选择 GLB 格式的三维模型'))
       return
     }
     editorModelName.value = fileName
@@ -507,11 +541,11 @@
   function handleGcodeChange(file: UploadFile) {
     if (!file.raw) return
     if (!file.raw.name.toLowerCase().endsWith('.gcode')) {
-      ElMessage.warning('请选择 .gcode 格式的打印文件')
+      ElMessage.warning(uiText('请选择 .gcode 格式的打印文件'))
       return
     }
     if (!file.raw.size || file.raw.size > 500 * 1024 * 1024) {
-      ElMessage.warning('打印文件不能为空，且不能超过 500MB')
+      ElMessage.warning(uiText('打印文件不能为空，且不能超过 500MB'))
       return
     }
     editorGcodeName.value = file.raw.name

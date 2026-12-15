@@ -6,24 +6,24 @@
       <button
         class="photo-action view-photo"
         type="button"
-        :aria-label="'查看' + label"
+        :aria-label="uiText('查看') + label"
         :disabled="!src"
         @click="previewPhoto = src"
       >
         <span v-if="src"
-          ><ElIcon><ZoomIn /></ElIcon>查看大图</span
+          ><ElIcon><ZoomIn /></ElIcon>{{ uiText('查看大图') }}</span
         >
         <ElIcon v-else class="empty-photo-icon"><Picture /></ElIcon>
       </button>
       <label v-if="editable" class="photo-action upload-photo">
         <span
           ><ElIcon><Upload /></ElIcon
-          >{{ loading ? '正在读取…' : src ? '更换照片' : '上传照片' }}</span
+          >{{ loading ? uiText('正在读取…') : src ? uiText('更换照片') : uiText('上传照片') }}</span
         >
         <input
           type="file"
           accept="image/png,image/jpeg,image/webp"
-          :aria-label="(src ? '更换' : '上传') + label"
+          :aria-label="(src ? uiText('更换') : uiText('上传')) + label"
           :disabled="disabled"
           @change="emit('select', $event)"
         />
@@ -40,6 +40,7 @@
   />
 </template>
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { Picture, Upload, ZoomIn } from '@element-plus/icons-vue'
   withDefaults(
     defineProps<{

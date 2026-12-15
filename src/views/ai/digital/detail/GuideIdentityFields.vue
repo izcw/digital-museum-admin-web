@@ -1,21 +1,26 @@
 <template>
   <ElForm class="identity-fields" label-position="top" @submit.prevent="save">
-    <ElFormItem label="名称" required :error="nameError">
-      <ElInput v-model="name" aria-label="名称" maxlength="40" @change="saveField('name')" />
+    <ElFormItem :label="uiText('名称')" required :error="nameError">
+      <ElInput
+        v-model="name"
+        :aria-label="uiText('名称')"
+        maxlength="40"
+        @change="saveField('name')"
+      />
     </ElFormItem>
-    <ElFormItem label="性别">
-      <ElRadioGroup v-model="gender" aria-label="性别">
+    <ElFormItem :label="uiText('性别')">
+      <ElRadioGroup v-model="gender" :aria-label="uiText('性别')">
         <ElRadio v-for="option in guideGenderOptions" :key="option" :value="option">{{
-          option
+          uiText(option)
         }}</ElRadio>
       </ElRadioGroup>
     </ElFormItem>
-    <ElFormItem label="角色设定" required :error="roleError">
+    <ElFormItem :label="uiText('角色设定')" required :error="roleError">
       <MarkdownEditor
         ref="roleEditor"
         class="role-editor"
-        label="角色设定"
-        placeholder="描述人物的性格、气质和说话方式"
+        :label="uiText('角色设定')"
+        :placeholder="uiText('描述人物的性格、气质和说话方式')"
         :model-value="role"
         @update:model-value="updateRole"
       />
@@ -27,11 +32,11 @@
             '身份与受众：博物馆导览员，面向初次参观的观众。\n讲解风格：用短句说明展品细节，比较时分述，指引前核对展品方位。\n全身表现：平视观众，手势集中在腰胸之间，短答保持自然站姿。'
           )
         "
-        >使用导览角色模板</ElButton
+        >{{ uiText('使用导览角色模板') }}</ElButton
       >
     </ElFormItem>
     <fieldset class="photo-field">
-      <legend>形象照片</legend>
+      <legend>{{ uiText('形象照片') }}</legend>
       <div class="photo-grid">
         <GuidePhotoCard
           v-for="slot in photoSlots"
@@ -51,12 +56,13 @@
       native-type="submit"
       :loading="syncingMaterials"
       :disabled="!!loadingSlot"
-      >创建数字人</ElButton
+      >{{ uiText('创建数字人') }}</ElButton
     >
   </ElForm>
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { createGuideId } from './guide-uuid'
   import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
   import { useRouter } from 'vue-router'
@@ -96,9 +102,9 @@
   const nameError = ref('')
   const roleError = ref('')
   const photoSlots = [
-    { key: 'avatar', label: '全身照' },
-    { key: 'threeView', label: '三视图' },
-    { key: 'faceCloseup', label: '脸部特写' }
+    { key: 'avatar', label: uiText('全身照') },
+    { key: 'threeView', label: uiText('三视图') },
+    { key: 'faceCloseup', label: uiText('脸部特写') }
   ] as const
   type PhotoSlot = (typeof photoSlots)[number]
   type PhotoKey = PhotoSlot['key']
@@ -120,7 +126,7 @@
         faceCloseup: saved.faceCloseup
       })
     } catch {
-      photoError.value = '照片尚未同步，请检查网络和登录状态后重新打开形象页'
+      photoError.value = uiText('照片尚未同步，请检查网络和登录状态后重新打开形象页')
     } finally {
       syncingMaterials.value = false
     }
@@ -133,7 +139,11 @@
     if (roleNoticeTimer !== undefined) announceRoleSaved()
   })
 
-  const fieldLabels = { name: '名称', gender: '性别', role: '角色设定' } as const
+  const fieldLabels = {
+    name: uiText('名称'),
+    gender: uiText('性别'),
+    role: uiText('角色设定')
+  } as const
   type Identity = (typeof sceneState.identities)[number]
 
   function cancelRoleNotice() {
@@ -143,7 +153,7 @@
 
   function announceRoleSaved() {
     cancelRoleNotice()
-    ElMessage.success('角色设定已保存')
+    ElMessage.success(uiText('角色设定已保存'))
   }
 
   async function persistField<K extends keyof typeof fieldLabels>(key: K, value: Identity[K]) {
@@ -157,7 +167,7 @@
       if (previous === undefined) delete current[key]
       else current[key] = previous
       ElMessage.error({
-        message: `${fieldLabels[key]}保存失败，请检查服务端连接后重试`,
+        message: uiText('{0}保存失败，请检查服务端连接后重试', fieldLabels[key]),
         grouping: true
       })
       return
@@ -166,7 +176,7 @@
       cancelRoleNotice()
       roleNoticeTimer = window.setTimeout(announceRoleSaved, 1200)
     } else {
-      ElMessage.success(`${fieldLabels[key]}已保存`)
+      ElMessage.success(uiText('{0}已保存', fieldLabels[key]))
     }
   }
 
@@ -177,7 +187,7 @@
     if (!file || loadingSlot.value) return
     photoError.value = ''
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-      photoError.value = '请选择 PNG、JPG 或 WebP 图片'
+      photoError.value = uiText('请选择 PNG、JPG 或 WebP 图片')
       return
     }
     loadingSlot.value = key
@@ -204,16 +214,16 @@
         if (storageStatus.failed) {
           if (previous === undefined) delete current[key]
           else current[key] = previous
-          photoError.value = '照片未保存到服务端'
+          photoError.value = uiText('照片未保存到服务端')
         } else {
-          ElMessage.success(`${label}已保存`)
+          ElMessage.success(uiText('{0}已保存', label))
         }
       } else {
         draftFiles[key] = file
         draftPhotos.value[key] = src
       }
     } catch {
-      photoError.value = '照片未保存，请检查图片、网络和登录状态后重试'
+      photoError.value = uiText('照片未保存，请检查图片、网络和登录状态后重试')
     } finally {
       URL.revokeObjectURL(url)
       loadingSlot.value = undefined
@@ -224,18 +234,18 @@
     if (field === 'name') {
       const value = name.value.trim()
       nameError.value = !value
-        ? '请输入数字人名称'
+        ? uiText('请输入数字人名称')
         : sceneState.identities.some(
               (item) => item.id !== props.guideId && item.name.trim() === value
             )
-          ? '数字人名称已存在'
+          ? uiText('数字人名称已存在')
           : ''
       if (!nameError.value) {
         name.value = value
         void persistField('name', value)
       }
     } else {
-      roleError.value = role.value.trim() ? '' : '请输入角色设定'
+      roleError.value = role.value.trim() ? '' : uiText('请输入角色设定')
       if (!roleError.value) void persistField('role', role.value)
     }
   }
@@ -277,7 +287,7 @@
         faceCloseup: saved.faceCloseup
       }
     } catch {
-      photoError.value = '照片未保存，请检查网络和登录状态后重试'
+      photoError.value = uiText('照片未保存，请检查网络和登录状态后重试')
       return
     } finally {
       syncingMaterials.value = false
@@ -299,10 +309,10 @@
     await waitForGuideSave()
     if (storageStatus.failed) {
       sceneState.identities = sceneState.identities.filter((item) => item.id !== id)
-      photoError.value = '数字人未保存到服务端'
+      photoError.value = uiText('数字人未保存到服务端')
       return
     }
-    ElMessage.success('数字人已创建')
+    ElMessage.success(uiText('数字人已创建'))
     void router.replace({ name: 'AiDigitalDetail', params: { id } })
   }
 </script>

@@ -9,6 +9,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import type { LlmSearchParams } from '../types'
 
   interface Props {
@@ -30,21 +31,21 @@
 
   const formItems = computed(() => [
     {
-      label: '模型标识',
+      label: uiText('模型标识'),
       key: 'model',
       type: 'input',
-      props: { placeholder: '请输入模型标识', clearable: true }
+      props: { placeholder: uiText('请输入模型标识'), clearable: true }
     },
     {
-      label: '状态',
+      label: uiText('状态'),
       key: 'status',
       type: 'select',
       props: {
-        placeholder: '请选择状态',
+        placeholder: uiText('请选择状态'),
         clearable: true,
         options: [
-          { label: '启用', value: 'enabled' },
-          { label: '停用', value: 'disabled' }
+          { label: uiText('启用'), value: 'enabled' },
+          { label: uiText('停用'), value: 'disabled' }
         ]
       }
     }

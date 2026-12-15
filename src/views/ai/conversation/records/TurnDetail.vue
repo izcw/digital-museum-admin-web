@@ -6,54 +6,54 @@
       </ElAvatar>
       <div class="identity">
         <div class="guide-name">
-          <strong>{{ record.guideName || '数字人未记录' }}</strong>
-          <span v-if="record.trace?.source === 'admin-debug'">后台调试</span>
-          <span v-if="record.deviceNumber">本机第 {{ record.deviceNumber }} 问</span>
-          <span>本次第 {{ record.number }} 轮</span>
+          <strong>{{ record.guideName || uiText('数字人未记录') }}</strong>
+          <span v-if="record.trace?.source === 'admin-debug'">{{ uiText('后台调试') }}</span>
+          <span v-if="record.deviceNumber">{{ uiText('本机第 {0} 问', record.deviceNumber) }}</span>
+          <span>{{ uiText('本次第 {0} 轮', record.number) }}</span>
         </div>
         <p class="location">
           <span
-            ><ElIcon aria-label="学校"><School /></ElIcon
-            >{{ record.schoolName || '学校未记录' }}</span
+            ><ElIcon :aria-label="uiText('学校')"><School /></ElIcon
+            >{{ record.schoolName || uiText('学校未记录') }}</span
           >
           <span
-            ><ElIcon aria-label="设备"><Monitor /></ElIcon
-            >{{ record.deviceCode || '设备未记录' }}</span
+            ><ElIcon :aria-label="uiText('设备')"><Monitor /></ElIcon
+            >{{ record.deviceCode || uiText('设备未记录') }}</span
           >
         </p>
         <p class="location session-info">
           <span v-if="resumeCode"
-            >续聊码 <code>{{ resumeCode }}</code></span
+            >{{ uiText('续聊码') }} <code>{{ resumeCode }}</code></span
           >
           <span v-if="record.sessionId"
-            >会话 ID <code>{{ record.sessionId }}</code></span
+            >{{ uiText('会话 ID') }} <code>{{ record.sessionId }}</code></span
           >
         </p>
       </div>
       <div v-if="record.askedAt || record.sessionStartedAt" class="turn-time">
-        <span>{{ record.askedAt ? '提问时间' : '会话开始时间' }}</span>
+        <span>{{ record.askedAt ? uiText('提问时间') : uiText('会话开始时间') }}</span>
         <time :datetime="record.askedAt || record.sessionStartedAt">
           {{ formatDateTime(record.askedAt || record.sessionStartedAt, unknown) }}
         </time>
       </div>
     </header>
     <div v-if="citedSources.length" class="cited-sources">
-      <p v-for="source in citedSources" :key="source">引用来源：{{ source }}</p>
+      <p v-for="source in citedSources" :key="source">{{ uiText('引用来源：{0}', source) }}</p>
     </div>
-    <ElTabs v-model="tab" aria-label="问答详情视图">
-      <ElTabPane label="本轮分析" name="analysis" lazy
+    <ElTabs v-model="tab" :aria-label="uiText('问答详情视图')">
+      <ElTabPane :label="uiText('本轮分析')" name="analysis" lazy
         ><TurnAnalysis :live="live" :record="record"
       /></ElTabPane>
-      <ElTabPane label="问答与引用" name="answer">
+      <ElTabPane :label="uiText('问答与引用')" name="answer">
         <details v-if="record.trace?.feedback?.length" class="visitor-feedback">
-          <summary>访客反馈（{{ record.trace.feedback.length }}）</summary>
+          <summary>{{ uiText('访客反馈（{0}）', record.trace.feedback.length) }}</summary>
           <article v-for="(entry, i) in record.trace.feedback" :key="i">
             <blockquote>{{ entry.text }}</blockquote
             ><p>{{ entry.comment }}</p>
             <small v-if="entry.at">{{ formatDateTime(entry.at, unknown) }}</small>
           </article>
         </details>
-        <section aria-label="原始问答" class="messages">
+        <section :aria-label="uiText('原始问答')" class="messages">
           <article
             v-for="message in messages"
             :key="message.tone"
@@ -69,27 +69,31 @@
                       ><template v-else>{{ part.text }}</template></button
                     >
                   </template>
-                  <div v-for="source in part.source.split('\n\n')" :key="source"
-                    >引用来源：{{ source }}</div
-                  > </ElPopover
+                  <div v-for="source in part.source.split('\n\n')" :key="source">{{
+                    uiText('引用来源：{0}', source)
+                  }}</div> </ElPopover
                 ><mark v-else-if="part.hit">{{ part.text }}</mark
                 ><template v-else>{{ part.text }}</template></template
               ></p
             >
           </article>
           <article v-if="record.correctedAnswer" class="message correction">
-            <h3>更正后的回答</h3>
+            <h3>{{ uiText('更正后的回答') }}</h3>
             <p>{{ record.correctedAnswer }}</p>
           </article>
         </section>
         <div v-if="record.trace?.policy" class="policy-result">
-          <strong>{{ record.trace.policy.blocked ? '已触发配置话术' : '回答规则' }}</strong>
+          <strong>{{
+            record.trace.policy.blocked ? uiText('已触发配置话术') : uiText('回答规则')
+          }}</strong>
           <span>{{
             [
               record.trace.policy.event,
               record.trace.policy.stage,
               record.trace.policy.source,
-              record.trace.policy.revision != null ? '版本 ' + record.trace.policy.revision : ''
+              record.trace.policy.revision != null
+                ? uiText('版本 ') + record.trace.policy.revision
+                : ''
             ]
               .filter(Boolean)
               .join(' · ')
@@ -106,21 +110,25 @@
           @deleted="emit('deleted')"
         />
       </ElTabPane>
-      <ElTabPane label="录音转写" name="input">
-        <section class="input-section" aria-label="原始录音">
-          <h3>原始录音</h3>
+      <ElTabPane :label="uiText('录音转写')" name="input">
+        <section class="input-section" :aria-label="uiText('原始录音')">
+          <h3>{{ uiText('原始录音') }}</h3>
           <dl class="audio-facts">
             <div
-              ><dt>输入方式</dt><dd>{{ inputMode }}</dd></div
+              ><dt>{{ uiText('输入方式') }}</dt
+              ><dd>{{ inputMode }}</dd></div
             >
             <div v-if="record.trace?.language"
-              ><dt>输入语种</dt><dd>{{ record.trace.language }}</dd></div
+              ><dt>{{ uiText('输入语种') }}</dt
+              ><dd>{{ record.trace.language }}</dd></div
             >
             <div v-if="audio?.format"
-              ><dt>格式</dt><dd>{{ audio.format }}</dd></div
+              ><dt>{{ uiText('格式') }}</dt
+              ><dd>{{ audio.format }}</dd></div
             >
             <div v-if="audio?.durationMs != null"
-              ><dt>时长</dt><dd>{{ duration(audio.durationMs) }}</dd></div
+              ><dt>{{ uiText('时长') }}</dt
+              ><dd>{{ duration(audio.durationMs) }}</dd></div
             >
           </dl>
           <audio
@@ -129,49 +137,53 @@
             controls
             preload="none"
             crossorigin="use-credentials"
-            aria-label="播放本轮原始录音"
+            :aria-label="uiText('播放本轮原始录音')"
             :src="audioSource"
             @error="audioFailed = true"
             ref="inputPlayer"
             @play="replyPlayer?.pause()"
             @playing="audioFailed = false"
           />
-          <p v-if="audioSource && audioFailed" class="audio-note" role="status"
-            >录音暂时无法播放。</p
-          >
+          <p v-if="audioSource && audioFailed" class="audio-note" role="status">{{
+            uiText('录音暂时无法播放。')
+          }}</p>
           <p v-else-if="!audioSource" class="audio-note">{{
-            audio?.url ? '录音地址不可用。' : '本轮未归档原始录音。'
+            audio?.url ? uiText('录音地址不可用。') : uiText('本轮未归档原始录音。')
           }}</p>
         </section>
-        <section v-if="replySource" class="input-section" aria-label="回答音频">
-          <h3>回答音频</h3>
+        <section v-if="replySource" class="input-section" :aria-label="uiText('回答音频')">
+          <h3>{{ uiText('回答音频') }}</h3>
           <audio
             v-if="tab === 'input'"
             ref="replyPlayer"
             controls
             preload="none"
             crossorigin="use-credentials"
-            aria-label="播放本轮回答音频"
+            :aria-label="uiText('播放本轮回答音频')"
             :src="replySource"
             @play="inputPlayer?.pause()"
             @error="replyFailed = true"
             @playing="replyFailed = false"
           />
-          <p v-if="replyFailed" role="status" class="audio-note">回答音频暂时无法播放。</p>
+          <p v-if="replyFailed" role="status" class="audio-note">{{
+            uiText('回答音频暂时无法播放。')
+          }}</p>
         </section>
-        <section class="input-section" aria-label="识别与检索输入">
-          <h3>识别与检索输入</h3>
+        <section class="input-section" :aria-label="uiText('识别与检索输入')">
+          <h3>{{ uiText('识别与检索输入') }}</h3>
           <dl class="input-text">
             <div
-              ><dt>语音识别原文</dt><dd>{{ record.trace?.transcript || unknown }}</dd></div
+              ><dt>{{ uiText('语音识别原文') }}</dt
+              ><dd>{{ record.trace?.transcript || unknown }}</dd></div
             >
             <div
-              ><dt>整理后的问题</dt><dd>{{ record.trace?.normalizedQuestion || unknown }}</dd></div
+              ><dt>{{ uiText('整理后的问题') }}</dt
+              ><dd>{{ record.trace?.normalizedQuestion || unknown }}</dd></div
             >
           </dl>
         </section>
       </ElTabPane>
-      <ElTabPane label="调用链路" name="pipeline">
+      <ElTabPane :label="uiText('调用链路')" name="pipeline">
         <TurnPipeline :record="record" />
       </ElTabPane>
     </ElTabs>
@@ -179,6 +191,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import type { LiveTurnClock } from '@/guide-sdk/turnTimeline'
   import { computed, ref } from 'vue'
   import { Monitor, School } from '@element-plus/icons-vue'
@@ -207,11 +220,11 @@
   const replyFailed = ref(false)
   const inputPlayer = ref<HTMLAudioElement>()
   const replyPlayer = ref<HTMLAudioElement>()
-  const unknown = '未记录'
+  const unknown = uiText('未记录')
   function duration(ms?: number) {
     if (ms == null || !Number.isFinite(ms) || ms < 0) return unknown
-    if (ms < 1000) return `${ms} 毫秒`
-    return `${Number((ms / 1000).toFixed(2))} 秒`
+    if (ms < 1000) return uiText('{0} 毫秒', ms)
+    return uiText('{0} 秒', Number((ms / 1000).toFixed(2)))
   }
 
   const citedSources = computed(() => [
@@ -229,15 +242,15 @@
       ? new RegExp('(' + term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'iu')
       : null
     return [
-      { label: '访客提问', text: props.record.question, tone: 'question' },
+      { label: uiText('访客提问'), text: props.record.question, tone: 'question' },
       {
-        label: '数字人回答',
+        label: uiText('数字人回答'),
         text:
           props.record.answer ||
           (props.record.status === 'processing'
-            ? '回答生成中'
+            ? uiText('回答生成中')
             : props.record.status === 'failed'
-              ? '本轮回答中断'
+              ? uiText('本轮回答中断')
               : ''),
         tone: 'answer'
       }
@@ -260,7 +273,7 @@
   })
   const inputMode = computed(() => {
     const mode = props.record.trace?.inputMode
-    return mode ? modeNames[mode] || mode : unknown
+    return mode ? uiText(modeNames[mode] || mode) : unknown
   })
   const audio = computed(() => props.record.trace?.audio)
   function archivedAudioUrl(raw: string | undefined, kind: 'audio' | 'reply-audio') {

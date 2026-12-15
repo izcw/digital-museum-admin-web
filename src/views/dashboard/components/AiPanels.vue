@@ -2,8 +2,8 @@
   <div class="board-row">
     <DashboardPanel
       v-if="ranking || data.guides"
-      title="数字人互动"
-      hint="按所选时段内的问答轮次排名，含调试问答，最多展示五位。"
+      :title="uiText('数字人互动')"
+      :hint="uiText('按所选时段内的问答轮次排名，含调试问答，最多展示五位。')"
       to="AiDigitalList"
     >
       <div v-if="ranking?.length" class="ranking flex-fill">
@@ -18,25 +18,28 @@
           <strong>{{ format(item.turns) }}</strong>
         </div>
       </div>
-      <ElEmpty v-else-if="ranking" description="该时段暂无互动" :image-size="68" />
+      <ElEmpty v-else-if="ranking" :description="uiText('该时段暂无互动')" :image-size="68" />
       <div v-if="data.guides" class="metrics" :class="{ 'footer-metrics': ranking }">
         <div
-          ><small>数字人</small><strong>{{ format(data.guides.total) }}</strong></div
+          ><small>{{ uiText('数字人') }}</small
+          ><strong>{{ format(data.guides.total) }}</strong></div
         >
         <div
-          ><small>场景</small><strong>{{ format(data.guides.scenes) }}</strong></div
+          ><small>{{ uiText('场景') }}</small
+          ><strong>{{ format(data.guides.scenes) }}</strong></div
         >
         <div
-          ><small>已发布导览</small><strong>{{ format(data.guides.published) }}</strong></div
+          ><small>{{ uiText('已发布导览') }}</small
+          ><strong>{{ format(data.guides.published) }}</strong></div
         >
       </div>
     </DashboardPanel>
 
-    <DashboardPanel v-if="outcomes" title="问答结果" :hint="period" to="AiUsageStats">
+    <DashboardPanel v-if="outcomes" :title="uiText('问答结果')" :hint="period" to="AiUsageStats">
       <div v-if="total" class="outcome-summary flex-fill">
         <div class="result-value">
           <strong>{{ ratio(outcomes.completed, total) }}</strong>
-          <span>完成率</span>
+          <span>{{ uiText('完成率') }}</span>
         </div>
         <ElProgress
           :percentage="percentage(outcomes.completed, total)"
@@ -50,34 +53,39 @@
           </div>
         </div>
       </div>
-      <ElEmpty v-else description="该时段暂无问答" :image-size="66" />
+      <ElEmpty v-else :description="uiText('该时段暂无问答')" :image-size="66" />
     </DashboardPanel>
     <DashboardPanel
       v-if="cost || latency"
-      title="AI 用量与响应"
-      :hint="period + '。平均耗时仅统计有计时记录的轮次。'"
+      :title="uiText('AI 用量与响应')"
+      :hint="period + uiText('。平均耗时仅统计有计时记录的轮次。')"
       to="AiUsageStats"
     >
       <div v-if="cost" class="usage-cost flex-fill">
         <div class="metrics">
           <div
-            ><small>已统计 Token</small><strong>{{ format(cost.tokens) }}</strong></div
+            ><small>{{ uiText('已统计 Token') }}</small
+            ><strong>{{ format(cost.tokens) }}</strong></div
           >
           <div
-            ><small>估算费用（元）</small><strong>{{ amount }}</strong></div
+            ><small>{{ uiText('估算费用（元）') }}</small
+            ><strong>{{ amount }}</strong></div
           >
         </div>
         <p class="board-hint">{{ coverage }}</p>
       </div>
       <div v-if="latency" class="metrics" :class="{ 'footer-metrics': cost }">
         <div
-          ><small>首段文字</small><strong>{{ duration(latency.firstText) }}</strong></div
+          ><small>{{ uiText('首段文字') }}</small
+          ><strong>{{ duration(latency.firstText) }}</strong></div
         >
         <div
-          ><small>首次出声</small><strong>{{ duration(latency.firstSound) }}</strong></div
+          ><small>{{ uiText('首次出声') }}</small
+          ><strong>{{ duration(latency.firstSound) }}</strong></div
         >
         <div
-          ><small>音频就绪</small><strong>{{ duration(latency.ready) }}</strong></div
+          ><small>{{ uiText('音频就绪') }}</small
+          ><strong>{{ duration(latency.ready) }}</strong></div
         >
       </div>
     </DashboardPanel>
@@ -85,12 +93,13 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import type { DashboardData } from '@/api/dashboard'
   import { format, ratio, percentage } from '../metrics'
   import DashboardPanel from './DashboardPanel.vue'
   const props = defineProps<{ data: DashboardData }>()
   const ranking = computed(() => props.data.activity?.guides)
-  const period = computed(() => '近 ' + props.data.days + ' 天 · 含调试问答')
+  const period = computed(() => uiText('近 {0} 天 · 含调试问答', props.data.days))
   const outcomes = computed(() => props.data.activity?.outcomes)
   const latency = computed(() => props.data.activity?.latency)
   const cost = computed(() => props.data.activity?.cost)
@@ -99,20 +108,20 @@
     const { tokenTurns, costTurns, partial } = cost.value
     const text =
       tokenTurns === costTurns
-        ? `Token 和费用覆盖 ${format(costTurns)} 轮`
-        : `Token 覆盖 ${format(tokenTurns)} 轮，费用覆盖 ${format(costTurns)} 轮`
-    return partial ? text + `，其中 ${format(partial)} 轮仅统计部分费用` : text
+        ? uiText('Token 和费用覆盖 {0} 轮', format(costTurns))
+        : uiText('Token 覆盖 {0} 轮，费用覆盖 {1} 轮', format(tokenTurns), format(costTurns))
+    return partial ? text + uiText('，其中 {0} 轮仅统计部分费用', format(partial)) : text
   })
   const total = computed(() => Object.values(outcomes.value ?? {}).reduce((sum, n) => sum + n, 0))
   const outcomeItems = computed(() => {
     const o = outcomes.value!
     return [
-      { name: '已完成', value: o.completed },
-      { name: '生成失败', value: o.failed },
-      { name: '语音失败', value: o.speechFailed },
-      { name: '已拦截', value: o.blocked },
-      { name: '已取消', value: o.cancelled },
-      { name: '其他', value: o.other }
+      { name: uiText('已完成'), value: o.completed },
+      { name: uiText('生成失败'), value: o.failed },
+      { name: uiText('语音失败'), value: o.speechFailed },
+      { name: uiText('已拦截'), value: o.blocked },
+      { name: uiText('已取消'), value: o.cancelled },
+      { name: uiText('其他'), value: o.other }
     ]
   })
   const duration = (v: number | null) =>

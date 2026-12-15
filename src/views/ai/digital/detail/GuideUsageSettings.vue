@@ -1,8 +1,8 @@
 <template>
   <div class="usage-settings">
-    <section class="scope-form" aria-label="使用范围">
-      <h3>使用范围</h3>
-      <ElRadioGroup v-model="kind" class="scope-choices" aria-label="使用范围">
+    <section class="scope-form" :aria-label="uiText('使用范围')">
+      <h3>{{ uiText('使用范围') }}</h3>
+      <ElRadioGroup v-model="kind" class="scope-choices" :aria-label="uiText('使用范围')">
         <ElRadio
           v-for="choice in scopeChoices"
           :key="choice.value"
@@ -18,8 +18,13 @@
       </ElRadioGroup>
       <div v-if="kind !== 'public'" class="scope-targets">
         <div class="target-heading">
-          <label :for="targetId">{{ kind === 'device' ? '可使用的机器' : '可使用的学校' }}</label>
-          <span>已选 {{ selectedCount }} {{ kind === 'device' ? '台' : '所' }}</span>
+          <label :for="targetId">{{
+            kind === 'device' ? uiText('可使用的机器') : uiText('可使用的学校')
+          }}</label>
+          <span
+            >{{ uiText('已选') }} {{ selectedCount }}
+            {{ kind === 'device' ? uiText('台') : uiText('所') }}</span
+          >
         </div>
         <ElSelect
           v-if="kind === 'device'"
@@ -33,9 +38,9 @@
           :max-collapse-tags="2"
           allow-create
           default-first-option
-          aria-label="机器"
+          :aria-label="uiText('机器')"
           :loading="loading"
-          placeholder="搜索机器，或输入设备编号后回车"
+          :placeholder="uiText('搜索机器，或输入设备编号后回车')"
         >
           <ElOption
             v-for="item in devices"
@@ -55,36 +60,41 @@
           collapse-tags-tooltip
           :max-collapse-tags="2"
           value-key="id"
-          aria-label="学校"
+          :aria-label="uiText('学校')"
           :loading="loading"
-          placeholder="搜索并选择学校"
-          no-data-text="暂无可选学校"
+          :placeholder="uiText('搜索并选择学校')"
+          :no-data-text="uiText('暂无可选学校')"
         >
           <ElOption v-for="item in schoolOptions" :key="item.id" :value="item" :label="item.name" />
         </ElSelect>
         <p v-if="error" class="scope-error" role="alert">
-          {{ error }} <ElButton link type="primary" @click="loadOptions">重试</ElButton>
+          {{ error }}
+          <ElButton link type="primary" @click="loadOptions">{{ uiText('重试') }}</ElButton>
         </p>
         <p v-else-if="!selectedCount" class="target-hint">
-          {{ kind === 'device' ? '至少选择一台机器后可保存。' : '至少选择一所学校后可保存。' }}
+          {{
+            kind === 'device'
+              ? uiText('至少选择一台机器后可保存。')
+              : uiText('至少选择一所学校后可保存。')
+          }}
         </p>
       </div>
       <div v-if="scopeChanged" class="scope-footer">
-        <span role="status">更改未保存</span>
+        <span role="status">{{ uiText('更改未保存') }}</span>
         <div class="scope-actions">
-          <ElButton :disabled="savingScope" @click="restoreScope">取消</ElButton>
+          <ElButton :disabled="savingScope" @click="restoreScope">{{ uiText('取消') }}</ElButton>
           <ElButton
             type="primary"
             :disabled="kind !== 'public' && !selectedCount"
             :loading="savingScope"
             @click="save"
-            >保存使用范围</ElButton
+            >{{ uiText('保存使用范围') }}</ElButton
           >
         </div>
       </div>
     </section>
-    <section class="default-setting" aria-label="首页默认数字人">
-      <h3>首页默认数字人</h3>
+    <section class="default-setting" :aria-label="uiText('首页默认数字人')">
+      <h3>{{ uiText('首页默认数字人') }}</h3>
       <div class="default-row">
         <ElAvatar
           :size="44"
@@ -93,16 +103,19 @@
         >
           <ElIcon><User /></ElIcon>
         </ElAvatar>
-        <strong aria-live="polite">{{ defaultGuide?.name || '尚未设置' }}</strong>
+        <strong aria-live="polite">{{ defaultGuide?.name || uiText('尚未设置') }}</strong>
         <span v-if="isDefault" class="default-status"
-          ><ElIcon aria-hidden="true"><CircleCheckFilled /></ElIcon>已设为默认</span
+          ><ElIcon aria-hidden="true"><CircleCheckFilled /></ElIcon>{{ uiText('已设为默认') }}</span
         >
-        <ElButton v-else plain type="primary" @click="makeDefault">将当前形象设为默认</ElButton>
+        <ElButton v-else plain type="primary" @click="makeDefault">{{
+          uiText('将当前形象设为默认')
+        }}</ElButton>
       </div>
     </section>
   </div>
 </template>
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { ElMessage } from 'element-plus'
   import { CircleCheckFilled, Monitor, OfficeBuilding, School, User } from '@element-plus/icons-vue'
   import { useId } from 'vue'
@@ -121,9 +134,24 @@
   const props = defineProps<{ guideId: string }>()
   const targetId = useId()
   const scopeChoices = [
-    { value: 'public', label: '公共可选', description: '所有机器均可使用', icon: OfficeBuilding },
-    { value: 'device', label: '指定机器', description: '仅所选设备可用', icon: Monitor },
-    { value: 'school', label: '指定学校', description: '按学校开放使用', icon: School }
+    {
+      value: 'public',
+      label: uiText('公共可选'),
+      description: uiText('所有机器均可使用'),
+      icon: OfficeBuilding
+    },
+    {
+      value: 'device',
+      label: uiText('指定机器'),
+      description: uiText('仅所选设备可用'),
+      icon: Monitor
+    },
+    {
+      value: 'school',
+      label: uiText('指定学校'),
+      description: uiText('按学校开放使用'),
+      icon: School
+    }
   ] as const
   const defaultGuide = computed(() =>
     sceneState.identities.find((guide) => guide.id === sceneState.defaultGuideId)
@@ -137,10 +165,12 @@
       const published = await setRuntimeDefault(id)
       setDefaultGuide(id)
       ElMessage.success(
-        published ? '已设为首页默认数字人' : '已保存默认设置，发布此数字人后在设备上生效'
+        published
+          ? uiText('已设为首页默认数字人')
+          : uiText('已保存默认设置，发布此数字人后在设备上生效')
       )
     } catch (err) {
-      ElMessage.error(err instanceof Error ? err.message : '设置默认数字人失败')
+      ElMessage.error(err instanceof Error ? err.message : uiText('设置默认数字人失败'))
     }
   }
   const saved = computed(() => guideUsageScope(props.guideId))
@@ -174,7 +204,9 @@
     } catch {
       if (sequence === request)
         error.value =
-          target === 'school' ? '学校列表加载失败。' : '机器列表加载失败，可手动输入设备编号。'
+          target === 'school'
+            ? uiText('学校列表加载失败。')
+            : uiText('机器列表加载失败，可手动输入设备编号。')
     } finally {
       if (sequence === request) loading.value = false
     }
@@ -222,10 +254,10 @@
       if (previous) config.usageScope = previous
       else delete config.usageScope
       if (deviceCode !== undefined) sceneState.guideDeviceCodes[props.guideId] = deviceCode
-      ElMessage.error('使用范围保存失败，请检查服务端连接后重试')
+      ElMessage.error(uiText('使用范围保存失败，请检查服务端连接后重试'))
       return
     }
-    ElMessage.success('使用范围已保存')
+    ElMessage.success(uiText('使用范围已保存'))
   }
 </script>
 <style scoped>

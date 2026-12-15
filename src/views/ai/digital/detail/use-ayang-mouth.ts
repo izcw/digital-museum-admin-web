@@ -1,3 +1,4 @@
+import { uiText } from '@/locales/labels'
 import type { MouthEvent } from '@/api/guide-debug'
 import { ref } from 'vue'
 import { apiServerRequest } from '@/api/auth'
@@ -78,7 +79,7 @@ export function useAyangMouth(
     const startFrame = Math.max(0, covered - 8)
     const samples = all.subarray(startFrame * 640)
     if (!samples.length) return
-    if (samples.length > 1920000) throw new Error('单段口型音频超过两分钟')
+    if (samples.length > 1920000) throw new Error(uiText('单段口型音频超过两分钟'))
     const pcm = Int16Array.from(samples, (v) => Math.round(Math.max(-1, Math.min(1, v)) * 32767))
     const form = new FormData()
     form.set('pcm', new Blob([pcm.buffer]), 'voice.pcm')
@@ -130,7 +131,7 @@ export function useAyangMouth(
           }
         }
       }
-      if (!finished) throw new Error('口型推理中断')
+      if (!finished) throw new Error(uiText('口型推理中断'))
       if (!preview) complete.add(segment)
       if (preview) coveredFrames.set(segment, Math.max(covered, track.length - 2))
     } finally {

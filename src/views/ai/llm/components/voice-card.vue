@@ -23,7 +23,7 @@
           clipped: i >= visibleCount
         }"
         :aria-hidden="i >= visibleCount || undefined"
-        >{{ tag }}</span
+        >{{ uiText(tag) }}</span
       >
       <span ref="counter" class="more clipped" aria-hidden="true">+{{ tags.length }}</span>
       <ElPopover
@@ -38,21 +38,21 @@
           <button
             class="more"
             type="button"
-            :aria-label="`查看${voice.name}详情，另有 ${hiddenCount} 个标签`"
+            :aria-label="uiText('查看{0}详情，另有 {1} 个标签', voice.name, hiddenCount)"
             >+{{ hiddenCount }}</button
           >
         </template>
         <div class="detail">
           <strong>{{ voice.name }}</strong>
           <div class="voice-id">{{ voice.id }}</div>
-          <p>{{ voice.description || '暂无描述' }}</p>
+          <p>{{ voice.description || uiText('暂无描述') }}</p>
           <div class="detail-tags">
             <span
               v-for="tag in tags"
               :key="tag"
               class="tag"
               :class="{ language: voice.languages?.includes(tag) }"
-              >{{ tag }}</span
+              >{{ uiText(tag) }}</span
             >
           </div>
         </div>
@@ -62,6 +62,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { Check } from '@element-plus/icons-vue'
   import { useResizeObserver } from '@vueuse/core'
   import type { ModelVoice } from '@/api/ai-models'
@@ -71,7 +72,7 @@
   const emit = defineEmits<{ select: [] }>()
   const tags = computed(() => [
     ...new Set([
-      ...(props.voice.languages?.length ? props.voice.languages : ['语种未标注']),
+      ...(props.voice.languages?.length ? props.voice.languages : [uiText('语种未标注')]),
       props.voice.type,
       ...(props.voice.tags || [])
     ])

@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import { apiServerRequest } from '@/api/auth'
+import { uiText } from '@/locales/labels'
 
 export type Status = 'enabled' | 'disabled'
 export interface School {
@@ -117,5 +118,7 @@ export async function loadSchoolOptions() {
 export function schoolError(error: unknown, fallback = '操作失败，请重试') {
   const message = (error as { response?: { data?: { message?: string | string[] } } })?.response
     ?.data?.message
-  return Array.isArray(message) ? message.join('；') : message || fallback
+  return Array.isArray(message)
+    ? message.map((text) => uiText(text)).join(uiText('、'))
+    : uiText(message || fallback)
 }

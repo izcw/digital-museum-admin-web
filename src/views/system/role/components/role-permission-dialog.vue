@@ -1,7 +1,7 @@
 <template>
   <ElDialog
     v-model="visible"
-    :title="`菜单权限 - ${roleData?.roleName ?? ''}`"
+    :title="uiText('菜单权限 - {0}', roleData?.roleName ?? '')"
     width="560px"
     align-center
     class="el-dialog-border"
@@ -22,24 +22,27 @@
         <template #default="{ data }">
           <span>{{ formatMenuTitle(data.menuName) }}</span>
           <ElTag v-if="data.menuType === 'button'" class="ml-2" size="small" type="warning">
-            按钮
+            {{ uiText('按钮') }}
           </ElTag>
         </template>
       </ElTree>
     </ElScrollbar>
     <template #footer>
       <ElButton :disabled="loading || saving" @click="toggleExpandAll">
-        {{ isExpandAll ? '全部收起' : '全部展开' }}
+        {{ isExpandAll ? uiText('全部收起') : uiText('全部展开') }}
       </ElButton>
       <ElButton :disabled="loading || saving" @click="toggleSelectAll">
-        {{ isSelectAll ? '取消全选' : '全部选择' }}
+        {{ isSelectAll ? uiText('取消全选') : uiText('全部选择') }}
       </ElButton>
-      <ElButton type="primary" :loading="saving" @click="savePermission">保存</ElButton>
+      <ElButton type="primary" :loading="saving" @click="savePermission">{{
+        uiText('保存')
+      }}</ElButton>
     </template>
   </ElDialog>
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { ElMessage } from 'element-plus'
   import { fetchGetMenuTree, fetchGetRoleMenuIds, fetchUpdateRoleMenus } from '@/api/system-manage'
   import { formatMenuTitle } from '@/utils/router'
@@ -84,7 +87,7 @@
       treeRef.value?.setCheckedKeys(permission.menuIds)
       handleTreeCheck()
     } catch (error) {
-      ElMessage.error(getErrorMessage(error, '角色菜单权限加载失败'))
+      ElMessage.error(getErrorMessage(error, uiText('角色菜单权限加载失败')))
     } finally {
       loading.value = false
     }
@@ -100,11 +103,11 @@
     try {
       const menuIds = (treeRef.value.getCheckedKeys() as Array<string | number>).map(Number)
       await fetchUpdateRoleMenus(props.roleData.roleId, menuIds)
-      ElMessage.success('菜单权限保存成功')
+      ElMessage.success(uiText('菜单权限保存成功'))
       emit('success')
       visible.value = false
     } catch (error) {
-      ElMessage.error(getErrorMessage(error, '菜单权限保存失败'))
+      ElMessage.error(getErrorMessage(error, uiText('菜单权限保存失败')))
     } finally {
       saving.value = false
     }

@@ -1,10 +1,15 @@
 <template>
-  <section class="dialogue-config art-full-height" aria-label="对话配置">
-    <ElTabs v-if="activeTab" v-model="activeTab" class="dialogue-tabs" aria-label="对话配置">
-      <ElTabPane v-if="tabs.includes('rules')" name="rules" label="回答规则" lazy>
+  <section class="dialogue-config art-full-height" :aria-label="uiText('对话配置')">
+    <ElTabs
+      v-if="activeTab"
+      v-model="activeTab"
+      class="dialogue-tabs"
+      :aria-label="uiText('对话配置')"
+    >
+      <ElTabPane v-if="tabs.includes('rules')" name="rules" :label="uiText('回答规则')" lazy>
         <AiResourceManager kind="prompt" />
       </ElTabPane>
-      <ElTabPane v-if="tabs.includes('scripts')" name="scripts" label="场景话术" lazy>
+      <ElTabPane v-if="tabs.includes('scripts')" name="scripts" :label="uiText('场景话术')" lazy>
         <AiResourceManager kind="script" />
       </ElTabPane>
     </ElTabs>
@@ -12,6 +17,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { computed, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import type { DialogueTab } from '@/types/router'

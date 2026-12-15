@@ -1,44 +1,60 @@
 <template>
-  <section class="turn-memory" aria-label="问答记忆">
+  <section class="turn-memory" :aria-label="uiText('问答记忆')">
     <header>
-      <h3>本轮引用的历史问答</h3>
-      <ElButton v-if="editable" link type="primary" @click="openEditor">管理本条记忆</ElButton>
+      <h3>{{ uiText('本轮引用的历史问答') }}</h3>
+      <ElButton v-if="editable" link type="primary" @click="openEditor">{{
+        uiText('管理本条记忆')
+      }}</ElButton>
     </header>
     <div class="policy">
-      <span>{{ record.excluded ? '已排除记忆' : record.shared ? '本机共享' : '本次对话' }}</span>
-      <span v-if="record.correctedAnswer">已更正</span>
+      <span>{{
+        record.excluded
+          ? uiText('已排除记忆')
+          : record.shared
+            ? uiText('本机共享')
+            : uiText('本次对话')
+      }}</span>
+      <span v-if="record.correctedAnswer">{{ uiText('已更正') }}</span>
     </div>
     <p v-if="record.sourceInvalidated && record.excluded" class="empty">
-      本轮使用的历史问答已变更，系统已暂停使用这条记忆。
+      {{ uiText('本轮使用的历史问答已变更，系统已暂停使用这条记忆。') }}
     </p>
     <p v-if="!record.memoryReferences?.length" class="empty">
-      {{ record.memoryReferences ? '本轮没有标明引用的历史问答。' : '本轮未记录历史问答引用。' }}
+      {{
+        record.memoryReferences
+          ? uiText('本轮没有标明引用的历史问答。')
+          : uiText('本轮未记录历史问答引用。')
+      }}
     </p>
     <ul v-else class="references">
       <li v-for="(source, index) in record.memoryReferences" :key="source.id || index">
         <template v-if="source.available">
           <div class="source-heading">
             <strong>{{
-              source.deviceNumber ? `本机第 ${source.deviceNumber} 问` : '历史提问'
+              source.deviceNumber
+                ? uiText('本机第 {0} 问', source.deviceNumber)
+                : uiText('历史提问')
             }}</strong>
             <ElButton
               v-if="canBrowse && source.id && source.sessionId"
               link
               type="primary"
               @click="emit('open-source', source)"
-              >查看原记录</ElButton
+              >{{ uiText('查看原记录') }}</ElButton
             >
           </div>
-          <p>{{ source.question || '提问原文未记录' }}</p>
+          <p>{{ source.question || uiText('提问原文未记录') }}</p>
           <details v-if="source.usedAnswerAvailable && source.answer"
-            ><summary>当时参考的回答</summary><p>{{ source.answer }}</p></details
+            ><summary>{{ uiText('当时参考的回答') }}</summary
+            ><p>{{ source.answer }}</p></details
           >
-          <p v-else-if="source.usedAnswerAvailable === false" class="empty"
-            >当时参考的答复未留存。</p
-          >
+          <p v-else-if="source.usedAnswerAvailable === false" class="empty">{{
+            uiText('当时参考的答复未留存。')
+          }}</p>
         </template>
         <span v-else class="empty"
-          >{{ source.deviceNumber ? `本机第 ${source.deviceNumber} 问 · ` : '' }}原记录不可用</span
+          >{{ source.deviceNumber ? uiText('本机第 {0} 问 · ', source.deviceNumber) : ''
+          }}{{ uiText('原记录不可用') }}</span
         >
       </li>
     </ul>
@@ -46,7 +62,7 @@
     <ElDialog
       v-if="editable"
       v-model="editing"
-      title="管理本条记忆"
+      :title="uiText('管理本条记忆')"
       width="min(540px, 94vw)"
       append-to-body
       destroy-on-close
@@ -55,43 +71,51 @@
       :close-on-press-escape="!saving"
     >
       <ElForm label-position="top" @submit.prevent>
-        <ElFormItem label="记忆使用范围">
-          <ElRadioGroup v-model="draft.scope" aria-label="记忆使用范围" :disabled="saving">
-            <ElRadio value="private">本次对话</ElRadio>
-            <ElRadio value="shared" :disabled="record.status !== 'completed'">本机共享</ElRadio>
-            <ElRadio value="excluded">排除记忆</ElRadio>
+        <ElFormItem :label="uiText('记忆使用范围')">
+          <ElRadioGroup
+            v-model="draft.scope"
+            :aria-label="uiText('记忆使用范围')"
+            :disabled="saving"
+          >
+            <ElRadio value="private">{{ uiText('本次对话') }}</ElRadio>
+            <ElRadio value="shared" :disabled="record.status !== 'completed'">{{
+              uiText('本机共享')
+            }}</ElRadio>
+            <ElRadio value="excluded">{{ uiText('排除记忆') }}</ElRadio>
           </ElRadioGroup>
-          <p v-if="draft.scope === 'shared'" class="hint"
-            >这条问答可用于同一学校、同一设备上其他访客的回答。</p
-          >
-          <p v-else-if="draft.scope === 'excluded'" class="hint"
-            >保留原始记录，后续回答会跳过这条记忆。</p
-          >
+          <p v-if="draft.scope === 'shared'" class="hint">{{
+            uiText('这条问答可用于同一学校、同一设备上其他访客的回答。')
+          }}</p>
+          <p v-else-if="draft.scope === 'excluded'" class="hint">{{
+            uiText('保留原始记录，后续回答会跳过这条记忆。')
+          }}</p>
         </ElFormItem>
-        <ElFormItem label="更正后的回答">
+        <ElFormItem :label="uiText('更正后的回答')">
           <ElInput
             v-model="draft.correction"
             type="textarea"
             :rows="5"
             :maxlength="12000"
             show-word-limit
-            aria-label="更正后的回答"
+            :aria-label="uiText('更正后的回答')"
             :disabled="saving"
-            placeholder="填写供后续回答采用的更正内容。"
+            :placeholder="uiText('填写供后续回答采用的更正内容。')"
           />
           <p v-if="record.sourceInvalidated && draft.scope !== 'excluded'" class="hint">
-            历史来源已变更，请核实并提交独立于原回答的更正内容。
+            {{ uiText('历史来源已变更，请核实并提交独立于原回答的更正内容。') }}
           </p>
         </ElFormItem>
       </ElForm>
       <template #footer>
         <div class="actions">
-          <ElButton type="danger" link :disabled="saving" @click="remove">删除记忆</ElButton>
+          <ElButton type="danger" link :disabled="saving" @click="remove">{{
+            uiText('删除记忆')
+          }}</ElButton>
           <div
-            ><ElButton :disabled="saving" @click="editing = false">取消</ElButton
-            ><ElButton type="primary" :loading="saving" :disabled="needsCorrection" @click="save"
-              >保存</ElButton
-            ></div
+            ><ElButton :disabled="saving" @click="editing = false">{{ uiText('取消') }}</ElButton
+            ><ElButton type="primary" :loading="saving" :disabled="needsCorrection" @click="save">{{
+              uiText('保存')
+            }}</ElButton></div
           >
         </div>
       </template>
@@ -100,6 +124,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { computed, reactive, ref } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import {
@@ -152,11 +177,11 @@
     saving.value = true
     try {
       await updateTurnMemory(record.deviceId, record.id, change)
-      ElMessage.success('问答记忆已更新')
+      ElMessage.success(uiText('问答记忆已更新'))
       editing.value = false
       emit('updated')
     } catch (error) {
-      ElMessage.error(schoolError(error, '问答记忆保存失败'))
+      ElMessage.error(schoolError(error, uiText('问答记忆保存失败')))
     } finally {
       saving.value = false
     }
@@ -168,19 +193,26 @@
     try {
       try {
         await ElMessageBox.confirm(
-          `删除本机第 ${record.deviceNumber} 问的原文和回答？此操作无法撤销，后续问答的编号保持原值。`,
-          '删除问答记忆',
-          { type: 'warning', confirmButtonText: '删除记忆', cancelButtonText: '取消' }
+          uiText(
+            '删除本机第 {0} 问的原文和回答？此操作无法撤销，后续问答的编号保持原值。',
+            record.deviceNumber
+          ),
+          uiText('删除问答记忆'),
+          {
+            type: 'warning',
+            confirmButtonText: uiText('删除记忆'),
+            cancelButtonText: uiText('取消')
+          }
         )
       } catch {
         return
       }
       await deleteTurnMemory(record.deviceId, record.id)
-      ElMessage.success('问答记忆已删除')
+      ElMessage.success(uiText('问答记忆已删除'))
       editing.value = false
       emit('deleted')
     } catch (error) {
-      ElMessage.error(schoolError(error, '问答记忆删除失败'))
+      ElMessage.error(schoolError(error, uiText('问答记忆删除失败')))
     } finally {
       saving.value = false
     }

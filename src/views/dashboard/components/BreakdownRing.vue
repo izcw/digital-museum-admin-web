@@ -22,10 +22,11 @@
       </div>
     </div>
   </div>
-  <ElEmpty v-else description="暂无数据" :image-size="68" />
+  <ElEmpty v-else :description="uiText('暂无数据')" :image-size="68" />
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import type { Slice } from '@/api/dashboard'
   import { useSettingStore } from '@/store/modules/setting'
   import { format } from '../metrics'

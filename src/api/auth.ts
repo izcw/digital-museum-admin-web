@@ -2,6 +2,7 @@ import axios from 'axios'
 import { HttpError } from '@/utils/http/error'
 import { ApiStatus } from '@/utils/http/status'
 import { ElMessage } from 'element-plus'
+import { $t } from '@/locales'
 import { mapCurrentUser, type CurrentUser } from './current-user'
 
 type ApiServerLoginResponse = {
@@ -28,7 +29,7 @@ export async function fetchLogin(params: Api.Auth.LoginParams): Promise<void> {
   })
 
   if (data.status !== 'ok') {
-    throw new Error('用户名或密码错误')
+    throw new Error($t('login.invalid'))
   }
 }
 
@@ -42,8 +43,9 @@ export async function fetchGetUserInfo(): Promise<Api.Auth.UserInfo> {
     return mapCurrentUser(data.data)
   } catch (error) {
     if (axios.isAxiosError(error) && error.response?.status === ApiStatus.unauthorized) {
-      ElMessage.error('登录会话已失效，请重新登录')
-      throw new HttpError('登录会话已失效，请重新登录', ApiStatus.unauthorized)
+      const message = $t('login.expired')
+      ElMessage.error(message)
+      throw new HttpError(message, ApiStatus.unauthorized)
     }
     throw error
   }

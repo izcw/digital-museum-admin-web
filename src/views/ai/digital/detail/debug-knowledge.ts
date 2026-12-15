@@ -1,3 +1,4 @@
+import { uiText } from '@/locales/labels'
 import { apiServerRequest } from '@/api/auth'
 import { aiState, type KnowledgeResource } from '../../shared/ai-store'
 import { readResourceBlob, readResourceDocument } from '../../knowledge/knowledge-documents'
@@ -100,7 +101,7 @@ export async function syncLibrary(
     const file = aiState.resourcesByBase[id]?.find((f) => String(f.id) === doc.id)
     if (file?.allowDisplay && ['image', 'video'].includes(file.type)) {
       if ((await uploadMedia(file, signal)) !== media.src)
-        throw new Error('媒体已变更，请重新同步。')
+        throw new Error(uiText('媒体已变更，请重新同步。'))
     }
   }
   const body = new FormData()

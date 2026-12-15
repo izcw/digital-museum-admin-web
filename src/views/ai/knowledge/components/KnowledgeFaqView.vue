@@ -1,5 +1,8 @@
 <template>
-  <section class="faq-view" :aria-label="mode === 'faq' ? '库内问答' : '待核对问答'">
+  <section
+    class="faq-view"
+    :aria-label="mode === 'faq' ? uiText('库内问答') : uiText('待核对问答')"
+  >
     <div class="faq-toolbar">
       <p aria-live="polite">{{ summary }}</p>
       <div class="faq-tools">
@@ -7,15 +10,17 @@
           v-model="query"
           clearable
           :prefix-icon="Search"
-          aria-label="搜索问答"
-          placeholder="搜索问题、相似问或答案"
+          :aria-label="uiText('搜索问答')"
+          :placeholder="uiText('搜索问题、相似问或答案')"
         />
-        <ElButton v-if="mode === 'faq'" :icon="Upload" @click="emit('import')">导入问答表</ElButton>
+        <ElButton v-if="mode === 'faq'" :icon="Upload" @click="emit('import')">{{
+          uiText('导入问答表')
+        }}</ElButton>
       </div>
     </div>
     <ElAlert
       v-if="failed.length"
-      :title="'未能读取问答的文件：' + failed.join('、')"
+      :title="uiText('未能读取问答的文件：') + failed.join('、')"
       type="warning"
       :closable="false"
     />
@@ -35,7 +40,7 @@
             v-if="group.answers.length > 1"
             size="small"
             :type="group.preferred ? 'success' : 'warning'"
-            >{{ group.preferred ? '已采纳' : '答案待核对' }}</ElTag
+            >{{ group.preferred ? uiText('已采纳') : uiText('答案待核对') }}</ElTag
           >
         </summary>
         <div v-for="item in group.answers" :key="item.text" class="faq-answer">
@@ -45,11 +50,11 @@
               v-for="source in item.sources"
               :key="source.id"
               type="button"
-              :aria-label="'查看来源文件 ' + source.file.name"
+              :aria-label="uiText('查看来源文件 ') + source.file.name"
               @click="emit('preview', source.file)"
               ><ElIcon><Document /></ElIcon>{{ source.file.name
               }}<span v-if="source.sheet"> · {{ source.sheet }}</span
-              ><span v-if="source.row"> · 第 {{ source.row }} 行</span>
+              ><span v-if="source.row"> {{ uiText('· 第 {0} 行', source.row) }}</span>
             </button>
           </div>
           <div
@@ -58,18 +63,20 @@
             "
             class="faq-choice"
           >
-            <span v-if="group.preferred === item.text">已采纳此答案</span>
+            <span v-if="group.preferred === item.text">{{ uiText('已采纳此答案') }}</span>
             <ElButton
               v-if="mode === 'conflicts'"
               link
               type="primary"
               @click="choose(group, group.preferred === item.text ? '' : item.text)"
-              >{{ group.preferred === item.text ? '撤销采纳' : '采纳此答案' }}</ElButton
+              >{{
+                group.preferred === item.text ? uiText('撤销采纳') : uiText('采纳此答案')
+              }}</ElButton
             >
           </div>
         </div>
         <details v-if="group.similar.length" class="faq-similar">
-          <summary>相似问（{{ group.similar.length }}）</summary>
+          <summary>{{ uiText('相似问（{0}）', group.similar.length) }}</summary>
           <ul
             ><li v-for="question in group.similar" :key="question">{{ question }}</li></ul
           >
@@ -87,6 +94,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { computed, ref, shallowRef, watch } from 'vue'
   import { ElMessage } from 'element-plus'
   import { ArrowRight, Document, Search, Upload } from '@element-plus/icons-vue'
@@ -213,15 +221,23 @@
   })
   const summary = computed(() =>
     props.mode === 'faq'
-      ? `${groups.value.length} 条问答 · ${groups.value.reduce((n, g) => n + g.similar.length, 0)} 条相似问`
-      : `${conflicts.value.filter((g) => !g.preferred).length} 个待核对 · ${conflicts.value.filter((g) => g.preferred).length} 个已采纳`
+      ? uiText(
+          '{0} 条问答 · {1} 条相似问',
+          groups.value.length,
+          groups.value.reduce((n, g) => n + g.similar.length, 0)
+        )
+      : uiText(
+          '{0} 个待核对 · {1} 个已采纳',
+          conflicts.value.filter((g) => !g.preferred).length,
+          conflicts.value.filter((g) => g.preferred).length
+        )
   )
   const emptyText = computed(() =>
     query.value
-      ? '没有匹配的问答'
+      ? uiText('没有匹配的问答')
       : props.mode === 'faq'
-        ? '导入含「问题」「答案」两列的表格即可建立问答库，可另加「相似问」列。'
-        : '当前知识库没有同题不同答案的记录'
+        ? uiText('导入含「问题」「答案」两列的表格即可建立问答库，可另加「相似问」列。')
+        : uiText('当前知识库没有同题不同答案的记录')
   )
   watch(
     () => props.mode,
@@ -242,7 +258,7 @@
     const next = choices.value.filter((x) => x.key !== group.key)
     if (answer) next.push({ key: group.key, signature: group.signature, answer })
     base.faqResolutions = next
-    ElMessage.success(answer ? '已采纳此答案' : '已撤销采纳')
+    ElMessage.success(answer ? uiText('已采纳此答案') : uiText('已撤销采纳'))
   }
 </script>
 

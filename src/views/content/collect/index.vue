@@ -3,17 +3,19 @@
     <ElCard class="collection-toolbar" shadow="never">
       <div class="toolbar-main">
         <div>
-          <h2>小小博物馆</h2>
-          <p>统一维护藏品资料、展示图片与三维模型</p>
+          <h2>{{ uiText('小小博物馆') }}</h2>
+          <p>{{ uiText('统一维护藏品资料、展示图片与三维模型') }}</p>
         </div>
         <div class="toolbar-actions">
           <ContentIndexProgress kind="collections" />
-          <ElButton :loading="vectorSubmitting" @click="vectorizePublished">一键向量</ElButton>
+          <ElButton :loading="vectorSubmitting" @click="vectorizePublished">{{
+            uiText('一键向量')
+          }}</ElButton>
           <ElButton @click="importVisible = true">
-            <ArtSvgIcon icon="ri:upload-cloud-2-line" />导入资料包
+            <ArtSvgIcon icon="ri:upload-cloud-2-line" />{{ uiText('导入资料包') }}
           </ElButton>
           <ElButton type="primary" @click="openEditor()">
-            <ArtSvgIcon icon="ri:add-line" />新增藏品
+            <ArtSvgIcon icon="ri:add-line" />{{ uiText('新增藏品') }}
           </ElButton>
         </div>
       </div>
@@ -21,18 +23,18 @@
       <ElTabs v-model="publishStatusTab" class="status-tabs">
         <ElTabPane name="unpublished">
           <template #label
-            >未发布 <span class="tab-count">{{ unpublishedCount }}</span></template
+            >{{ uiText('未发布') }} <span class="tab-count">{{ unpublishedCount }}</span></template
           >
         </ElTabPane>
         <ElTabPane name="published">
           <template #label
-            >已发布 <span class="tab-count">{{ publishedCount }}</span></template
+            >{{ uiText('已发布') }} <span class="tab-count">{{ publishedCount }}</span></template
           >
         </ElTabPane>
       </ElTabs>
 
       <div class="filter-row">
-        <div class="category-tabs" role="tablist" aria-label="藏品分类">
+        <div class="category-tabs" role="tablist" :aria-label="uiText('藏品分类')">
           <button
             v-for="category in categories"
             :key="category"
@@ -40,22 +42,22 @@
             type="button"
             @click="activeCategory = category"
           >
-            {{ category }} <span>{{ categoryCount(category) }}</span>
+            {{ uiText(category) }} <span>{{ categoryCount(category) }}</span>
           </button>
         </div>
         <div class="filters">
-          <ElInput v-model="keyword" clearable placeholder="搜索名称、编号、材质或描述">
+          <ElInput v-model="keyword" clearable :placeholder="uiText('搜索名称、编号、材质或描述')">
             <template #prefix><ArtSvgIcon icon="ri:search-line" /></template>
           </ElInput>
-          <ElSelect v-model="periodFilter" clearable placeholder="全部年代">
+          <ElSelect v-model="periodFilter" clearable :placeholder="uiText('全部年代')">
             <ElOption
               v-for="period in availablePeriods"
               :key="period"
-              :label="period"
+              :label="uiText(period)"
               :value="period"
             />
           </ElSelect>
-          <ElSelect v-model="museumFilter" clearable placeholder="全部单位">
+          <ElSelect v-model="museumFilter" clearable :placeholder="uiText('全部单位')">
             <ElOption
               v-for="museum in availableMuseums"
               :key="museum"
@@ -63,34 +65,34 @@
               :value="museum"
             />
           </ElSelect>
-          <ElSelect v-model="modelFilter" placeholder="全部资源">
-            <ElOption label="全部资源" value="all" />
-            <ElOption label="包含 3D" value="3d" />
-            <ElOption label="仅图片" value="image" />
+          <ElSelect v-model="modelFilter" :placeholder="uiText('全部资源')">
+            <ElOption :label="uiText('全部资源')" value="all" />
+            <ElOption :label="uiText('包含 3D')" value="3d" />
+            <ElOption :label="uiText('仅图片')" value="image" />
           </ElSelect>
           <VectorStatusFilter v-model="vectorFilter" />
           <ElSelect
             v-model="sortMode"
-            aria-label="藏品排序"
+            :aria-label="uiText('藏品排序')"
             :disabled="sorting || collectionDragging"
           >
-            <ElOption label="自定义排序" value="custom" />
-            <ElOption label="更新排序" value="updated" />
-            <ElOption label="上传排序" value="created" />
+            <ElOption :label="uiText('自定义排序')" value="custom" />
+            <ElOption :label="uiText('更新排序')" value="updated" />
+            <ElOption :label="uiText('上传排序')" value="created" />
           </ElSelect>
         </div>
       </div>
     </ElCard>
 
     <div class="result-meta">
-      <span>共 {{ filteredCollections.length }} 件藏品</span>
+      <span>{{ uiText('共 {0} 件藏品', filteredCollections.length) }}</span>
       <small>{{
         sortMode === 'custom'
-          ? '自定义排序：可拖动卡片右下角调整顺序，藏宝优先'
-          : '仅调整后台查看顺序，不改变客户端排序；切回自定义排序后可拖拽'
+          ? uiText('自定义排序：可拖动卡片右下角调整顺序，藏宝优先')
+          : uiText('仅调整后台查看顺序，不改变客户端排序；切回自定义排序后可拖拽')
       }}</small>
       <ElButton text :disabled="sorting || collectionDragging" @click="loadCollections"
-        ><ArtSvgIcon icon="ri:refresh-line" />刷新</ElButton
+        ><ArtSvgIcon icon="ri:refresh-line" />{{ uiText('刷新') }}</ElButton
       >
     </div>
 
@@ -135,7 +137,7 @@
             class="cover-wrap"
             role="button"
             tabindex="0"
-            :aria-label="`查看${item.title}详情`"
+            :aria-label="uiText('查看{0}详情', item.title)"
             @click="openDetail(item)"
             @keydown.enter="openDetail(item)"
             @keydown.space.prevent="openDetail(item)"
@@ -145,14 +147,14 @@
                 ><div class="image-state"><ArtSvgIcon icon="ri:image-line" /></div
               ></template>
             </ElImage>
-            <span class="category-badge">{{ item.category }}</span>
+            <span class="category-badge">{{ uiText(item.category) }}</span>
             <ElTag
               v-if="item.treasured"
               style="position: absolute; bottom: 12px; left: 12px"
               type="warning"
-              >藏宝 · 自动下载</ElTag
+              >{{ uiText('藏宝 · 自动下载') }}</ElTag
             >
-            <span v-if="item.hasModel" class="model-badge" title="包含 3D 模型">
+            <span v-if="item.hasModel" class="model-badge" :title="uiText('包含 3D 模型')">
               <ArtSvgIcon icon="ri:box-3-line" />
             </span>
           </div>
@@ -164,29 +166,37 @@
                 @command="(command: string) => handleCommand(command, item)"
                 @click.stop
               >
-                <ElButton text circle aria-label="藏品操作"
+                <ElButton text circle :aria-label="uiText('藏品操作')"
                   ><ArtSvgIcon icon="ri:more-2-fill"
                 /></ElButton>
                 <template #dropdown>
                   <ElDropdownMenu>
-                    <ElDropdownItem command="detail">查看详情</ElDropdownItem>
-                    <ElDropdownItem command="edit">编辑资料</ElDropdownItem>
+                    <ElDropdownItem command="detail">{{ uiText('查看详情') }}</ElDropdownItem>
+                    <ElDropdownItem command="edit">{{ uiText('编辑资料') }}</ElDropdownItem>
                     <ElDropdownItem :command="item.published ? 'unpublish' : 'publish'">
-                      {{ item.published ? '下架藏品' : '发布藏品' }}
+                      {{ item.published ? uiText('下架藏品') : uiText('发布藏品') }}
                     </ElDropdownItem>
                     <ElDropdownItem command="treasure">{{
-                      item.treasured ? '取消藏宝' : '设为藏宝'
+                      item.treasured ? uiText('取消藏宝') : uiText('设为藏宝')
                     }}</ElDropdownItem>
                     <ElDropdownItem divided command="delete"
-                      ><span class="danger-action">删除</span></ElDropdownItem
+                      ><span class="danger-action">{{ uiText('删除') }}</span></ElDropdownItem
                     >
                   </ElDropdownMenu>
                 </template>
               </ElDropdown>
             </div>
             <div class="metadata">
-              <span><ArtSvgIcon icon="ri:time-line" />{{ item.period || '年代未填写' }}</span>
-              <span><ArtSvgIcon icon="ri:government-line" />{{ item.museum || '单位未填写' }}</span>
+              <span
+                ><ArtSvgIcon icon="ri:time-line" />{{
+                  uiText(item.period) || uiText('年代未填写')
+                }}</span
+              >
+              <span
+                ><ArtSvgIcon icon="ri:government-line" />{{
+                  item.museum || uiText('单位未填写')
+                }}</span
+              >
             </div>
             <p class="description" :title="plainDescription(item.description)">
               {{ plainDescription(item.description) }}
@@ -194,15 +204,19 @@
             <div class="card-footer"
               ><span>{{ item.material }}</span
               ><ElTag v-if="item.printable" type="success" size="small"
-                ><ArtSvgIcon icon="ri:printer-line" />可打印</ElTag
+                ><ArtSvgIcon icon="ri:printer-line" />{{ uiText('可打印') }}</ElTag
               ><span>{{ item.level }}</span>
               <VectorStateBadge :state="collectionState(item)" />
               <button
                 class="collection-drag-handle"
                 type="button"
                 :disabled="sortMode !== 'custom' || sorting"
-                :aria-label="`拖拽调整${item.title}顺序`"
-                :title="sortMode === 'custom' ? '拖拽调整顺序' : '切换到自定义排序后可拖拽'"
+                :aria-label="uiText('拖拽调整{0}顺序', item.title)"
+                :title="
+                  sortMode === 'custom'
+                    ? uiText('拖拽调整顺序')
+                    : uiText('切换到自定义排序后可拖拽')
+                "
                 @click.stop
                 ><ArtSvgIcon icon="ri:drag-move-2-line"
               /></button>
@@ -211,76 +225,92 @@
         </ElCard>
       </TransitionGroup>
     </VueDraggable>
-    <ElEmpty v-else-if="!loading" description="没有找到符合条件的藏品">
-      <ElButton v-if="collections.length" type="primary" @click="resetFilters">清除筛选</ElButton>
-      <ElButton v-else type="primary" @click="importVisible = true">导入第一件藏品</ElButton>
+    <ElEmpty v-else-if="!loading" :description="uiText('没有找到符合条件的藏品')">
+      <ElButton v-if="collections.length" type="primary" @click="resetFilters">{{
+        uiText('清除筛选')
+      }}</ElButton>
+      <ElButton v-else type="primary" @click="importVisible = true">{{
+        uiText('导入第一件藏品')
+      }}</ElButton>
     </ElEmpty>
 
     <ElDrawer
       v-model="detailVisible"
-      :title="activeCollection?.title || '藏品详情'"
+      :title="activeCollection?.title || uiText('藏品详情')"
       size="min(980px, 96vw)"
       class="collection-detail-drawer"
     >
       <template v-if="activeCollection">
         <ElTag :type="activeCollection.published ? 'success' : 'info'">
-          {{ activeCollection.published ? '已发布 · 客户端可见' : '未发布 · 客户端不可见' }}
+          {{
+            activeCollection.published
+              ? uiText('已发布 · 客户端可见')
+              : uiText('未发布 · 客户端不可见')
+          }}
         </ElTag>
 
         <section class="detail-block">
-          <ElButton @click="verifySource(activeCollection.id)">验证问答来源</ElButton>
+          <ElButton @click="verifySource(activeCollection.id)">{{
+            uiText('验证问答来源')
+          }}</ElButton>
           <p v-if="sourceCheck?.id === activeCollection.id" style="white-space: pre-wrap">{{
             sourceCheck.text
           }}</p>
         </section>
         <section class="detail-block">
           <div class="detail-title"
-            ><h3>3D 资源</h3><span>{{ activeCollection.modelName || '暂无模型' }}</span></div
+            ><h3>{{ uiText('3D 资源') }}</h3
+            ><span>{{ activeCollection.modelName || uiText('暂无模型') }}</span></div
           >
           <div v-if="activeCollection.hasModel" class="model-preview">
             <ArtSvgIcon icon="ri:box-3-line" />
             <div
               ><strong>{{ activeCollection.modelName }}</strong
-              ><p>GLB 三维模型</p></div
+              ><p>{{ uiText('GLB 三维模型') }}</p></div
             >
             <ElLink
               v-if="activeCollection.modelUrl"
               :href="activeCollection.modelUrl"
               target="_blank"
               type="primary"
-              >打开资源</ElLink
+              >{{ uiText('打开资源') }}</ElLink
             >
           </div>
-          <ElEmpty v-else description="该藏品暂未配置 3D 模型" :image-size="64" />
+          <ElEmpty v-else :description="uiText('该藏品暂未配置 3D 模型')" :image-size="64" />
         </section>
 
         <section class="detail-block">
           <div class="detail-title"
-            ><h3>3D 打印</h3
+            ><h3>{{ uiText('3D 打印') }}</h3
             ><ElTag :type="activeCollection.printable ? 'success' : 'info'">{{
-              activeCollection.printable ? '可打印' : '未配置打印文件'
+              activeCollection.printable ? uiText('可打印') : uiText('未配置打印文件')
             }}</ElTag></div
           >
           <div v-if="activeCollection.printable" class="model-preview">
             <ArtSvgIcon icon="ri:printer-line" />
             <div
               ><strong>{{ activeCollection.gcodeName }}</strong
-              ><p>G-code 打印文件</p></div
+              ><p>{{ uiText('G-code 打印文件') }}</p></div
             >
             <ElLink
               v-if="activeCollection.gcodeUrl"
               :href="activeCollection.gcodeUrl"
               target="_blank"
               type="primary"
-              >下载打印文件</ElLink
+              >{{ uiText('下载打印文件') }}</ElLink
             >
           </div>
-          <ElEmpty v-else description="上传 G-code 文件后，该藏品将显示可打印" :image-size="64" />
+          <ElEmpty
+            v-else
+            :description="uiText('上传 G-code 文件后，该藏品将显示可打印')"
+            :image-size="64"
+          />
         </section>
 
         <section class="detail-block">
           <div class="detail-title"
-            ><h3>藏品图集</h3><span>共 {{ activeCollection.gallery.length }} 张</span></div
+            ><h3>{{ uiText('藏品图集') }}</h3
+            ><span>{{ uiText('共 {0} 张', activeCollection.gallery.length) }}</span></div
           >
           <div class="detail-gallery">
             <div
@@ -303,26 +333,33 @@
         </section>
 
         <section class="detail-block">
-          <div class="detail-title"><h3>藏品参数</h3><span>来源于藏品资料</span></div>
+          <div class="detail-title"
+            ><h3>{{ uiText('藏品参数') }}</h3
+            ><span>{{ uiText('来源于藏品资料') }}</span></div
+          >
           <ElDescriptions class="collection-parameters" :column="2" label-width="120px" border>
-            <ElDescriptionsItem label="藏品编号">{{ activeCollection.id }}</ElDescriptionsItem>
-            <ElDescriptionsItem label="文物级别">{{
-              activeCollection.level || '未填写'
+            <ElDescriptionsItem :label="uiText('藏品编号')">{{
+              activeCollection.id
             }}</ElDescriptionsItem>
-            <ElDescriptionsItem label="年代">{{
-              activeCollection.period || '未填写'
+            <ElDescriptionsItem :label="uiText('文物级别')">{{
+              activeCollection.level || uiText('未填写')
             }}</ElDescriptionsItem>
-            <ElDescriptionsItem label="分类">{{ activeCollection.category }}</ElDescriptionsItem>
-            <ElDescriptionsItem label="材质">{{
-              activeCollection.material || '未填写'
+            <ElDescriptionsItem :label="uiText('年代')">{{
+              uiText(activeCollection.period) || uiText('未填写')
             }}</ElDescriptionsItem>
-            <ElDescriptionsItem label="馆藏单位">{{
-              activeCollection.museum || '未填写'
+            <ElDescriptionsItem :label="uiText('分类')">{{
+              uiText(activeCollection.category)
             }}</ElDescriptionsItem>
-            <ElDescriptionsItem label="尺寸" :span="2">{{
-              activeCollection.dimensions || '未填写'
+            <ElDescriptionsItem :label="uiText('材质')">{{
+              activeCollection.material || uiText('未填写')
             }}</ElDescriptionsItem>
-            <ElDescriptionsItem label="文物介绍" :span="2">
+            <ElDescriptionsItem :label="uiText('馆藏单位')">{{
+              activeCollection.museum || uiText('未填写')
+            }}</ElDescriptionsItem>
+            <ElDescriptionsItem :label="uiText('尺寸')" :span="2">{{
+              activeCollection.dimensions || uiText('未填写')
+            }}</ElDescriptionsItem>
+            <ElDescriptionsItem :label="uiText('文物介绍')" :span="2">
               <div
                 class="markdown-preview"
                 v-html="renderMarkdown(activeCollection.description)"
@@ -333,16 +370,16 @@
         </section>
       </template>
       <template #footer>
-        <ElButton @click="detailVisible = false">关闭</ElButton>
-        <ElButton type="primary" @click="activeCollection && openEditor(activeCollection)"
-          >编辑资料</ElButton
-        >
+        <ElButton @click="detailVisible = false">{{ uiText('关闭') }}</ElButton>
+        <ElButton type="primary" @click="activeCollection && openEditor(activeCollection)">{{
+          uiText('编辑资料')
+        }}</ElButton>
       </template>
     </ElDrawer>
 
     <ElDialog
       v-model="importVisible"
-      title="导入藏品资料包"
+      :title="uiText('导入藏品资料包')"
       width="min(560px, 92vw)"
       align-center
       :close-on-click-modal="false"
@@ -358,31 +395,36 @@
         :on-change="handlePackageChange"
       >
         <ArtSvgIcon icon="ri:folder-zip-line" class="upload-icon" />
-        <div class="el-upload__text">将 DMC 资源包拖到此处，或 <em>点击选择</em></div>
+        <div class="el-upload__text"
+          >{{ uiText('将 DMC 资源包拖到此处，或') }} <em>{{ uiText('点击选择') }}</em></div
+        >
         <template #tip>
-          <p class="upload-tip"
-            >仅支持以 {{ COLLECTION_PACKAGE_PREFIX }} 开头的
-            {{ COLLECTION_PACKAGE_SCHEMA_VERSION }} 版资源包。</p
-          >
+          <p class="upload-tip">{{
+            uiText(
+              '仅支持以 {0} 开头的 {1} 版资源包。',
+              COLLECTION_PACKAGE_PREFIX,
+              COLLECTION_PACKAGE_SCHEMA_VERSION
+            )
+          }}</p>
         </template>
       </ElUpload>
       <ElAlert
         v-if="selectedPackage"
         :title="selectedPackage.name"
-        description="后端将校验清单并安全解压；导入后默认为未发布。"
+        :description="uiText('后端将校验清单并安全解压；导入后默认为未发布。')"
         type="success"
         :closable="false"
         show-icon
       />
       <template #footer>
-        <ElButton @click="importVisible = false">取消</ElButton>
+        <ElButton @click="importVisible = false">{{ uiText('取消') }}</ElButton>
         <ElButton
           type="primary"
           :loading="packageImporting"
           :disabled="!selectedPackage"
           @click="confirmImport"
         >
-          开始导入
+          {{ uiText('开始导入') }}
         </ElButton>
       </template>
     </ElDialog>
@@ -407,6 +449,7 @@
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { apiServerRequest } from '@/api/auth'
   import VectorStateBadge from '../../ai/shared/VectorStateBadge.vue'
   import VectorStatusFilter from '../../ai/shared/VectorStatusFilter.vue'
@@ -461,7 +504,7 @@
     try {
       ordered = mergeCollectionOrder(previous, filteredCollections.value, next)
     } catch {
-      ElMessage.warning('列表已变化，请刷新后重新排序')
+      ElMessage.warning(uiText('列表已变化，请刷新后重新排序'))
       return
     }
     const ids = ordered.map((item) => item.id)
@@ -470,10 +513,10 @@
     sorting.value = true
     try {
       collections.value = await reorderCollections(ids)
-      ElMessage.success('排序已保存')
+      ElMessage.success(uiText('排序已保存'))
     } catch (error) {
       collections.value = previous
-      ElMessage.error(error instanceof Error ? error.message : '排序保存失败')
+      ElMessage.error(error instanceof Error ? error.message : uiText('排序保存失败'))
     } finally {
       sorting.value = false
     }
@@ -495,11 +538,11 @@
       sourceCheck.value = {
         id,
         text: data.published
-          ? `当前可引用 · 版本 ${data.revision}\n${data.excerpt}`
-          : '当前未发布，数字人无法引用该藏品。'
+          ? uiText('当前可引用 · 版本 {0}\n{1}', data.revision, data.excerpt)
+          : uiText('当前未发布，数字人无法引用该藏品。')
       }
     } catch {
-      sourceCheck.value = { id, text: '读取失败，请重试。' }
+      sourceCheck.value = { id, text: uiText('读取失败，请重试。') }
     }
   }
   const importVisible = ref(false)
@@ -564,15 +607,19 @@
   const collectionMenuItems = computed<MenuItemType[]>(() => {
     const item = collections.value.find((entry) => entry.id === contextCollectionId.value)
     return [
-      { key: 'detail', label: '查看详情', icon: 'ri:eye-line' },
-      { key: 'edit', label: '编辑资料', icon: 'ri:edit-line' },
+      { key: 'detail', label: uiText('查看详情'), icon: 'ri:eye-line' },
+      { key: 'edit', label: uiText('编辑资料'), icon: 'ri:edit-line' },
       {
         key: item?.published ? 'unpublish' : 'publish',
-        label: item?.published ? '下架藏品' : '发布藏品',
+        label: item?.published ? uiText('下架藏品') : uiText('发布藏品'),
         icon: 'ri:send-plane-line'
       },
-      { key: 'treasure', label: item?.treasured ? '取消藏宝' : '设为藏宝', icon: 'ri:star-line' },
-      { key: 'delete', label: '删除藏品', icon: 'ri:delete-bin-line', showLine: true }
+      {
+        key: 'treasure',
+        label: item?.treasured ? uiText('取消藏宝') : uiText('设为藏宝'),
+        icon: 'ri:star-line'
+      },
+      { key: 'delete', label: uiText('删除藏品'), icon: 'ri:delete-bin-line', showLine: true }
     ]
   })
 
@@ -590,14 +637,15 @@
       const { data } = await apiServerRequest.post<{ pending: number }>(
         '/content-vectors/collections/vectorize'
       )
-      if (data.pending) ElMessage.success(`已提交 ${data.pending} 件已发布藏品，进度会自动更新`)
-      else ElMessage.info('当前没有需要向量化的已发布藏品')
+      if (data.pending)
+        ElMessage.success(uiText('已提交 {0} 件已发布藏品，进度会自动更新', data.pending))
+      else ElMessage.info(uiText('当前没有需要向量化的已发布藏品'))
       await refreshProgress()
     } catch (error) {
       ElMessage.error(
         isAxiosError(error) && typeof error.response?.data?.message === 'string'
           ? error.response.data.message
-          : '提交向量化失败，请重试'
+          : uiText('提交向量化失败，请重试')
       )
     } finally {
       vectorSubmitting.value = false
@@ -619,40 +667,44 @@
   }
   function collectionState(item: CollectionItem) {
     if (!item.published)
-      return { status: 'skipped' as const, label: '未发布 · 跳过', type: 'info' as const }
+      return { status: 'skipped' as const, label: uiText('未发布 · 跳过'), type: 'info' as const }
     if (progressFailed.value)
-      return { status: 'unavailable' as const, label: '状态读取失败', type: 'danger' as const }
+      return {
+        status: 'unavailable' as const,
+        label: uiText('状态读取失败'),
+        type: 'danger' as const
+      }
     if (!progress.value)
-      return { status: 'loading' as const, label: '读取状态中', type: 'info' as const }
+      return { status: 'loading' as const, label: uiText('读取状态中'), type: 'info' as const }
     const row = progress.value.get(item.id)
     if (!modelConfigured.value)
       return {
         status: 'pending' as const,
-        label: '未向量化',
+        label: uiText('未向量化'),
         type: 'info' as const,
-        detail: '请先配置向量模型'
+        detail: uiText('请先配置向量模型')
       }
     if (row?.failure)
       return {
         status: 'failed' as const,
-        label: '向量化失败',
+        label: uiText('向量化失败'),
         type: 'danger' as const,
         detail: row.failure
       }
     if (row?.total && row.ready === row.total)
       return {
         status: 'ready' as const,
-        label: '已向量化',
+        label: uiText('已向量化'),
         type: 'success' as const,
-        detail: row.ready + ' 个片段已就绪'
+        detail: uiText('{0} 个片段已就绪', row.ready)
       }
     if (row?.ready)
       return {
         status: 'processing' as const,
-        label: '向量化中 ' + row.ready + '/' + row.total,
+        label: uiText('向量化中 {0}/{1}', row.ready, row.total),
         type: 'warning' as const
       }
-    return { status: 'pending' as const, label: '等待向量化', type: 'warning' as const }
+    return { status: 'pending' as const, label: uiText('等待向量化'), type: 'warning' as const }
   }
   function startProgress() {
     progressTimer ??= setInterval(() => {
@@ -679,7 +731,7 @@
           (item) => item.id === activeCollection.value?.id
         )
     } catch (error) {
-      ElMessage.error(error instanceof Error ? error.message : '藏品加载失败')
+      ElMessage.error(error instanceof Error ? error.message : uiText('藏品加载失败'))
     } finally {
       loading.value = false
     }
@@ -717,8 +769,8 @@
     if (!published) {
       try {
         await ElMessageBox.confirm(
-          `下架后，客户端即使已下载也不能展示“${item.title}”。确定继续吗？`,
-          '下架藏品',
+          uiText('下架后，客户端即使已下载也不能展示“{0}”。确定继续吗？', item.title),
+          uiText('下架藏品'),
           { type: 'warning' }
         )
       } catch {
@@ -729,20 +781,24 @@
     Object.assign(item, updated)
     await loadCollections()
     publishStatusTab.value = published ? 'published' : 'unpublished'
-    ElMessage.success(published ? '藏品已发布' : '藏品已下架')
+    ElMessage.success(published ? uiText('藏品已发布') : uiText('藏品已下架'))
   }
 
   async function removeCollection(item: CollectionItem) {
     try {
-      await ElMessageBox.confirm(`确定删除“${item.title}”及其全部资源吗？`, '删除藏品', {
-        type: 'warning'
-      })
+      await ElMessageBox.confirm(
+        uiText('确定删除“{0}”及其全部资源吗？', item.title),
+        uiText('删除藏品'),
+        {
+          type: 'warning'
+        }
+      )
       await deleteCollectionRequest(item.id)
       collections.value = collections.value.filter((entry) => entry.id !== item.id)
       detailVisible.value = false
-      ElMessage.success('藏品已删除')
+      ElMessage.success(uiText('藏品已删除'))
     } catch (error) {
-      if (error instanceof Error) ElMessage.error(error.message || '藏品删除失败')
+      if (error instanceof Error) ElMessage.error(error.message || uiText('藏品删除失败'))
     }
   }
 
@@ -777,7 +833,7 @@
       !file.name.toLowerCase().endsWith('.zip')
     ) {
       importUploadKey.value += 1
-      ElMessage.error(`请上传以 ${COLLECTION_PACKAGE_PREFIX} 开头的 ZIP 资源包`)
+      ElMessage.error(uiText('请上传以 {0} 开头的 ZIP 资源包', COLLECTION_PACKAGE_PREFIX))
       return
     }
     selectedPackage.value = file
@@ -798,14 +854,14 @@
       if (index >= 0) collections.value.splice(index, 1, imported)
       else collections.value.unshift(imported)
       importVisible.value = false
-      ElMessage.success('资源包已导入，正在打开编辑页面')
+      ElMessage.success(uiText('资源包已导入，正在打开编辑页面'))
       await router.push({
         name: 'CollectEditor',
         params: { id: imported.id },
         query: { imported: '1' }
       })
     } catch (error) {
-      ElMessage.error(error instanceof Error ? error.message : '资源包导入失败')
+      ElMessage.error(error instanceof Error ? error.message : uiText('资源包导入失败'))
     } finally {
       packageImporting.value = false
     }

@@ -1,7 +1,7 @@
 <template>
   <ElDialog
     v-model="visible"
-    :title="row ? '编辑学校' : '新增学校'"
+    :title="row ? uiText('编辑学校') : uiText('新增学校')"
     width="560px"
     align-center
     :close-on-click-modal="false"
@@ -10,41 +10,50 @@
     @closed="reset"
   >
     <ElForm ref="formRef" :model="form" :rules="rules" label-width="100px">
-      <ElFormItem label="学校名称" prop="name"
-        ><ElInput v-model.trim="form.name" :maxlength="100" placeholder="请输入学校名称"
+      <ElFormItem :label="uiText('学校名称')" prop="name"
+        ><ElInput v-model.trim="form.name" :maxlength="100" :placeholder="uiText('请输入学校名称')"
       /></ElFormItem>
-      <ElFormItem label="学校编码" prop="code"
-        ><ElInput v-model.trim="form.code" :maxlength="32" placeholder="请输入学校编码"
+      <ElFormItem :label="uiText('学校编码')" prop="code"
+        ><ElInput v-model.trim="form.code" :maxlength="32" :placeholder="uiText('请输入学校编码')"
       /></ElFormItem>
-      <ElFormItem label="所在地区" prop="region"
-        ><ElInput v-model.trim="form.region" :maxlength="60" placeholder="请输入所在地区"
+      <ElFormItem :label="uiText('所在地区')" prop="region"
+        ><ElInput
+          v-model.trim="form.region"
+          :maxlength="60"
+          :placeholder="uiText('请输入所在地区')"
       /></ElFormItem>
-      <ElFormItem label="学校地址" prop="address"
-        ><ElInput v-model.trim="form.address" :maxlength="200" placeholder="请输入学校地址"
+      <ElFormItem :label="uiText('学校地址')" prop="address"
+        ><ElInput
+          v-model.trim="form.address"
+          :maxlength="200"
+          :placeholder="uiText('请输入学校地址')"
       /></ElFormItem>
-      <ElFormItem label="状态" prop="status"
+      <ElFormItem :label="uiText('状态')" prop="status"
         ><ElRadioGroup v-model="form.status"
-          ><ElRadio value="enabled">启用</ElRadio
-          ><ElRadio value="disabled">停用</ElRadio></ElRadioGroup
+          ><ElRadio value="enabled">{{ uiText('启用') }}</ElRadio
+          ><ElRadio value="disabled">{{ uiText('停用') }}</ElRadio></ElRadioGroup
         ></ElFormItem
       >
-      <ElFormItem label="备注" prop="remark"
+      <ElFormItem :label="uiText('备注')" prop="remark"
         ><ElInput
           v-model.trim="form.remark"
           type="textarea"
           :rows="3"
           :maxlength="300"
           show-word-limit
-          placeholder="请输入备注（选填）"
+          :placeholder="uiText('请输入备注（选填）')"
       /></ElFormItem>
     </ElForm>
     <template #footer
-      ><ElButton :disabled="loading" @click="visible = false">取消</ElButton
-      ><ElButton type="primary" :loading="loading" @click="submit">保存</ElButton></template
+      ><ElButton :disabled="loading" @click="visible = false">{{ uiText('取消') }}</ElButton
+      ><ElButton type="primary" :loading="loading" @click="submit">{{
+        uiText('保存')
+      }}</ElButton></template
     >
   </ElDialog>
 </template>
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import { type FormInstance, type FormRules } from 'element-plus'
   import { type School, type SchoolMutation } from '../../shared/school-data'
   const props = defineProps<{ row?: School; loading?: boolean }>()
@@ -62,14 +71,20 @@
   })
   const form = reactive<Payload>(emptyForm())
   const rules: FormRules = {
-    name: [{ required: true, whitespace: true, message: '请输入学校名称', trigger: 'blur' }],
-    region: [{ required: true, whitespace: true, message: '请输入所在地区', trigger: 'blur' }],
-    address: [{ required: true, whitespace: true, message: '请输入学校地址', trigger: 'blur' }],
+    name: [
+      { required: true, whitespace: true, message: uiText('请输入学校名称'), trigger: 'blur' }
+    ],
+    region: [
+      { required: true, whitespace: true, message: uiText('请输入所在地区'), trigger: 'blur' }
+    ],
+    address: [
+      { required: true, whitespace: true, message: uiText('请输入学校地址'), trigger: 'blur' }
+    ],
     code: [
-      { required: true, message: '请输入学校编码', trigger: 'blur' },
+      { required: true, message: uiText('请输入学校编码'), trigger: 'blur' },
       {
         pattern: /^[a-zA-Z0-9_-]{2,32}$/,
-        message: '请输入 2–32 位字母、数字、下划线或短横线',
+        message: uiText('请输入 2–32 位字母、数字、下划线或短横线'),
         trigger: 'blur'
       }
     ]

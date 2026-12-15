@@ -8,13 +8,14 @@
       @change="handleFileChange"
     >
       <ElButton type="primary" v-ripple>
-        <slot>导入 Excel</slot>
+        <slot>{{ uiText('导入 Excel') }}</slot>
       </ElButton>
     </ElUpload>
   </div>
 </template>
 
 <script setup lang="ts">
+  import { uiText } from '@/locales/labels'
   import * as XLSX from 'xlsx'
   import type { UploadFile } from 'element-plus'
 
