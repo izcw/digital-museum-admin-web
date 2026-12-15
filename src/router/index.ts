@@ -21,6 +21,19 @@ export function initRouter(app: App<Element>): void {
     if (!to.path.startsWith('/ai/')) return
     const user = useUserStore().getUserInfo
     if (
+      user.buttons?.some((p) =>
+        ['*', 'menu:ai-digital-list', 'menu:ai-model-llm', 'menu:ai-model-tts'].includes(p)
+      )
+    ) {
+      try {
+        const { loadModelCatalog } = await import('@/views/ai/shared/ai-store')
+        await loadModelCatalog(user.schoolId ?? 0)
+      } catch (error) {
+        ElMessage.error(error instanceof Error ? error.message : '无法加载数据库模型配置')
+        return false
+      }
+    }
+    if (
       !to.path.startsWith('/ai/digital') &&
       !user.buttons?.some(
         (permission) => permission === '*' || permission === 'menu:ai-digital-list'

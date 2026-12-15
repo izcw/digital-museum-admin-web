@@ -1,6 +1,6 @@
 import { isAxiosError } from 'axios'
 import { apiServerRequest } from './auth'
-import type { LlmModelMutation } from '@/views/ai/llm/types'
+import type { LlmModel, LlmModelMutation } from '@/views/ai/llm/types'
 
 export interface ConnectionResult {
   ok: boolean
@@ -41,7 +41,7 @@ export async function generateVoicePreview(
       {
         baseUrl: row.baseUrl,
         model: row.model,
-        credentialToken: row.credentialToken,
+        id: (row as Partial<LlmModel>).id,
         voiceId,
         text,
         language,
@@ -68,7 +68,7 @@ export async function fetchModelVoices(row: LlmModelMutation): Promise<VoiceCata
   try {
     const { data } = await apiServerRequest.post<VoiceCatalog>(
       '/ai-models/tts/voices',
-      { baseUrl: row.baseUrl, model: row.model, credentialToken: row.credentialToken },
+      { baseUrl: row.baseUrl, model: row.model, id: (row as Partial<LlmModel>).id },
       { timeout: 15000 }
     )
     catalog = data
@@ -89,15 +89,17 @@ function failure(error: unknown) {
   return typeof msg === 'string' ? msg : '管理服务未能完成请求，请检查网络和登录状态。'
 }
 
-export async function saveModelCredential(row: LlmModelMutation) {
+export async function requestModelCatalog(body: Record<string, unknown>) {
   try {
-    const { data } = await apiServerRequest.post<{ maskedKey: string; credentialToken: string }>(
-      '/ai-models/' + row.purpose + '/credential',
-      { apiKey: row.apiKey, baseUrl: row.baseUrl },
-      { timeout: 10000 }
-    )
-    if (!data?.credentialToken || !data.maskedKey) throw new Error('密钥保存失败')
-    return { credentialToken: data.credentialToken, maskedKey: data.maskedKey }
+    const { data } = await apiServerRequest.post<{
+      models: LlmModel[]
+      revision: number
+      pending: number[]
+      allowed: string[]
+      savedId?: number
+    }>('/ai-models/all/catalog', body, { timeout: 15000 })
+    if (!Array.isArray(data?.models) || !Number.isInteger(data.revision)) throw new Error()
+    return data
   } catch (error) {
     throw new Error(failure(error))
   }
@@ -113,7 +115,7 @@ export async function testModelConnection(row: LlmModelMutation): Promise<Connec
         model: row.model.trim(),
         baseUrl: row.baseUrl.trim(),
         apiKey: row.apiKey || undefined,
-        credentialToken: row.credentialToken
+        id: (row as Partial<LlmModel>).id
       },
       { timeout: 21000 }
     )

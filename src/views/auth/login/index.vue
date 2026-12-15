@@ -10,6 +10,12 @@
         <div class="form">
           <h3 class="title">{{ $t('login.title') }}</h3>
           <p class="sub-title">{{ $t('login.subTitle') }}</p>
+          <ElAlert
+            v-if="hasLegacyModelCredentials"
+            type="info"
+            :closable="false"
+            title="此浏览器有待迁移的模型凭据。请用原账号登录，进入模型管理后自动迁移。"
+          />
           <ElForm
             ref="formRef"
             :model="formData"
@@ -79,6 +85,18 @@
   import { ElMessage, ElNotification, type FormInstance, type FormRules } from 'element-plus'
 
   defineOptions({ name: 'Login' })
+
+  const hasLegacyModelCredentials = computed(() => {
+    try {
+      const legacy = JSON.parse(localStorage.getItem('museum-ai-admin-design-v1') || '{}')
+      return (
+        Array.isArray(legacy.models) &&
+        legacy.models.some((model: { credentialToken?: string }) => Boolean(model?.credentialToken))
+      )
+    } catch {
+      return false
+    }
+  })
 
   const { t, locale } = useI18n()
   const formKey = ref(0)

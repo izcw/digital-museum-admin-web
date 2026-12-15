@@ -49,10 +49,15 @@
 <script setup lang="ts">
   import '../shared/scene-store'
   import { ElMessage, ElMessageBox, ElTag, ElButton } from 'element-plus'
-  import { aiState, modelEndpoints, references } from '../shared/ai-store'
+  import {
+    aiState,
+    changeModel,
+    loadModelCatalog,
+    modelEndpoints,
+    references
+  } from '../shared/ai-store'
   import { useTableColumns } from '@/hooks/core/useTableColumns'
   import {
-    saveModelCredential,
     testModelConnection,
     connectionLabel,
     fetchModelVoices,
@@ -74,12 +79,7 @@
   defineOptions({ name: 'AiLlm' })
 
   const props = defineProps<{ tts?: boolean }>()
-  const modelList = computed<LlmModel[]>({
-    get: () => aiState.models,
-    set: (value) => {
-      aiState.models = value as typeof aiState.models
-    }
-  })
+  const modelList = computed<LlmModel[]>(() => aiState.models)
   const searchForm = ref<LlmSearchParams>({})
   const appliedSearch = ref<LlmSearchParams>({})
   const loading = ref(false)
@@ -348,9 +348,15 @@
 
   const refreshData = async () => {
     loading.value = true
-    await nextTick()
-    loading.value = false
-    ElMessage.success('数据已刷新')
+    try {
+      await loadModelCatalog()
+      probes.clear()
+      ElMessage.success('数据已刷新')
+    } catch (error) {
+      ElMessage.error(error instanceof Error ? error.message : '模型刷新失败')
+    } finally {
+      loading.value = false
+    }
   }
 
   const handleSizeChange = (size: number) => {
@@ -390,44 +396,11 @@
       return void ElMessage.warning('默认模型必须启用')
     saving.value = true
     try {
-      if (payload.apiKey) {
-        const credential = await saveModelCredential(payload)
-        payload = { ...payload, ...credential, apiKey: '', apiKeyConfigured: true }
-      } else if (
-        currentModel.value.credentialToken &&
-        new URL(currentModel.value.baseUrl!).hostname !== new URL(payload.baseUrl).hostname
-      ) {
-        return void ElMessage.warning('更换服务主机后请重新填写 API Key')
-      }
-      if (editingId) probes.delete(editingId)
-      const now = new Date().toISOString()
-      if (payload.isDefault) {
-        modelList.value
-          .filter((item) => item.purpose === payload.purpose)
-          .forEach((item) => (item.isDefault = false))
-      }
-      if (editingId === undefined) {
-        const nextId = Math.max(0, ...modelList.value.map((item) => item.id)) + 1
-        modelList.value.unshift({ ...payload, id: nextId, createdAt: now, updatedAt: now })
-        if (props.tts && payload.credentialToken) void syncVoices(modelList.value[0])
-        ElMessage.success('模型新增成功')
-      } else {
-        const index = modelList.value.findIndex((item) => item.id === editingId)
-        if (index >= 0) {
-          modelList.value[index] = {
-            ...modelList.value[index],
-            ...payload,
-            updatedAt: now
-          }
-          if (
-            props.tts &&
-            payload.credentialToken &&
-            payload.credentialToken !== currentModel.value.credentialToken
-          )
-            void syncVoices(modelList.value[index])
-        }
-        ElMessage.success('模型更新成功')
-      }
+      const saved = await changeModel('save', editingId, payload)
+      probes.clear()
+      if (props.tts && saved?.credentialToken && (payload.apiKey || editingId === undefined))
+        void syncVoices(saved)
+      ElMessage.success(editingId === undefined ? '模型新增成功' : '模型更新成功')
       dialogVisible.value = false
       currentModel.value = {}
     } catch (error) {
@@ -447,11 +420,12 @@
         cancelButtonText: '取消',
         type: 'warning'
       })
-      probes.delete(row.id)
-      modelList.value = modelList.value.filter((item) => item.id !== row.id)
+      await changeModel('delete', row.id)
+      probes.clear()
       ElMessage.success('模型删除成功')
     } catch (error) {
-      if (error !== 'cancel' && error !== 'close') throw error
+      if (error !== 'cancel' && error !== 'close')
+        ElMessage.error(error instanceof Error ? error.message : '删除失败')
     }
   }
 </script>

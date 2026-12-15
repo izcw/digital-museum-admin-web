@@ -387,6 +387,23 @@ try {
   /* local preview can run without storage */
 }
 // Replace the previous catalog once. Published versions keep their own dependency snapshots.
+// Keep unversioned, usable models instead of resetting their IDs and credentials.
+if (
+  Array.isArray(saved.models) &&
+  !saved.modelCatalogVersion &&
+  saved.models.some((m) => m.credentialToken || m.apiKey || (m.baseUrl && m.model))
+) {
+  saved.models = saved.models.map((m) => ({
+    ...clone(modelDefaults),
+    ...m,
+    purpose:
+      m.purpose ||
+      ((m as LlmModel & { capabilities?: string[] }).capabilities?.includes('语音合成 TTS')
+        ? 'tts'
+        : 'chat')
+  }))
+  saved.modelCatalogVersion = 1
+}
 const replaceCatalog = Array.isArray(saved.models) && !saved.modelCatalogVersion
 if (replaceCatalog) {
   const lastId = Math.max(4, ...saved.models!.map((m) => m.id))
@@ -492,7 +509,64 @@ if (refreshDialogue) {
   upgradeDialogueDrafts(saved, seeds)
   saved.dialoguePresetVersion = initial.dialoguePresetVersion
 }
-export const aiState = reactive({ ...initial, ...saved })
+// Retain only unacknowledged browser imports.
+let legacyModels = saved.models ? clone(saved.models) : undefined
+export const aiState = reactive({ ...initial, ...saved, models: clone(initialModels) })
+let catalogRevision = 0
+let catalogScope: number | undefined
+
+export async function loadModelCatalog(scope = catalogScope) {
+  if (scope === undefined) throw new Error('请先加载模型目录')
+  const { requestModelCatalog } = await import('@/api/ai-models')
+  const { ownsLegacyGuideData } = await import('@/api/guide-drafts')
+  let legacy = false
+  try {
+    legacy = !!legacyModels && ownsLegacyGuideData(scope)
+  } catch {
+    // Storage restrictions must not prevent database access.
+  }
+  const data = await requestModelCatalog({
+    action: 'load',
+    scope,
+    legacy,
+    models: legacy ? legacyModels : initialModels
+  })
+  if (scope === catalogScope && data.revision < catalogRevision) return
+  catalogRevision = data.revision
+  catalogScope = scope
+  if (legacy && legacyModels) {
+    legacyModels = legacyModels.filter(
+      (m) => !data.allowed.includes(m.purpose || '') || data.pending.includes(m.id)
+    )
+    if (!legacyModels.length) legacyModels = undefined
+    if (data.pending.length) {
+      const { ElMessage } = await import('element-plus')
+      ElMessage.warning(
+        '部分旧模型或凭据未迁移，已保留浏览器副本。请用原账号核对模型 ID ' + data.pending.join('、')
+      )
+    }
+  }
+  aiState.models = data.models
+}
+
+export async function changeModel(
+  action: 'save' | 'delete',
+  id?: number,
+  model?: Partial<LlmModel>
+) {
+  if (catalogScope === undefined) throw new Error('模型目录尚未加载，请刷新后重试')
+  const { requestModelCatalog } = await import('@/api/ai-models')
+  const data = await requestModelCatalog({
+    action,
+    scope: catalogScope,
+    revision: catalogRevision,
+    id,
+    model: model && { ...model, credentialToken: undefined, maskedKey: undefined }
+  })
+  catalogRevision = data.revision
+  aiState.models = data.models
+  return aiState.models.find((m) => m.id === data.savedId)
+}
 const addKnowledgePacks = aiState.knowledgePackVersion < 1
 const addHistoryPack = aiState.knowledgePackVersion < 3
 const addArtifactTopics = aiState.knowledgePackVersion < 4
@@ -929,7 +1003,7 @@ for (const resource of Object.values(aiState.resourcesByBase).flat())
 export function persistAiState() {
   localStorage.setItem(
     storageKey,
-    JSON.stringify(aiState, (key, value) =>
+    JSON.stringify({ ...aiState, models: legacyModels }, (key, value) =>
       key === 'apiKey'
         ? undefined
         : typeof value === 'string' && value.startsWith('blob:')
