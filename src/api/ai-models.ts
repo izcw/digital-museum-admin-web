@@ -130,8 +130,3 @@ export async function testModelConnection(row: LlmModelMutation): Promise<Connec
     return { ok: false, message: failure(error) }
   }
 }
-
-export function connectionLabel(result: ConnectionResult) {
-  const elapsed = result.latencyMs == null ? '' : ' · ' + result.latencyMs + ' ms'
-  return (result.ok ? '成功' : '失败') + elapsed
-}

@@ -48,7 +48,7 @@
 
 <script setup lang="ts">
   import '../shared/scene-store'
-  import { ElMessage, ElMessageBox, ElTag, ElButton } from 'element-plus'
+  import { ElMessage, ElMessageBox, ElButton } from 'element-plus'
   import {
     aiState,
     changeModel,
@@ -57,23 +57,16 @@
     references
   } from '../shared/ai-store'
   import { useTableColumns } from '@/hooks/core/useTableColumns'
+  import { modelColumns } from '../shared/model-columns'
   import {
     testModelConnection,
-    connectionLabel,
     fetchModelVoices,
     type VoiceCatalog,
     type ConnectionResult
   } from '@/api/ai-models'
-  import { formatDateTime } from '@/utils/date'
   import LlmDialog from './components/llm-dialog.vue'
   import LlmSearch from './components/llm-search.vue'
   import VoiceList from './components/voice-list.vue'
-  import {
-    capabilityGroups,
-    capabilityIcons,
-    orderedCapabilities,
-    connectionProtocol
-  } from './types'
   import type { LlmModel, LlmModelMutation, LlmSearchParams } from './types'
 
   defineOptions({ name: 'AiLlm' })
@@ -200,103 +193,14 @@
     { immediate: true }
   )
 
-  function renderTags(tags: string[], withIcons = false) {
-    return tags?.length
-      ? h(
-          'div',
-          { class: 'model-tags' },
-          tags.map((tag) => {
-            const icon = withIcons && capabilityIcons[tag as keyof typeof capabilityIcons]
-            return h(ElTag, { key: tag, size: 'small' }, () =>
-              icon
-                ? h('span', { class: 'capability-tag' }, [
-                    h(icon, { width: 14, height: 14, 'aria-hidden': true }),
-                    tag
-                  ])
-                : tag
-            )
-          })
-        )
-      : '—'
-  }
-
   const { columns, columnChecks } = useTableColumns<LlmModel>(() => [
-    { prop: 'name', label: '配置名称', minWidth: 180, fixed: 'left' },
-    { prop: 'model', label: '模型标识', minWidth: 190 },
-    ...capabilityGroups.map(({ key, label }) => ({
-      prop: key,
-      label,
-      minWidth: 155,
-      formatter: (row: LlmModel) => renderTags(orderedCapabilities(row[key]), true)
-    })),
-    {
-      prop: 'languages',
-      label: '语言标签',
-      minWidth: 170,
-      formatter: (r) => renderTags(r.languages)
-    },
-    {
-      prop: 'provider',
-      label: '连接协议',
-      minWidth: 155,
-      formatter: (r) => connectionProtocol(r.baseUrl) || '—'
-    },
-    {
-      prop: 'apiKeyConfigured',
-      label: '凭据',
-      minWidth: 145,
-      formatter: (r) =>
-        r.maskedKey || (r.apiKey ? '已填写' : r.apiKeyConfigured ? '需重新填写' : '未配置')
-    },
-    { prop: 'isDefault', label: '默认', width: 90, formatter: (r) => (r.isDefault ? '默认' : '—') },
-    {
-      prop: 'status',
-      label: '可用状态',
-      width: 100,
-      formatter: (r) => (r.status === 'enabled' ? '启用' : '停用')
-    },
-    {
-      prop: 'references',
-      label: '引用',
-      width: 90,
-      formatter: (r) =>
-        h(
-          ElButton,
-          {
-            link: true,
-            type: 'primary',
-            onClick: () =>
-              ElMessageBox.alert(references('model', r.id).join('、') || '暂无引用', '引用对象')
-          },
-          () => String(references('model', r.id).length)
-        )
-    },
-    {
-      prop: 'createdAt',
-      label: '创建时间',
-      width: 170,
-      formatter: (r) => formatDateTime(r.createdAt)
-    },
-    {
-      prop: 'updatedAt',
-      label: '更新时间',
-      width: 170,
-      formatter: (r) => formatDateTime(r.updatedAt)
-    },
-    {
-      prop: 'connection',
-      label: '连接状态',
-      width: 130,
-      fixed: 'right',
-      formatter: (r) => {
-        const result = probes.get(r.id)
-        if (!result) return '-'
-        if (result === 'pending') return '测试中…'
-        return h(ElTag, { type: result.ok ? 'success' : 'danger', title: result.message }, () =>
-          connectionLabel(result)
-        )
-      }
-    },
+    ...modelColumns<LlmModel>({
+      references: (row) => {
+        const refs = references('model', row.id)
+        return { count: refs.length, description: refs.join('、') }
+      },
+      connection: (row) => probes.get(row.id)
+    }),
     {
       prop: 'operation',
       label: '操作',
@@ -429,18 +333,3 @@
     }
   }
 </script>
-
-<style scoped>
-  .llm-page :deep(.model-tags) {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-
-  .llm-page :deep(.capability-tag) {
-    display: inline-flex;
-    gap: 4px;
-    align-items: center;
-    vertical-align: middle;
-  }
-</style>

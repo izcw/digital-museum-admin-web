@@ -104,12 +104,8 @@
 </template>
 <script setup lang="ts">
   import { type FormInstance, type FormRules } from 'element-plus'
-  import {
-    connectionLabel,
-    maskModelKey,
-    testModelConnection,
-    type ConnectionResult
-  } from '@/api/ai-models'
+  import { maskModelKey, testModelConnection, type ConnectionResult } from '@/api/ai-models'
+  import { connectionLabel } from '../../shared/model-connection'
   import { Check } from '@element-plus/icons-vue'
   import {
     capabilityGroups,

@@ -36,7 +36,13 @@
         </template>
         <template #operation>
           <ElButton link type="primary" :disabled="busy" @click="edit">编辑</ElButton>
-          <ElButton link :disabled="!configured || busy" @click="test(false)">连接测试</ElButton>
+          <ElButton
+            link
+            :loading="pending === 'row'"
+            :disabled="!configured || busy"
+            @click="test(false)"
+            >连接测试</ElButton
+          >
           <ElButton link :disabled="!configured || busy" @click="retry">重试索引</ElButton>
         </template>
       </ArtTable>
@@ -99,16 +105,30 @@
 <script setup lang="ts">
   import { isAxiosError } from 'axios'
   import { ElMessage } from 'element-plus'
+  import type { ConnectionResult } from '@/api/ai-models'
   import { apiServerRequest } from '@/api/auth'
   import { useTableColumns } from '@/hooks/core/useTableColumns'
+  import { modelColumns, type ModelTableRow } from '../../shared/model-columns'
+  import { connectionLabel } from '../../shared/model-connection'
   defineOptions({ name: 'AiEmbeddingModel' })
   interface ModelRecord {
     endpoint: string
     model: string
     maskedKey: string
+    createdAt: string | null
+    updatedAt: string | null
+    active: boolean
+    knowledgeCount: number
+    collectionCount: number
     total: number
     ready: number
     error: string
+  }
+  type EmbeddingRow = ModelRecord & ModelTableRow
+  interface EmbeddingTest {
+    latencyMs: number
+    dimensions: number
+    similarity: number
   }
   const domestic = 'https://dashscope.aliyuncs.com/compatible-mode/v1/embeddings'
   const international = domestic.replace('dashscope.', 'dashscope-intl.')
@@ -116,8 +136,8 @@
   const loading = ref(false),
     visible = ref(false),
     error = ref(''),
-    feedback = ref(''),
-    lastTest = ref('')
+    feedback = ref('')
+  const lastTest = ref<ConnectionResult>()
   const pending = ref<'' | 'row' | 'draft' | 'save' | 'retry'>('')
   const busy = computed(() => Boolean(pending.value))
   const draft = reactive({ endpoint: domestic, model: 'text-embedding-v4', apiKey: '' })
@@ -158,7 +178,7 @@
     filters.value = { model: '', status: '' }
     applyFilters()
   }
-  const rows = computed(() => {
+  const rows = computed<EmbeddingRow[]>(() => {
     const item = record.value
     if (
       !item ||
@@ -167,26 +187,40 @@
       return []
     if (applied.value.status && applied.value.status !== (configured.value ? 'ready' : 'new'))
       return []
-    return [item]
+    return [
+      {
+        ...item,
+        name: '百炼向量模型',
+        baseUrl: item.endpoint,
+        inputCapabilities: ['文本'],
+        outputCapabilities: ['向量'],
+        languages: [],
+        isDefault: item.active,
+        status: item.active ? 'enabled' : configured.value ? 'pending' : 'unconfigured'
+      }
+    ]
   })
-  const { columns, columnChecks } = useTableColumns<ModelRecord>(() => [
-    { prop: 'model', label: '模型标识', minWidth: 180, fixed: 'left' },
-    {
-      prop: 'endpoint',
-      label: '服务地域',
-      minWidth: 150,
-      formatter: (r) => (r.endpoint === international ? '百炼 · 新加坡' : '百炼 · 北京')
-    },
-    { prop: 'dimensions', label: '向量维度', width: 100, formatter: () => 1024 },
-    { prop: 'configured', label: '配置状态', width: 100, useSlot: true },
-    { prop: 'index', label: '服务端索引', minWidth: 150, useSlot: true },
-    {
-      prop: 'connection',
-      label: '连接测试',
-      minWidth: 160,
-      formatter: () => lastTest.value || '未测试'
-    },
-    { prop: 'operation', label: '操作', width: 215, fixed: 'right', useSlot: true }
+  const { columns, columnChecks } = useTableColumns<EmbeddingRow>(() => [
+    ...modelColumns<EmbeddingRow>({
+      compact: true,
+      references: ({ knowledgeCount, collectionCount }) => ({
+        count: knowledgeCount + collectionCount,
+        description: `已建立向量索引的知识库 ${knowledgeCount} 个、藏品 ${collectionCount} 件`
+      }),
+      connection: () => (pending.value === 'row' ? 'pending' : lastTest.value),
+      extra: [
+        {
+          prop: 'endpoint',
+          label: '服务地域',
+          minWidth: 120,
+          formatter: (r) => (r.endpoint === international ? '百炼 · 新加坡' : '百炼 · 北京')
+        },
+        { prop: 'dimensions', label: '向量维度', width: 90, formatter: () => 1024 },
+        { prop: 'configured', label: '配置状态', width: 90, useSlot: true },
+        { prop: 'index', label: '服务端索引', minWidth: 160, useSlot: true }
+      ]
+    }),
+    { prop: 'operation', label: '操作', width: 230, fixed: 'right', useSlot: true }
   ])
   function errorText(e: unknown) {
     if (isAxiosError(e) && typeof e.response?.data?.message === 'string')
@@ -223,6 +257,13 @@
   function payload() {
     return { endpoint: draft.endpoint, model: draft.model, apiKey: draft.apiKey || undefined }
   }
+  function embeddingResult(data: EmbeddingTest): ConnectionResult {
+    return {
+      ok: true,
+      latencyMs: data.latencyMs,
+      message: data.dimensions + ' 维 · 示例相似度 ' + data.similarity.toFixed(3)
+    }
+  }
   async function test(editing: boolean) {
     if (!record.value || busy.value) return
     pending.value = editing ? 'draft' : 'row'
@@ -230,22 +271,23 @@
       const body = editing
         ? payload()
         : { endpoint: record.value.endpoint, model: record.value.model }
-      const { data } = await apiServerRequest.post('/content-vectors/model/test', body, {
-        timeout: 20000
-      })
-      const result = '成功 · ' + data.latencyMs + ' ms'
-      if (editing)
-        feedback.value =
-          result + ' · ' + data.dimensions + ' 维 · 示例相似度 ' + data.similarity.toFixed(3)
+      const { data } = await apiServerRequest.post<EmbeddingTest>(
+        '/content-vectors/model/test',
+        body,
+        { timeout: 20000 }
+      )
+      const result = embeddingResult(data)
+      if (editing) feedback.value = connectionLabel(result) + ' · ' + result.message
       else {
         lastTest.value = result
-        ElMessage.success(result)
+        ElMessage.success(connectionLabel(result))
       }
     } catch (e) {
-      if (editing) feedback.value = errorText(e)
+      const message = errorText(e)
+      if (editing) feedback.value = message
       else {
-        lastTest.value = '失败'
-        ElMessage.error(errorText(e))
+        lastTest.value = { ok: false, message }
+        ElMessage.error(message)
       }
     } finally {
       pending.value = ''
@@ -255,10 +297,12 @@
     if (busy.value || !canSubmit.value) return
     pending.value = 'save'
     try {
-      const { data } = await apiServerRequest.post('/content-vectors/model/save', payload(), {
-        timeout: 20000
-      })
-      lastTest.value = '成功 · ' + data.latencyMs + ' ms'
+      const { data } = await apiServerRequest.post<EmbeddingTest>(
+        '/content-vectors/model/save',
+        payload(),
+        { timeout: 20000 }
+      )
+      lastTest.value = embeddingResult(data)
       visible.value = false
       await refresh()
       ElMessage.success('模型已保存，服务端正在建立索引')
