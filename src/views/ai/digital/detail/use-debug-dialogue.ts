@@ -220,7 +220,7 @@ export function useDebugDialogue(
   }
   async function resumeVisitor(code: string) {
     const target = visitForCode(storageKey(), code)
-    if (!target) throw new Error('续聊码无效或本浏览器没有该调试会话。')
+    if (!target) throw new Error('续聊码无效或当前账号没有该调试会话。')
     reset()
     await openVisit(target, true)
   }

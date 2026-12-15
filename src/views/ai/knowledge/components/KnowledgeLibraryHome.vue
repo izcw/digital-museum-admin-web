@@ -440,12 +440,12 @@
     )
   )
   type GroupOrder = (typeof groups)[keyof typeof groups]['order']
-  function saveOrder(key: 'knowledgeCategoryOrder' | GroupOrder, names: string[]) {
+  async function saveOrder(key: 'knowledgeCategoryOrder' | GroupOrder, names: string[]) {
     if (!key) return
     const previous = aiState[key]
     aiState[key] = names
     try {
-      persistAiState()
+      await persistAiState()
     } catch {
       aiState[key] = previous
       ElMessage.error('排序保存失败，请重试')
@@ -548,9 +548,9 @@
     categoryError.value = ''
     categoryDialogOpen.value = true
   }
-  function saveCategory() {
+  async function saveCategory() {
     try {
-      const name = createKnowledgeCategory(categoryDraft.value)
+      const name = await createKnowledgeCategory(categoryDraft.value)
       changeCategory(name)
       clearFilters()
       categoryDialogOpen.value = false

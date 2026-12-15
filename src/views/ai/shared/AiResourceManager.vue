@@ -906,6 +906,7 @@
     historyEras,
     knowledgeCategoryName,
     persistAiState,
+    refreshKnowledge,
     clone,
     references,
     scriptEvents,
@@ -1099,7 +1100,7 @@
     }
     batchTagVisible.value = false
   }
-  function moveBatch() {
+  async function moveBatch() {
     if (!batchDirectory.value) return
     captureMove()
     selectedResources.value.forEach((r) => {
@@ -1107,12 +1108,14 @@
       r.updatedAt = new Date().toISOString()
     })
     batchMoveVisible.value = false
+    await persistAiState()
     ElMessage.success('资源已移动，可撤销')
   }
-  function batchParticipation(enabled: boolean) {
+  async function batchParticipation(enabled: boolean) {
     selectedResources.value.forEach((r) => {
       if (!enabled || r.parseStatus === '已完成') r.status = enabled ? 'enabled' : 'disabled'
     })
+    await persistAiState()
     ElMessage.success('参与问答设置已更新')
   }
   function directoryPath(id: string) {
@@ -1505,9 +1508,15 @@
   }
   async function refresh() {
     loading.value = true
-    await nextTick()
-    loading.value = false
-    ElMessage.success('数据已刷新')
+    try {
+      if (kind.value === 'knowledge') await refreshKnowledge()
+      await nextTick()
+      ElMessage.success('数据已刷新')
+    } catch {
+      ElMessage.error('刷新数据失败，请重试')
+    } finally {
+      loading.value = false
+    }
   }
   async function reloadPolicy() {
     editorVisible.value = false
@@ -1683,6 +1692,12 @@
         ...(kind.value === 'knowledge' ? {} : { sessions: 0 })
       } as Row)
     await nextTick()
+    try {
+      await persistAiState()
+    } catch {
+      saving.value = false
+      return
+    }
     saving.value = false
     editorVisible.value = false
     ElMessage.success('保存成功')
@@ -1702,6 +1717,7 @@
       if (policy.active.value) {
         if (!(await policy.commit(next))) return
       } else rows.value = next
+      await persistAiState()
       ElMessage.success('删除成功')
     } catch {
       /* 用户取消 */
@@ -1889,7 +1905,11 @@
   function allowDirectoryDrag(node: { data: Record<string, unknown> }) {
     return node.data.id !== 'all'
   }
-  function moveDirectory(dragging: { data: Directory }, drop: { data: Directory }, type: string) {
+  async function moveDirectory(
+    dragging: { data: Directory },
+    drop: { data: Directory },
+    type: string
+  ) {
     if (dragging.data.resource) {
       captureMove()
       const resource = resources.value.find((item) => item.id === dragging.data.resource?.id)
@@ -1908,6 +1928,7 @@
         ordered.splice(targetIndex + (type === 'after' ? 1 : 0), 0, resource)
         resources.value = ordered
         showDropLanding(`resource-${resource.id}`)
+        await persistAiState()
         ElMessage.success(moved ? '资源已移动并排序' : '资源顺序已更新')
         return
       }
@@ -1915,6 +1936,7 @@
         resource.directory = drop.data.id
         resource.updatedAt = new Date().toISOString()
         showDropLanding(drop.data.id)
+        await persistAiState()
         ElMessage.success(`资料已移动到“${drop.data.label}”`)
         void expandDirectory(drop.data.id)
       }
@@ -2072,6 +2094,7 @@
           updatedAt: new Date().toISOString()
         })
       }
+      await persistAiState()
       resourceEditorVisible.value = false
       ElMessage.success(
         ['text', 'markdown'].includes(type)
@@ -2107,7 +2130,7 @@
     if (r.assetKey !== assetKey) return void ElMessage.warning('文件已被替换，请重新确认删除')
     target.splice(index, 1)
     try {
-      persistAiState()
+      await persistAiState()
     } catch (cause) {
       target.splice(index, 0, r)
       return reportFileError(cause)
@@ -2115,8 +2138,9 @@
     if (r.assetKey) await discardUnreferencedAsset(r.assetKey).catch(reportFileError)
     ElMessage.success('文件已删除')
   }
-  function toggleResource(r: Resource) {
+  async function toggleResource(r: Resource) {
     r.status = r.status === 'enabled' ? 'disabled' : 'enabled'
+    await persistAiState()
     ElMessage.success(
       r.status === 'enabled' ? '已设为参与问答，处理完成后可供检索' : '已设为不参与问答'
     )
@@ -2152,6 +2176,7 @@
       parent.children.push({ id: `custom-${Date.now()}`, label: value.trim(), children: [] })
       await nextTick()
       await expandDirectory(parent.id)
+      await persistAiState()
       ElMessage.success('目录已创建')
     } catch {
       /* 用户取消 */
@@ -2194,6 +2219,7 @@
         inputErrorMessage: '目录名称不能为空'
       })
       directory.label = value.trim()
+      await persistAiState()
       ElMessage.success('目录已重命名')
     } catch {
       /* 用户取消 */
@@ -2221,6 +2247,7 @@
       const selectionRemoved = Boolean(findDirectory([directory], selectedDirectory.value))
       removeDirectory(directoryTree.value, directory.id)
       if (selectionRemoved) selectedDirectory.value = 'all'
+      await persistAiState()
       ElMessage.success('目录已删除')
     } catch {
       /* 用户取消 */
@@ -2317,7 +2344,7 @@
       row = target[0]
     }
     try {
-      persistAiState()
+      await persistAiState()
     } catch (cause) {
       if (replacing && previous) {
         for (const key of Object.keys(payload)) {

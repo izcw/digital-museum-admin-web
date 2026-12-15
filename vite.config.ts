@@ -46,6 +46,7 @@ export default ({ mode }: { mode: string }) => {
         '/schools': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },
         '/school-admins': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },
         '/content-vectors': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },
+        '/admin-data': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },
         '/ai-models': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },
         '/ai-debug/live-asr': {
           target: VITE_AUTH_API_PROXY_URL,

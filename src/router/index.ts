@@ -18,8 +18,64 @@ export function initRouter(app: App<Element>): void {
   configureNProgress() // 顶部进度条
   setupBeforeEachGuard(router) // 路由前置守卫
   router.beforeResolve(async (to, from) => {
-    if (!to.path.startsWith('/ai/')) return
     const user = useUserStore().getUserInfo
+    if (!user?.userId || to.path.startsWith('/auth/')) return
+    const scope = user.schoolId ?? 0
+    const account = [user.userId, scope].join('/')
+    const can = (p: string) => user.buttons?.includes('*') || user.buttons?.includes(p) || false
+    if (can('menu:notification-manage') || can('menu:notification-inbox')) {
+      try {
+        const { loadNotices } = await import('@/views/notification/shared/store')
+        await loadNotices(
+          account,
+          can('menu:notification-manage'),
+          to.path.startsWith('/notification/')
+        )
+      } catch {
+        ElMessage.error('无法读取通知数据')
+        if (to.path.startsWith('/notification/')) return false
+      }
+    }
+    try {
+      if (to.path === '/device/alert') {
+        const { loadAlerts } = await import('@/views/device/alert/records')
+        await loadAlerts()
+      }
+      if (
+        to.path.startsWith('/device/') &&
+        ['menu:device-type', 'menu:device-list', 'menu:device-monitor', 'menu:device-version'].some(
+          can
+        )
+      ) {
+        const { loadDeviceModels } = await import('@/views/device/shared/device-store')
+        await loadDeviceModels(can('menu:device-type'))
+      }
+      if (!to.path.startsWith('/ai/')) return
+      if (
+        (to.path.startsWith('/ai/digital') || to.path.startsWith('/ai/conversation')) &&
+        ['menu:ai-digital-list', 'menu:ai-conversation-record', 'menu:ai-qa-record'].some(can)
+      ) {
+        const { loadDebugVisits, debugVisitScope } = await import(
+          '@/views/ai/digital/detail/debug-visit-directory'
+        )
+        await loadDebugVisits(
+          debugVisitScope(user.userId, user.schoolId),
+          can('menu:ai-digital-list')
+        )
+      }
+      if (
+        (to.path.startsWith('/ai/knowledge') ||
+          to.path.startsWith('/ai/digital') ||
+          to.path.startsWith('/ai/dialogue-config')) &&
+        (can('menu:ai-knowledge-base') || can('menu:ai-digital-list'))
+      ) {
+        const { loadKnowledge } = await import('@/views/ai/shared/ai-store')
+        await loadKnowledge(account, scope, can('menu:ai-knowledge-base'))
+      }
+    } catch (error) {
+      ElMessage.error(error instanceof Error ? error.message : '后台数据读取失败，请刷新重试')
+      return false
+    }
     if (
       user.buttons?.some((p) =>
         ['*', 'menu:ai-digital-list', 'menu:ai-model-llm', 'menu:ai-model-tts'].includes(p)

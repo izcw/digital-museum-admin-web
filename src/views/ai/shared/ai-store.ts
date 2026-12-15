@@ -1000,10 +1000,98 @@ for (const resource of Object.values(aiState.resourcesByBase).flat())
         color: '#409eff',
         remark: ''
       })
+const knowledgeKeys = [
+  'knowledge',
+  'knowledgeCategories',
+  'knowledgeCategoryOrder',
+  'artifactCategoryOrder',
+  'historyEraOrder',
+  'subjectCategoryOrder',
+  'retiredKnowledgeIds',
+  'retiredKnowledgeNames',
+  'knowledgePackVersion',
+  'tags',
+  'resourcesByBase',
+  'directoriesByBase'
+] as const
+function knowledgeSnapshot() {
+  return Object.fromEntries(knowledgeKeys.map((key) => [key, aiState[key]]))
+}
+const legacyKnowledge = JSON.parse(JSON.stringify(knowledgeSnapshot()))
+let library:
+  | ReturnType<typeof import('@/api/admin-data').recordStore<Record<string, unknown>>>
+  | undefined
+let lastKnowledge = ''
+let inflight = Promise.resolve()
+let libraryAccount = ''
+let libraryScope = 0
+let libraryWritable = false
+export async function refreshKnowledge() {
+  if (!libraryAccount) return
+  await inflight.catch(() => {})
+  await loadKnowledge(libraryAccount, libraryScope, libraryWritable, true)
+}
+export async function loadKnowledge(
+  account: string,
+  scope: number,
+  write: boolean,
+  refresh = false
+) {
+  if (!refresh && libraryAccount === account && libraryWritable === write) return
+  const { recordStore } = await import('@/api/admin-data')
+  const { ownsLegacyGuideData } = await import('@/api/guide-drafts')
+  const remote = recordStore<Record<string, unknown>>('knowledge')
+  let owns = false
+  try {
+    owns = ownsLegacyGuideData(scope)
+  } catch {
+    /* database-only mode */
+  }
+  const seed = owns
+    ? legacyKnowledge
+    : Object.fromEntries(knowledgeKeys.map((k) => [k, initial[k]]))
+  let snapshot = await remote.load(seed, false)
+  if (write && !remote.previous()) {
+    if (owns) {
+      const keys = Object.values(
+        legacyKnowledge.resourcesByBase as Record<string, KnowledgeResource[]>
+      )
+        .flat()
+        .map((r) => r.assetKey)
+        .filter((k): k is string => !!k)
+      if (keys.length) {
+        const { migrateKnowledgeAssets } = await import('../knowledge/knowledge-documents')
+        await migrateKnowledgeAssets(keys)
+      }
+    }
+    snapshot = await remote.load(seed, true)
+  }
+  for (const k of knowledgeKeys)
+    if (Object.hasOwn(snapshot, k)) Object.assign(aiState, { [k]: snapshot[k] })
+  lastKnowledge = JSON.stringify(knowledgeSnapshot())
+  library = write ? remote : undefined
+  libraryAccount = account
+  libraryScope = scope
+  libraryWritable = write
+  inflight = Promise.resolve()
+}
 export function persistAiState() {
+  if (!library) return Promise.resolve()
+  const snapshot = knowledgeSnapshot()
+  const json = JSON.stringify(snapshot)
+  if (lastKnowledge === json) return inflight
+  lastKnowledge = json
+  inflight = library.save(snapshot).catch((error) => {
+    if (lastKnowledge === json) lastKnowledge = ''
+    throw error
+  })
+  return inflight
+}
+
+function persistLegacyState() {
   localStorage.setItem(
     storageKey,
-    JSON.stringify({ ...aiState, models: legacyModels }, (key, value) =>
+    JSON.stringify({ ...aiState, ...legacyKnowledge, models: legacyModels }, (key, value) =>
       key === 'apiKey'
         ? undefined
         : typeof value === 'string' && value.startsWith('blob:')
@@ -1029,7 +1117,7 @@ export function knowledgeCategoryName(row: ConfigRow): string {
   const name = typeof row.theme === 'string' ? row.theme.trim() : ''
   return currentCategoryName(name)
 }
-export function createKnowledgeCategory(rawName: string): string {
+export async function createKnowledgeCategory(rawName: string) {
   const name = rawName.trim()
   if (!name) throw new Error('请输入目录名称')
   if (['全部', '全部分类', '未分组', '文物', '古代中国'].includes(name))
@@ -1044,10 +1132,10 @@ export function createKnowledgeCategory(rawName: string): string {
   }
   aiState.knowledgeCategories.push(name)
   try {
-    persistAiState()
+    await persistAiState()
   } catch {
     aiState.knowledgeCategories.pop()
-    throw new Error('目录保存失败，请检查浏览器存储空间后重试')
+    throw new Error('目录保存失败，请刷新数据后重试')
   }
   return name
 }
@@ -1055,7 +1143,7 @@ watch(
   aiState,
   () => {
     try {
-      persistAiState()
+      persistLegacyState()
     } catch {
       /* quota/private mode: keep current session */
     }
@@ -1070,6 +1158,13 @@ watch(
       addQwenSpeech ||
       upgradeQwenPlus
   }
+)
+watch(
+  knowledgeSnapshot,
+  () => {
+    void persistAiState().catch(() => {})
+  },
+  { deep: true }
 )
 export function clearRetiredKnowledgeReferences(draft: Record<string, any>) {
   const retiredIds = aiState.retiredKnowledgeIds

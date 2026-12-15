@@ -180,6 +180,7 @@
   import { useTableColumns } from '@/hooks/core/useTableColumns'
   import {
     deviceModels,
+    loadDeviceModels,
     getModelDeviceCount,
     removeDeviceModel,
     saveDeviceModel,
@@ -367,7 +368,8 @@
     Object.assign(searchForm, { keyword: '', manufacturer: '', status: '' })
     handleSearch()
   }
-  const refreshData = () => {
+  const refreshData = async () => {
+    await loadDeviceModels()
     handleSearch()
     ElMessage.success('数据已刷新')
   }
@@ -432,7 +434,7 @@
         item.id !== editingId.value
     )
     if (duplicated) return void ElMessage.warning('型号编码已存在')
-    saveDeviceModel(
+    await saveDeviceModel(
       { ...form, modelCode: form.modelCode.trim(), modelName: form.modelName.trim() },
       editingId.value
     )
@@ -445,7 +447,7 @@
       await ElMessageBox.confirm(`确定删除型号“${row.modelName}”吗？`, '删除型号', {
         type: 'warning'
       })
-      removeDeviceModel(row.id)
+      await removeDeviceModel(row.id)
       ElMessage.success('型号删除成功')
     } catch (error) {
       if (error !== 'cancel' && error !== 'close') throw error

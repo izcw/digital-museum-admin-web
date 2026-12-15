@@ -353,7 +353,7 @@ function openDatabase() {
   })
   return connection
 }
-async function readAsset<T>(store: string, key: string): Promise<T> {
+async function readLegacyAsset<T>(store: string, key: string): Promise<T> {
   const db = await openDatabase()
   return new Promise((resolve, reject) => {
     const request = db.transaction(store).objectStore(store).get(key)
@@ -365,24 +365,42 @@ async function readAsset<T>(store: string, key: string): Promise<T> {
   })
 }
 
-async function writeAsset(key: string, blob?: Blob, document?: KnowledgeDocument) {
-  const db = await openDatabase()
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(stores, 'readwrite')
-    tx.oncomplete = () => resolve()
-    tx.onabort = () => reject(tx.error || new Error('文件存储已中断'))
-    if (blob && document) {
-      const { faqEntries, ...parsed } = document
-      tx.objectStore('files').put(blob, key)
-      tx.objectStore('documents').put(parsed, key)
-      tx.objectStore('faq').put(faqEntries, key)
-    } else {
-      for (const name of stores) tx.objectStore(name).delete(key)
-    }
-  })
+async function readAsset<T>(store: string, key: string): Promise<T> {
+  const { apiServerRequest } = await import('@/api/auth')
+  const response = await apiServerRequest.get(
+    '/admin-data/assets/' + encodeURIComponent(key) + '/' + store,
+    { responseType: store === 'files' ? 'blob' : 'json' }
+  )
+  if (store === 'files')
+    return response.data.slice(
+      0,
+      response.data.size,
+      response.headers['x-asset-type'] || 'application/octet-stream'
+    ) as T
+  return response.data
 }
-export function removeKnowledgeAsset(key: string) {
-  return writeAsset(key)
+
+async function writeAsset(key: string, blob: Blob, document: KnowledgeDocument) {
+  const { apiServerRequest } = await import('@/api/auth')
+  const body = new FormData()
+  body.set('document', JSON.stringify(document))
+  body.set('file', blob)
+  await apiServerRequest.put('/admin-data/assets/' + encodeURIComponent(key), body)
+}
+
+export async function migrateKnowledgeAssets(keys: string[]) {
+  for (const key of new Set(keys)) {
+    const [file, doc, faqEntries] = await Promise.all([
+      readLegacyAsset<Blob>('files', key),
+      readLegacyAsset<KnowledgeDocument>('documents', key),
+      readLegacyAsset<KnowledgeFaqEntry[]>('faq', key)
+    ])
+    await writeAsset(key, file, { ...doc, faqEntries })
+  }
+}
+export async function removeKnowledgeAsset(key: string) {
+  const { apiServerRequest } = await import('@/api/auth')
+  await apiServerRequest.delete('/admin-data/assets/' + encodeURIComponent(key))
 }
 
 export async function processKnowledgeFile(
@@ -490,27 +508,7 @@ export async function readResourceDocument(
       (doc.vectorVersion !== KNOWLEDGE_VECTOR_VERSION || doc.vectors.length !== doc.segments.length)
     ) {
       await buildVectors(doc)
-      const db = await openDatabase()
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction('documents', 'readwrite')
-        tx.oncomplete = () => resolve()
-        tx.onabort = () => reject(tx.error || new Error('无法保存文档索引'))
-        const store = tx.objectStore('documents')
-        const check = store.getKey(key)
-        check.onsuccess = () => {
-          // A concurrent delete or replacement may already have removed this immutable revision.
-          if (check.result !== undefined)
-            store.put(
-              {
-                ...stored,
-                vectors: doc.vectors,
-                vectorVersion: doc.vectorVersion,
-                vectorizedAt: doc.vectorizedAt
-              },
-              key
-            )
-        }
-      })
+      await writeAsset(key, await readResourceBlob(resource), doc)
     }
     return doc
   }

@@ -1,4 +1,5 @@
 import deviceImage1 from '@imgs/device/device-01.png'
+import { recordStore } from '@/api/admin-data'
 import { apiServerRequest } from '@/api/auth'
 import type { TelemetrySnapshot } from '../monitor/telemetry-data'
 import deviceImage2 from '@imgs/device/device-02.png'
@@ -189,23 +190,32 @@ export const getModelImage = (modelId: number) =>
 export const getModelDeviceCount = (modelId: number) =>
   devices.value.filter((item) => item.modelId === modelId).length
 
-export const saveDeviceModel = (payload: DeviceModelMutation, id?: number) => {
+const modelRecords = recordStore<DeviceModel[]>('deviceModels')
+const initialDeviceModels = JSON.parse(JSON.stringify(deviceModels.value))
+export async function loadDeviceModels(initialize = true) {
+  deviceModels.value = await modelRecords.load(initialDeviceModels, initialize)
+}
+export const saveDeviceModel = async (payload: DeviceModelMutation, id?: number) => {
+  const rows: DeviceModel[] = JSON.parse(JSON.stringify(deviceModels.value))
   const currentTime = now()
   if (id) {
-    const target = deviceModels.value.find((item) => item.id === id)
+    const target = rows.find((item) => item.id === id)
     if (target) Object.assign(target, payload, { updatedAt: currentTime })
-    return
-  }
-  deviceModels.value.unshift({
-    ...payload,
-    id: nextId(deviceModels.value),
-    createdAt: currentTime,
-    updatedAt: currentTime
-  })
+  } else
+    rows.unshift({
+      ...payload,
+      id: nextId(deviceModels.value),
+      createdAt: currentTime,
+      updatedAt: currentTime
+    })
+  await modelRecords.save(rows)
+  deviceModels.value = rows
 }
 
-export const removeDeviceModel = (id: number) => {
-  deviceModels.value = deviceModels.value.filter((item) => item.id !== id)
+export const removeDeviceModel = async (id: number) => {
+  const rows = deviceModels.value.filter((item) => item.id !== id)
+  await modelRecords.save(rows)
+  deviceModels.value = rows
 }
 
 export const deviceSchools = ref<

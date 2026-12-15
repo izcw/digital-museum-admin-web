@@ -94,7 +94,7 @@
   import { computed, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { ElMessage } from 'element-plus'
-  import { notices, typeMeta, type NoticeItem, type NoticeType } from '../shared/store'
+  import { notices, markNotices, typeMeta, type NoticeItem, type NoticeType } from '../shared/store'
   defineOptions({ name: 'NotificationInbox' })
   const router = useRouter(),
     route = useRoute()
@@ -103,6 +103,9 @@
     noticeType = ref('')
   const received = computed(() => notices.value.filter((n) => n.status === 'published'))
   const active = ref<NoticeItem>(received.value[0])
+  watch(received, (rows) => {
+    active.value = rows.find((n) => n.id === active.value?.id) ?? rows[0]
+  })
   const unreadCount = computed(() => received.value.filter((n) => n.unread).length)
   const filtered = computed(() =>
     received.value.filter(
@@ -136,15 +139,15 @@
   )
   function select(item: NoticeItem) {
     active.value = item
-    item.unread = false
+    void markNotices([item], false).catch(() => {})
   }
-  function markAllRead() {
-    received.value.forEach((n) => (n.unread = false))
+  async function markAllRead() {
+    await markNotices(received.value, false)
     ElMessage.success('已将全部通知标记为已读')
   }
   function toggleUnread() {
     if (!active.value) return
-    active.value.unread = !active.value.unread
+    void markNotices([active.value], !active.value.unread).catch(() => {})
   }
   function move(offset: number) {
     const next = received.value[activeIndex.value + offset]

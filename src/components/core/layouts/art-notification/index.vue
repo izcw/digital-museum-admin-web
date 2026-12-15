@@ -48,6 +48,7 @@
   import { ElMessage } from 'element-plus'
   import {
     notices,
+    markNotices,
     typeMeta,
     type NoticeItem,
     type NoticeType
@@ -74,14 +75,12 @@
     emit('update:value', false)
   }
   function openNotice(item: NoticeItem) {
-    item.unread = false
+    void markNotices([item], false).catch(() => {})
     close()
     void router.push({ name: 'NotificationInbox', query: { noticeId: String(item.id) } })
   }
-  function markAllRead() {
-    received.value.forEach((item) => {
-      item.unread = false
-    })
+  async function markAllRead() {
+    await markNotices(received.value, false)
     ElMessage.success('已将全部通知标记为已读')
   }
   function goInbox() {

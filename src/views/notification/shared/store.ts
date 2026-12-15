@@ -1,3 +1,4 @@
+import { recordStore } from '@/api/admin-data'
 import { ref } from 'vue'
 
 export type NoticeType = 'system' | 'announcement' | 'warning' | 'update'
@@ -109,6 +110,57 @@ export const notices = ref<NoticeItem[]>([
     sender: '培训中心'
   }
 ])
+
+const catalog = recordStore<NoticeItem[]>('notices')
+const flags = recordStore<Record<string, boolean>>('readFlags')
+const initial = JSON.parse(JSON.stringify(notices.value))
+let account = ''
+let readFlags: Record<string, boolean> = {}
+function applyFlags(rows: NoticeItem[]) {
+  notices.value = rows.map((n) => ({ ...n, unread: readFlags[n.id] ?? n.unread }))
+}
+export async function loadNotices(key: string, manage: boolean, refresh = false) {
+  if (account === key && !refresh) return
+  if (account !== key) notices.value = []
+  const [rows, read] = await Promise.all([
+    catalog.load(
+      manage ? initial : initial.filter((n: NoticeItem) => n.status === 'published'),
+      manage
+    ),
+    flags.load({}, false)
+  ])
+  readFlags = read
+  applyFlags(rows)
+  account = key
+}
+export async function saveNotices() {
+  const previous = catalog.previous() ?? []
+  const rows = notices.value.map((n) => ({
+    ...n,
+    unread: previous.find((p) => p.id === n.id)?.unread
+  }))
+  try {
+    await catalog.save(rows)
+  } catch (error) {
+    applyFlags(previous)
+    throw error
+  }
+}
+export async function markNotices(items: NoticeItem[], unread: boolean) {
+  const changes = items.filter((n) => !!n.unread !== unread)
+  if (!changes.length) return
+  for (const n of changes) {
+    n.unread = unread
+    readFlags[n.id] = unread
+  }
+  try {
+    await flags.save(readFlags)
+  } catch (error) {
+    readFlags = flags.previous() ?? {}
+    applyFlags(catalog.previous() ?? initial)
+    throw error
+  }
+}
 
 export const typeMeta = {
   system: { label: '系统通知', type: 'primary' as const },

@@ -138,6 +138,7 @@
   import ArtStatsCard from '@/components/core/cards/art-stats-card/index.vue'
   import {
     notices,
+    saveNotices,
     typeMeta,
     statusMeta,
     type NoticeItem,
@@ -211,21 +212,23 @@
     active.value = n
     drawer.value = true
   }
-  function publish(n: NoticeItem) {
+  async function publish(n: NoticeItem) {
     n.status = 'published'
     n.publishTime = '2026-09-09 10:35:00'
     n.recipients = n.scope === '全部学校' ? 36 : 4
+    await saveNotices()
     ElMessage.success('通知已发布（演示）')
   }
-  function withdraw(n: NoticeItem) {
+  async function withdraw(n: NoticeItem) {
     n.status = 'withdrawn'
+    await saveNotices()
     ElMessage.success('通知已撤回（演示）')
   }
   function copy(n: NoticeItem) {
     Object.assign(form, n, { id: 0, title: `${n.title}（副本）` })
     dialog.value = true
   }
-  function save(target: NoticeStatus) {
+  async function save(target: NoticeStatus) {
     if (!form.title.trim() || !form.summary.trim() || !form.content.trim()) {
       ElMessage.warning('请填写标题、摘要和内容')
       return
@@ -243,6 +246,7 @@
     }
     if (existing) Object.assign(existing, data)
     else notices.value.unshift({ ...data, id: Math.max(...notices.value.map((n) => n.id)) + 1 })
+    await saveNotices()
     dialog.value = false
     ElMessage.success(target === 'published' ? '通知已发布（演示）' : '草稿已保存')
   }
