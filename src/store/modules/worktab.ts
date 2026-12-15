@@ -442,11 +442,14 @@ export const useWorktabStore = defineStore(
               if (routes.some((r) => r.name === tab.name)) return true
             }
             if (tab.path) {
+              // 已移除的仪表盘子页只作旧链接跳转，不再作为独立的固定标签。
+              if (/^\/dashboard\/(console|analysis|ecommerce)\/?$/.test(tab.path)) return false
+              if (tab.path === '/outside/iframe/elementui' && tab.name === 'ElementUI') return false
               const resolved = routerInstance.resolve({
                 path: tab.path,
                 query: (tab.query as LocationQueryRaw) || undefined
               })
-              return resolved.matched.length > 0
+              return resolved.matched.length > 0 && resolved.name !== 'Exception404'
             }
             return false
           } catch {

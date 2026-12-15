@@ -172,6 +172,10 @@ export interface LineChartProps extends BaseChartProps, AxisDisplayProps, Intera
   symbolSize?: number
   /** 多数据动画延迟间隔（毫秒） */
   animationDelay?: number
+  /** 关闭时直接绘制实际采样值，保留缺测区间 */
+  animated?: boolean
+  /** 为日期轴保留最后一个刻度 */
+  showLastLabel?: boolean
 }
 
 // 雷达图数据项接口

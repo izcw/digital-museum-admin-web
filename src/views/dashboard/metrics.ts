@@ -1,0 +1,111 @@
+import type { DashboardData, Slice, TurnDay } from '@/api/dashboard'
+
+const number = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 })
+export const format = (n: number | null) => (n === null ? '—' : number.format(n))
+export const percentage = (n: number, total: number) =>
+  total ? Math.round((n / total) * 1000) / 10 : 0
+export const ratio = (n: number, total: number) =>
+  total ? format(percentage(n, total)) + '%' : '—'
+export const timeInChina = (stamp: string) =>
+  new Date(Date.parse(stamp) + 8 * 3600000).toISOString().slice(5, 19).replace('T', ' ')
+
+export function turnTotals(points: TurnDay[]) {
+  return points.reduce(
+    (sum, day) => ({
+      turns: sum.turns + day.turns,
+      terminal: sum.terminal + day.terminal,
+      debug: sum.debug + day.debug,
+      archive: sum.archive + day.archive
+    }),
+    { turns: 0, terminal: 0, debug: 0, archive: 0 }
+  )
+}
+
+export function categories(slices: Slice[], total: number) {
+  const rest = total - slices.reduce((sum, entry) => sum + entry.value, 0)
+  return rest > 0 ? [...slices, { name: '其余分类', value: rest }] : slices
+}
+
+export function summaryCards(d: DashboardData) {
+  const cards: { label: string; value: string; icon: string; color: string; route: string }[] = []
+  const today = d.activity?.calls?.series.at(-1)
+  if (d.schools)
+    cards.push({
+      label: '接入学校',
+      value: format(d.schools.total),
+      icon: 'ri:school-line',
+      color: 'board-icon-primary',
+      route: 'SchoolList'
+    })
+  if (d.devices)
+    cards.push({
+      label: '在线设备 / 总数',
+      value: format(d.devices.online) + ' / ' + format(d.devices.total),
+      icon: 'ri:computer-line',
+      color: 'board-icon-success',
+      route: 'DeviceList'
+    })
+  if (today)
+    cards.push({
+      label: '今日问答·含调试',
+      value: format(today.turns),
+      icon: 'ri:chat-voice-line',
+      color: 'board-icon-sky',
+      route: 'AiConversationRecords'
+    })
+  if (d.guides)
+    cards.push({
+      label: '数字人',
+      value: format(d.guides.total),
+      icon: 'ri:user-voice-line',
+      color: 'board-icon-warning',
+      route: 'AiDigitalList'
+    })
+  if (d.collections)
+    cards.push({
+      label: '已发布藏品',
+      value: format(d.collections.published),
+      icon: 'ri:ancient-gate-line',
+      color: 'board-icon-primary',
+      route: 'Collect'
+    })
+  if (d.notices)
+    cards.push({
+      label: '未读通知',
+      value: format(d.notices.unread),
+      icon: 'ri:notification-3-line',
+      color: 'board-icon-danger',
+      route: 'NotificationInbox'
+    })
+  return cards
+}
+
+const sectionNames: Record<string, string> = {
+  activity: '问答',
+  schools: '学校',
+  admins: '学校管理员',
+  devices: '设备',
+  load: '设备负载',
+  tags: '分组',
+  types: '设备型号',
+  identities: '设备身份',
+  releases: '版本更新',
+  alerts: '告警',
+  notices: '通知',
+  models: '模型',
+  knowledge: '知识库',
+  index: '检索索引',
+  guides: '数字人',
+  rules: '对话规则',
+  scripts: '对话脚本',
+  collections: '藏品',
+  user: '用户',
+  role: '角色',
+  menu: '菜单',
+  operations: '操作日志',
+  logins: '登录日志',
+  personal: '我的登录'
+}
+
+export const issueText = (keys: string[]) =>
+  keys.map((k) => sectionNames[k] || '部分模块').join('、')

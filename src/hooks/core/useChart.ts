@@ -91,6 +91,7 @@ export function useChart(options: UseChartOptions = {}) {
   const chartRef = ref<HTMLElement>()
   let chart: echarts.ECharts | null = null
   let intersectionObserver: IntersectionObserver | null = null
+  let resizeObserver: ResizeObserver | null = null
   let pendingOptions: EChartsOption | null = null
   let resizeTimeoutId: number | null = null
   let resizeFrameId: number | null = null
@@ -577,6 +578,8 @@ export function useChart(options: UseChartOptions = {}) {
     cleanupThemeWatcher()
     emptyStateManager.remove()
     cleanupIntersectionObserver()
+    resizeObserver?.disconnect()
+    resizeObserver = null
     clearTimers()
     clearStyleCache()
     pendingOptions = null
@@ -590,6 +593,18 @@ export function useChart(options: UseChartOptions = {}) {
 
   onMounted(() => {
     window.addEventListener('resize', debouncedResize)
+    // 页面过渡、滚动条和卡片换行也会改变可用宽度，此时窗口大小可能完全没变。
+    if (chartRef.value && typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(([entry]) => {
+        if (!entry || !chart || isDestroyed) return
+        const { width, height } = entry.contentRect
+        if (width <= 0 || height <= 0) return
+        if (Math.abs(chart.getWidth() - width) >= 1 || Math.abs(chart.getHeight() - height) >= 1) {
+          requestAnimationResize()
+        }
+      })
+      resizeObserver.observe(chartRef.value)
+    }
   })
 
   onBeforeUnmount(() => {

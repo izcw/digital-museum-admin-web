@@ -9,7 +9,7 @@
 
 import type { RouteRecordRaw } from 'vue-router'
 import type { AppRouteRecord } from '@/types/router'
-import { ComponentLoader } from './ComponentLoader'
+import type { ComponentLoader } from './ComponentLoader'
 import { IframeRouteManager } from './IframeRouteManager'
 import { conversationRecordRedirects, usageStatsRedirects } from './ai-navigation'
 
@@ -215,6 +215,11 @@ export class RouteTransformer {
         component: component ? this.componentLoader.load(component) : undefined
       } as ConvertedRoute
     ]
+    if (route.name === 'Dashboard' && route.path === '/dashboard') {
+      for (const path of ['console', 'analysis', 'ecommerce']) {
+        converted.children.push({ path, redirect: { name: 'Dashboard' } })
+      }
+    }
   }
 
   /**

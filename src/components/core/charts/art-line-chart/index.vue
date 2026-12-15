@@ -32,6 +32,8 @@
     smooth: true,
     symbol: 'none',
     symbolSize: 6,
+    animated: true,
+    showLastLabel: false,
     animationDelay: 200,
 
     // 轴线显示配置
@@ -194,12 +196,12 @@
   // 生成图表配置
   const generateChartOptions = (isInitial = false): EChartsOption => {
     const options: EChartsOption = {
-      animation: true,
+      animation: props.animated,
       animationDuration: isInitial ? 0 : 1300,
       animationDurationUpdate: isInitial ? 0 : 1300,
       grid: getGridWithLegend(props.showLegend && isMultipleData.value, props.legendPosition, {
         top: 15,
-        right: 15,
+        right: props.showLastLabel ? 24 : 15,
         left: 0
       }),
       tooltip: props.showTooltip ? getTooltipStyle() : undefined,
@@ -209,7 +211,9 @@
         data: props.xAxisData,
         axisTick: getAxisTickStyle(),
         axisLine: getAxisLineStyle(props.showAxisLine),
-        axisLabel: getAxisLabelStyle(props.showAxisLabel)
+        axisLabel: props.showLastLabel
+          ? { ...getAxisLabelStyle(props.showAxisLabel), showMaxLabel: true, hideOverlap: true }
+          : getAxisLabelStyle(props.showAxisLabel)
       },
       yAxis: {
         type: 'value',
@@ -228,7 +232,7 @@
 
     // 生成系列数据
     if (isMultipleData.value) {
-      const multiData = animatedData.value as LineDataItem[]
+      const multiData = (props.animated ? animatedData.value : props.data) as LineDataItem[]
       options.series = multiData.map((item, index) => {
         const itemColor = getColor(props.colors[index], index)
         const areaStyle = generateAreaStyle(item, itemColor)
@@ -245,7 +249,7 @@
       })
     } else {
       // 单数据情况
-      const singleData = animatedData.value as LineValue[]
+      const singleData = (props.animated ? animatedData.value : props.data) as LineValue[]
       const computedColor = getColor(props.colors[0])
       const areaStyle = generateSingleAreaStyle()
 
@@ -347,18 +351,17 @@
     props,
     checkEmpty: checkIsEmpty,
     watchSources: [() => props.data, () => props.xAxisData, () => props.colors],
-    onVisible: () => {
-      // 当图表变为可见时，检查是否为空数据
-      if (!isEmpty.value) {
-        initChartWithAnimation()
-      }
-    },
+    onVisible: props.animated
+      ? () => {
+          if (!isEmpty.value) initChartWithAnimation()
+        }
+      : undefined,
     generateOptions: () => generateChartOptions(false)
   })
 
   // 图表渲染函数（优化：防止动画期间重复触发）
   const renderChart = () => {
-    if (!isAnimating.value && !isEmpty.value) {
+    if (props.animated && !isAnimating.value && !isEmpty.value) {
       initChartWithAnimation()
     }
   }
