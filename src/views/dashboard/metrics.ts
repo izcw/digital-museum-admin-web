@@ -27,14 +27,13 @@ export function categories(slices: Slice[], total: number) {
 }
 
 export function summaryCards(d: DashboardData) {
-  const cards: { label: string; value: string; icon: string; color: string; route: string }[] = []
+  const cards: { label: string; value: string; icon: string; route: string }[] = []
   const today = d.activity?.calls?.series.at(-1)
   if (d.schools)
     cards.push({
       label: '接入学校',
       value: format(d.schools.total),
       icon: 'ri:school-line',
-      color: 'board-icon-primary',
       route: 'SchoolList'
     })
   if (d.devices)
@@ -42,7 +41,6 @@ export function summaryCards(d: DashboardData) {
       label: '在线设备 / 总数',
       value: format(d.devices.online) + ' / ' + format(d.devices.total),
       icon: 'ri:computer-line',
-      color: 'board-icon-success',
       route: 'DeviceList'
     })
   if (today)
@@ -50,7 +48,6 @@ export function summaryCards(d: DashboardData) {
       label: '今日问答·含调试',
       value: format(today.turns),
       icon: 'ri:chat-voice-line',
-      color: 'board-icon-sky',
       route: 'AiConversationRecords'
     })
   if (d.guides)
@@ -58,7 +55,6 @@ export function summaryCards(d: DashboardData) {
       label: '数字人',
       value: format(d.guides.total),
       icon: 'ri:user-voice-line',
-      color: 'board-icon-warning',
       route: 'AiDigitalList'
     })
   if (d.collections)
@@ -66,7 +62,6 @@ export function summaryCards(d: DashboardData) {
       label: '已发布藏品',
       value: format(d.collections.published),
       icon: 'ri:ancient-gate-line',
-      color: 'board-icon-primary',
       route: 'Collect'
     })
   if (d.notices)
@@ -74,7 +69,6 @@ export function summaryCards(d: DashboardData) {
       label: '未读通知',
       value: format(d.notices.unread),
       icon: 'ri:notification-3-line',
-      color: 'board-icon-danger',
       route: 'NotificationInbox'
     })
   return cards

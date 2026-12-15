@@ -1,6 +1,6 @@
 <template>
   <div class="board-row">
-    <DashboardPanel v-if="collection" title="馆藏资源" note="全部藏品分类与资源配备" to="Collect">
+    <DashboardPanel v-if="collection" title="馆藏资源" to="Collect">
       <BreakdownRing
         :items="categories(collection.categories, collection.total)"
         :center="format(collection.total)"
@@ -24,7 +24,6 @@
     <DashboardPanel
       v-if="data.knowledge || data.rules || data.scripts || data.index"
       title="知识与对话"
-      note="资源配置和检索索引"
       :to="['AiKnowledgeBase', 'AiDialogueConfig', 'Collect']"
     >
       <div class="number-grid flex-fill">
@@ -63,34 +62,34 @@
     </DashboardPanel>
 
     <DashboardPanel
-      v-if="data.schools || data.admins"
-      title="学校接入"
-      :note="distribution ? '按关联设备数排序，最多展示五所' : '学校与管理员账号'"
-      :to="['SchoolList', 'SchoolAdmin']"
+      v-if="data.models?.length"
+      title="模型配置"
+      hint="按已保存的配置统计，连接状态以模型测试结果为准。"
     >
-      <div v-if="distribution?.length" class="detail-list flex-fill">
-        <div v-for="(item, i) in distribution" :key="i" class="detail-row">
-          <span class="soft-icon"><ArtSvgIcon icon="ri:school-line" /></span>
+      <div class="detail-list flex-fill">
+        <DashboardLink
+          v-for="model in data.models"
+          :key="model.purpose"
+          :to="modelInfo[model.purpose].route"
+          class="detail-row"
+        >
+          <span class="soft-icon"><ArtSvgIcon :icon="modelInfo[model.purpose].icon" /></span>
           <div class="detail-copy">
-            <strong class="clip" :title="item.name">{{ item.name }}</strong>
-            <small>接入 {{ item.total }} 台</small>
+            <strong>{{ modelInfo[model.purpose].title }}</strong>
+            <small
+              >{{ model.purpose === 'vector' ? '已生效' : '已启用' }} {{ model.enabled }} /
+              {{ model.total }}</small
+            >
           </div>
-          <ElTag size="small" :type="item.online ? 'success' : 'info'"
-            >{{ item.online }} 台在线</ElTag
+          <ElTag
+            v-if="model.total"
+            :type="model.configured === model.total ? 'success' : 'warning'"
+            size="small"
           >
-        </div>
-      </div>
-      <ElEmpty v-else-if="distribution" description="暂无学校关联设备" :image-size="60" />
-      <div class="metrics" :class="{ 'footer-metrics': distribution }">
-        <DashboardLink v-if="data.schools" to="SchoolList"
-          ><small>学校</small><strong>{{ format(data.schools.total) }}</strong></DashboardLink
-        >
-        <DashboardLink v-if="data.schools" to="SchoolList"
-          ><small>已启用</small><strong>{{ format(data.schools.enabled) }}</strong></DashboardLink
-        >
-        <DashboardLink v-if="data.admins" to="SchoolAdmin"
-          ><small>学校管理员</small><strong>{{ format(data.admins.total) }}</strong></DashboardLink
-        >
+            凭据 {{ model.configured }} / {{ model.total }}
+          </ElTag>
+          <ElTag v-else type="info" size="small">未配置</ElTag>
+        </DashboardLink>
       </div>
     </DashboardPanel>
   </div>
@@ -104,6 +103,10 @@
   import BreakdownRing from './BreakdownRing.vue'
 
   const props = defineProps<{ data: DashboardData }>()
-  const distribution = computed(() => props.data.devices?.distribution)
   const collection = computed(() => props.data.collections)
+  const modelInfo = {
+    chat: { title: '多模态理解模型', icon: 'ri:openai-line', route: 'LLM' },
+    tts: { title: '语音合成模型', icon: 'ri:voiceprint-line', route: 'AiModelTts' },
+    vector: { title: '向量模型', icon: 'ri:share-line', route: 'AiEmbeddingModel' }
+  }
 </script>

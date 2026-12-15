@@ -4,10 +4,10 @@
       <ArtRingChart
         :data="items"
         :colors="palette"
-        :radius="['71%', '88%']"
+        :radius="['76%', '92%']"
         :show-tooltip="false"
-        :border-radius="4"
-        height="168px"
+        :border-radius="2"
+        height="var(--ring-height, 150px)"
       />
       <div class="ring-center">
         <strong>{{ center }}</strong>
@@ -33,6 +33,6 @@
   const props = defineProps<{ items: Slice[]; center: string; label: string; colors?: string[] }>()
   const setting = useSettingStore()
   const palette = computed(
-    () => props.colors || [setting.systemThemeColor, '#16c6a8', '#ffaf20', '#fa8a6c', '#86b7fb']
+    () => props.colors || [setting.systemThemeColor, '#14b8a6', '#a4b5cf', '#e8a342', '#92bdf2']
   )
 </script>

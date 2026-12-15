@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
 import { RouteTransformer } from '../src/router/core/RouteTransformer'
 import { RoutePermissionValidator } from '../src/router/core/RoutePermissionValidator'
+import { availablePlans, dashboardGroups } from '../src/views/dashboard/groups'
 import {
   categories,
   format,
@@ -48,6 +49,54 @@ test('dashboard is a single first-level menu with three backwards compatible lin
 })
 
 const base: DashboardData = { asOf: '2026-12-15T16:00:00Z', days: 7, issues: [] }
+
+test('dashboard tabs follow granted data and omit empty groups', () => {
+  const visible = (data: Partial<DashboardData>, hasPlans = false) =>
+    dashboardGroups({ ...base, ...data }, hasPlans).map((group) => group.name)
+  assert.deepEqual(visible({}), [])
+  assert.deepEqual(visible({ models: [], activity: { calls: { series: [], sessions: 0 } } }), [])
+  assert.deepEqual(visible({ activity: { guides: [] } }), ['ai'])
+  assert.deepEqual(
+    visible({ activity: { latency: { ready: null, firstSound: null, firstText: null } } }),
+    ['ai']
+  )
+  assert.deepEqual(visible({ personal: { total: 0, latest: null } }), ['system'])
+  assert.deepEqual(visible({ tags: { total: 3 } }), ['devices'])
+  const devices = { online: 0, offline: 0, unknown: 0, total: 0 }
+  assert.deepEqual(visible({ devices, tags: { total: 3 } }), [])
+  assert.deepEqual(
+    visible({ devices: { ...devices, reporting: [{ key: 'aiService', reported: 0 }] } }),
+    ['schools']
+  )
+  assert.deepEqual(
+    visible({
+      guides: { total: 0, scenes: 0, published: 0 },
+      load: { minutes: [], hours: [] },
+      index: { ready: 0, total: 0 },
+      schools: { total: 1, enabled: 1 },
+      notices: { total: 0, unread: 0, items: [] }
+    }),
+    ['ai', 'devices', 'resources', 'schools', 'system']
+  )
+})
+
+test('unavailable features do not add links or plans to a restricted dashboard', () => {
+  const plans = availablePlans((name) => name === 'ContentTopic')
+  assert.deepEqual(
+    plans.map((plan) => plan.title),
+    ['主题片段']
+  )
+  assert.deepEqual(
+    availablePlans(() => false),
+    []
+  )
+  assert.deepEqual(
+    dashboardGroups(base, plans.length > 0).map((tab) => tab.name),
+    ['schools']
+  )
+  assert.equal(availablePlans(() => true).length, 6)
+})
+
 test('cards use the reports granted by the server, not placeholder values', () => {
   assert.deepEqual(summaryCards(base), [])
   const cards = summaryCards({

@@ -1,29 +1,74 @@
 <template>
   <div class="board-row">
-    <DashboardPanel v-if="outcomes" title="问答结果" :note="period" to="AiUsageStats">
-      <BreakdownRing
-        :items="outcomeItems"
-        :colors="['#19c7ac', '#fa716a', '#ffaf20', '#7b92e8', '#a4afc3', '#62b7e8']"
-        :center="ratio(outcomes.completed, total)"
-        label="完成率"
-      />
-    </DashboardPanel>
-    <DashboardPanel v-if="cost || latency" title="AI 用量与响应" :note="period" to="AiUsageStats">
-      <div v-if="cost" class="metrics">
-        <div
-          ><small>已统计 Token</small><strong>{{ format(cost.tokens) }}</strong></div
-        >
-        <div>
-          <small>估算费用（元）</small>
-          <strong>{{ amount }}</strong>
+    <DashboardPanel
+      v-if="ranking || data.guides"
+      title="数字人互动"
+      hint="按所选时段内的问答轮次排名，含调试问答，最多展示五位。"
+      to="AiDigitalList"
+    >
+      <div v-if="ranking?.length" class="ranking flex-fill">
+        <div v-for="(item, i) in ranking" :key="item.name" class="rank-line">
+          <span class="rank-num">{{ i + 1 }}</span>
+          <span class="clip" :title="item.name">{{ item.name }}</span>
+          <ElProgress
+            :percentage="percentage(item.turns, ranking[0].turns)"
+            :show-text="false"
+            :stroke-width="6"
+          />
+          <strong>{{ format(item.turns) }}</strong>
         </div>
       </div>
-      <p v-if="cost" class="board-hint">
-        Token 统计覆盖 {{ format(cost.tokenTurns) }} 轮，费用覆盖
-        {{ format(cost.costTurns) }} 轮<span v-if="cost.partial"
-          >，其中 {{ format(cost.partial) }} 轮仅含部分费用</span
-        >。
-      </p>
+      <ElEmpty v-else-if="ranking" description="该时段暂无互动" :image-size="68" />
+      <div v-if="data.guides" class="metrics" :class="{ 'footer-metrics': ranking }">
+        <div
+          ><small>数字人</small><strong>{{ format(data.guides.total) }}</strong></div
+        >
+        <div
+          ><small>场景</small><strong>{{ format(data.guides.scenes) }}</strong></div
+        >
+        <div
+          ><small>已发布导览</small><strong>{{ format(data.guides.published) }}</strong></div
+        >
+      </div>
+    </DashboardPanel>
+
+    <DashboardPanel v-if="outcomes" title="问答结果" :hint="period" to="AiUsageStats">
+      <div v-if="total" class="outcome-summary flex-fill">
+        <div class="result-value">
+          <strong>{{ ratio(outcomes.completed, total) }}</strong>
+          <span>完成率</span>
+        </div>
+        <ElProgress
+          :percentage="percentage(outcomes.completed, total)"
+          :show-text="false"
+          :stroke-width="7"
+        />
+        <div class="outcome-list">
+          <div v-for="item in outcomeItems" :key="item.name">
+            <span>{{ item.name }}</span
+            ><strong>{{ format(item.value) }}</strong>
+          </div>
+        </div>
+      </div>
+      <ElEmpty v-else description="该时段暂无问答" :image-size="66" />
+    </DashboardPanel>
+    <DashboardPanel
+      v-if="cost || latency"
+      title="AI 用量与响应"
+      :hint="period + '。平均耗时仅统计有计时记录的轮次。'"
+      to="AiUsageStats"
+    >
+      <div v-if="cost" class="usage-cost flex-fill">
+        <div class="metrics">
+          <div
+            ><small>已统计 Token</small><strong>{{ format(cost.tokens) }}</strong></div
+          >
+          <div
+            ><small>估算费用（元）</small><strong>{{ amount }}</strong></div
+          >
+        </div>
+        <p class="board-hint">{{ coverage }}</p>
+      </div>
       <div v-if="latency" class="metrics" :class="{ 'footer-metrics': cost }">
         <div
           ><small>首段文字</small><strong>{{ duration(latency.firstText) }}</strong></div
@@ -35,54 +80,29 @@
           ><small>音频就绪</small><strong>{{ duration(latency.ready) }}</strong></div
         >
       </div>
-      <p v-if="latency" class="board-hint">平均耗时仅统计有计时记录的轮次。</p>
-    </DashboardPanel>
-    <DashboardPanel
-      v-if="data.models"
-      title="模型配置"
-      note="按保存的配置统计，连接状态以测试结果为准"
-    >
-      <div class="detail-list flex-fill">
-        <DashboardLink
-          v-for="model in data.models"
-          :key="model.purpose"
-          :to="modelInfo[model.purpose].route"
-          class="detail-row"
-        >
-          <span class="soft-icon"><ArtSvgIcon :icon="modelInfo[model.purpose].icon" /></span>
-          <div class="detail-copy">
-            <strong>{{ modelInfo[model.purpose].title }}</strong>
-            <small
-              >{{ model.purpose === 'vector' ? '已生效' : '已启用' }} {{ model.enabled }} /
-              {{ model.total }}</small
-            >
-          </div>
-          <ElTag
-            v-if="model.total"
-            :type="model.configured === model.total ? 'success' : 'warning'"
-            size="small"
-          >
-            凭据 {{ model.configured }} / {{ model.total }}
-          </ElTag>
-          <ElTag v-else type="info" size="small">未配置</ElTag>
-        </DashboardLink>
-      </div>
     </DashboardPanel>
   </div>
 </template>
 
 <script setup lang="ts">
   import type { DashboardData } from '@/api/dashboard'
-  import { format, ratio } from '../metrics'
-  import BreakdownRing from './BreakdownRing.vue'
+  import { format, ratio, percentage } from '../metrics'
   import DashboardPanel from './DashboardPanel.vue'
-  import DashboardLink from './DashboardLink.vue'
-
   const props = defineProps<{ data: DashboardData }>()
+  const ranking = computed(() => props.data.activity?.guides)
   const period = computed(() => '近 ' + props.data.days + ' 天 · 含调试问答')
   const outcomes = computed(() => props.data.activity?.outcomes)
   const latency = computed(() => props.data.activity?.latency)
   const cost = computed(() => props.data.activity?.cost)
+  const coverage = computed(() => {
+    if (!cost.value) return ''
+    const { tokenTurns, costTurns, partial } = cost.value
+    const text =
+      tokenTurns === costTurns
+        ? `Token 和费用覆盖 ${format(costTurns)} 轮`
+        : `Token 覆盖 ${format(tokenTurns)} 轮，费用覆盖 ${format(costTurns)} 轮`
+    return partial ? text + `，其中 ${format(partial)} 轮仅统计部分费用` : text
+  })
   const total = computed(() => Object.values(outcomes.value ?? {}).reduce((sum, n) => sum + n, 0))
   const outcomeItems = computed(() => {
     const o = outcomes.value!
@@ -101,9 +121,4 @@
     const value = cost.value?.amount
     return value == null ? '—' : value > 0 && value < 0.0001 ? '<0.0001' : value.toFixed(4)
   })
-  const modelInfo = {
-    chat: { title: '多模态理解模型', icon: 'ri:openai-line', route: 'LLM' },
-    tts: { title: '语音合成模型', icon: 'ri:voiceprint-line', route: 'AiModelTts' },
-    vector: { title: '向量模型', icon: 'ri:share-line', route: 'AiEmbeddingModel' }
-  }
 </script>

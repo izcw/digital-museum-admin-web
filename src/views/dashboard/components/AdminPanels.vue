@@ -2,9 +2,8 @@
   <div class="board-row">
     <DashboardPanel
       v-if="logs"
-      class="wide"
       title="系统访问"
-      :note="'近 ' + data.days + ' 天 · ' + format(total) + ' 次'"
+      :note="format(total) + ' 次'"
       :to="isLogin ? 'LoginLog' : 'OperationLog'"
     >
       <template v-if="data.operations && data.logins" #tools>
@@ -23,7 +22,7 @@
         :show-axis-line="false"
         :stack="true"
         bar-width="48%"
-        height="218px"
+        height="var(--detail-chart-height)"
       />
       <ElEmpty v-else description="该时段暂无记录" :image-size="80" />
     </DashboardPanel>
@@ -55,9 +54,7 @@
     <DashboardPanel
       v-if="data.notices"
       title="通知中心"
-      :note="
-        '已发布 ' + format(data.notices.total) + ' 条 · 未读 ' + format(data.notices.unread) + ' 条'
-      "
+      :note="'已发布 ' + format(data.notices.total) + ' · 未读 ' + format(data.notices.unread)"
       :to="['NotificationInbox', 'NotificationManage']"
     >
       <div v-if="data.notices.items.length" class="detail-list flex-fill">

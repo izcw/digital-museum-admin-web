@@ -1,97 +1,83 @@
 <template>
-  <div class="board-row">
+  <div v-if="calls || devices" class="board-row main-charts">
     <DashboardPanel
       v-if="calls"
-      class="wide"
+      class="art-card trend-panel"
       title="问答趋势"
-      :note="'近 ' + data.days + ' 天 · 按提问时间统计'"
+      :note="'近 ' + data.days + ' 天'"
       :to="['AiUsageStats', 'AiConversationRecords']"
     >
-      <div class="metrics">
-        <div
-          ><small>问答总轮次</small><strong>{{ format(totals.turns) }}</strong></div
-        >
-        <div
-          ><small>会话数</small><strong>{{ format(calls.sessions) }}</strong></div
-        >
-        <div
-          ><small>设备问答</small><strong>{{ format(totals.terminal) }}</strong></div
-        >
-        <div
-          ><small>调试问答</small><strong>{{ format(totals.debug) }}</strong></div
-        >
-        <div v-if="totals.archive"
-          ><small>历史归档</small><strong>{{ format(totals.archive) }}</strong></div
-        >
+      <template #link>查看详情</template>
+      <div class="trend-bar">
+        <div class="trend-volume">
+          <span
+            ><strong>{{ format(totals.turns) }}</strong> 轮问答</span
+          >
+          <span
+            ><strong>{{ format(calls.sessions) }}</strong> 次会话</span
+          >
+        </div>
+        <div class="trend-sources" role="group" aria-label="显示或隐藏问答来源">
+          <button
+            v-for="source in sources"
+            :key="source.key"
+            type="button"
+            :aria-pressed="!hidden.has(source.key)"
+            @click="toggle(source.key)"
+          >
+            <i :style="{ backgroundColor: source.color }"></i>
+            {{ source.name }} <b>{{ format(totals[source.key]) }}</b>
+          </button>
+        </div>
       </div>
       <ArtLineChart
-        v-if="totals.turns"
-        :key="data.asOf"
+        v-if="shown.some((item) => totals[item.key])"
+        :key="data.asOf + shown.map((s) => s.key).join('-')"
         :data="series"
         :x-axis-data="calls.series.map((p) => p.day.slice(5))"
-        :colors="[setting.systemThemeColor, '#19c7ac', '#ffaf20']"
+        :colors="shown.map((s) => s.color)"
         :animated="false"
         show-last-label
-        :show-legend="true"
         :show-area-color="true"
         :show-axis-line="false"
         :smooth="false"
+        :line-width="2.5"
         symbol="circle"
-        :symbol-size="5"
-        height="205px"
+        :symbol-size="4"
+        height="var(--trend-height)"
       />
-      <ElEmpty v-else description="该时段暂无问答" :image-size="80" />
+      <ElEmpty
+        v-else
+        class="empty-trend"
+        :description="
+          !shown.length
+            ? '请点选上方的问答来源'
+            : totals.turns
+              ? '所选来源暂无问答'
+              : '该时段暂无问答'
+        "
+        :image-size="66"
+      />
     </DashboardPanel>
-
     <DashboardPanel
       v-if="devices"
+      class="art-card status-panel"
       title="设备在线率"
-      note="最近 60 秒内收到心跳视为在线"
+      hint="最近 60 秒内收到心跳的设备视为在线。"
       to="DeviceList"
     >
+      <template #link>设备列表</template>
       <BreakdownRing
         :items="[
           { name: '在线', value: devices.online },
           { name: '离线', value: devices.offline },
           { name: '未上报', value: devices.unknown }
         ]"
-        :colors="['#19c7ac', '#ffaf20', '#a4afc3']"
+        :colors="['#14b8a6', '#a4b5cf', '#e3e8f1']"
         :center="ratio(devices.online, devices.total)"
         label="在线率"
       />
       <DeviceCounts :data="data" class="footer-metrics" />
-    </DashboardPanel>
-
-    <DashboardPanel
-      v-if="ranking || data.guides"
-      title="数字人互动"
-      :note="ranking ? '近 ' + data.days + ' 天 · 问答轮次前五（含调试）' : '数字人与场景配置'"
-      to="AiDigitalList"
-    >
-      <div v-if="ranking?.length" class="ranking flex-fill">
-        <div v-for="(item, i) in ranking" :key="item.name" class="rank-line">
-          <span class="rank-num">{{ i + 1 }}</span>
-          <span class="clip" :title="item.name">{{ item.name }}</span>
-          <ElProgress
-            :percentage="percentage(item.turns, ranking[0].turns)"
-            :show-text="false"
-            :stroke-width="7"
-          />
-          <strong>{{ format(item.turns) }}</strong>
-        </div>
-      </div>
-      <ElEmpty v-else-if="ranking" description="该时段暂无互动" :image-size="68" />
-      <div v-if="data.guides" class="metrics" :class="{ 'footer-metrics': ranking }">
-        <div
-          ><small>数字人</small><strong>{{ format(data.guides.total) }}</strong></div
-        >
-        <div
-          ><small>场景</small><strong>{{ format(data.guides.scenes) }}</strong></div
-        >
-        <div
-          ><small>已发布导览</small><strong>{{ format(data.guides.published) }}</strong></div
-        >
-      </div>
     </DashboardPanel>
   </div>
 </template>
@@ -99,7 +85,7 @@
 <script setup lang="ts">
   import type { DashboardData } from '@/api/dashboard'
   import { useSettingStore } from '@/store/modules/setting'
-  import { format, percentage, ratio, turnTotals } from '../metrics'
+  import { format, ratio, turnTotals } from '../metrics'
   import BreakdownRing from './BreakdownRing.vue'
   import DashboardPanel from './DashboardPanel.vue'
   import DeviceCounts from './DeviceCounts.vue'
@@ -108,15 +94,31 @@
   const setting = useSettingStore()
   const devices = computed(() => props.data.devices)
   const calls = computed(() => props.data.activity?.calls)
-  const ranking = computed(() => props.data.activity?.guides)
   const totals = computed(() => turnTotals(calls.value?.series ?? []))
-  const series = computed(() => {
-    const days = calls.value?.series ?? []
-    const result = [
-      { name: '设备问答', data: days.map((p) => p.terminal) },
-      { name: '调试问答', data: days.map((p) => p.debug) }
+  type Source = 'terminal' | 'debug' | 'archive'
+  const hidden = ref(new Set<Source>())
+  const sources = computed(() => {
+    const list: { key: Source; name: string; color: string }[] = [
+      { key: 'terminal', name: '设备问答', color: '#14b8a6' },
+      { key: 'debug', name: '调试问答', color: setting.systemThemeColor }
     ]
-    if (totals.value.archive) result.push({ name: '历史归档', data: days.map((p) => p.archive) })
-    return result
+    if (totals.value.archive) list.push({ key: 'archive', name: '历史归档', color: '#e8a342' })
+    return list
   })
+  const shown = computed(() => sources.value.filter((item) => !hidden.value.has(item.key)))
+  const series = computed(() =>
+    shown.value.map(({ name, key }) => ({
+      name,
+      data: calls.value?.series.map((p) => p[key]) ?? []
+    }))
+  )
+
+  function toggle(key: Source) {
+    if (hidden.value.has(key)) hidden.value.delete(key)
+    else hidden.value.add(key)
+  }
+  watch(
+    () => props.data.days,
+    () => hidden.value.clear()
+  )
 </script>

@@ -3,10 +3,15 @@
     <header class="board-toolbar">
       <div class="board-name">
         <h1>运营概览</h1>
-        <span v-if="data">更新于 {{ timeInChina(data.asOf) }}</span>
+        <span v-if="data">{{ timeInChina(data.asOf) }} 更新</span>
       </div>
       <div class="board-actions">
-        <ElRadioGroup v-model="days" aria-label="问答和访问统计周期" @change="load">
+        <ElRadioGroup
+          v-if="!data || data.activity || data.operations || data.logins || data.personal"
+          v-model="days"
+          aria-label="问答和访问统计周期"
+          @change="load"
+        >
           <ElRadioButton v-for="n in periods" :key="n" :value="n">近 {{ n }} 天</ElRadioButton>
         </ElRadioGroup>
         <ElButton :loading="loading" @click="load">
@@ -34,23 +39,47 @@
     />
 
     <template v-if="data">
-      <div v-if="cards.length" class="summary-grid" :style="{ '--count': cards.length }">
-        <DashboardLink v-for="card in cards" :key="card.label" :to="targets(card.route)">
+      <section
+        v-if="cards.length"
+        aria-label="核心指标"
+        class="art-card summary-grid"
+        :style="{ '--count': cards.length }"
+      >
+        <DashboardLink v-for="card in cards" :key="card.route" :to="targets(card.route)">
           <ArtStatsCard
             :title="card.value"
             :description="card.label"
             :icon="card.icon"
-            :icon-style="card.color"
+            icon-style="board-icon"
             :show-arrow="false"
           />
         </DashboardLink>
-      </div>
+      </section>
       <OverviewPanels :data="data" />
-      <AiPanels :data="data" />
-      <ResourcePanels :data="data" />
-      <DevicePanels :data="data" />
-      <AdminPanels :data="data" />
-      <ServicePanels :data="data" />
+
+      <ElTabs
+        v-if="groups.length"
+        v-model="activeGroup"
+        class="art-card board-details"
+        :stretch="smallScreen"
+        :class="{ 'single-group': groups.length === 1 }"
+        aria-label="业务看板"
+      >
+        <ElTabPane
+          v-for="group in groups"
+          :key="group.name"
+          :name="group.name"
+          :label="smallScreen ? group.brief : group.label"
+          lazy
+        >
+          <ServicePanels v-if="group.name === 'schools'" :data="data" :plans="plans" />
+          <component :is="views[group.name]" v-else :data="data" />
+        </ElTabPane>
+      </ElTabs>
+      <ElEmpty
+        v-if="!cards.length && !groups.length && !data.activity?.calls && !data.devices"
+        description="暂无可展示的运营数据"
+      />
     </template>
     <div v-else-if="loading" class="art-card board-loading"><ElSkeleton :rows="9" animated /></div>
     <ElEmpty v-else description="未能加载运营概览"
@@ -60,7 +89,9 @@
 </template>
 
 <script setup lang="ts">
+  import { useMediaQuery } from '@vueuse/core'
   import { fetchDashboard, type DashboardData, type PeriodDays } from '@/api/dashboard'
+  import { availablePlans, dashboardGroups, type DashboardGroup } from './groups'
   import { issueText, summaryCards, timeInChina } from './metrics'
   import DashboardLink from './components/DashboardLink.vue'
   import OverviewPanels from './components/OverviewPanels.vue'
@@ -78,6 +109,23 @@
   const loading = ref(true)
   const failed = ref(false)
   const cards = computed(() => (data.value ? summaryCards(data.value) : []))
+  const router = useRouter()
+  const smallScreen = useMediaQuery('(max-width: 620px)')
+  const plans = availablePlans((name) => router.hasRoute(name))
+  const views = {
+    ai: AiPanels,
+    devices: DevicePanels,
+    resources: ResourcePanels,
+    system: AdminPanels
+  }
+  const groups = computed(() => (data.value ? dashboardGroups(data.value, plans.length > 0) : []))
+  const selected = ref<DashboardGroup>()
+  const activeGroup = computed({
+    get: () => groups.value.find((g) => g.name === selected.value)?.name ?? groups.value[0]?.name,
+    set: (name: DashboardGroup | undefined) => {
+      selected.value = name
+    }
+  })
   const targets = (route: string) => {
     if (route === 'AiConversationRecords') return [route, 'AiUsageStats']
     if (route === 'NotificationInbox') return [route, 'NotificationManage']

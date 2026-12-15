@@ -1,9 +1,14 @@
 <template>
-  <section class="art-card board-panel">
-    <header class="art-card-header">
-      <div class="title">
-        <h4>{{ title }}</h4>
-        <p v-if="note">{{ note }}</p>
+  <section class="board-panel">
+    <header class="panel-header">
+      <div class="panel-title">
+        <h2>{{ title }}</h2>
+        <ElTooltip v-if="hint" :content="hint" placement="top" :show-after="180">
+          <button type="button" class="panel-info" :aria-label="title + '，' + hint">
+            <ArtSvgIcon icon="ri:information-line" />
+          </button>
+        </ElTooltip>
+        <span v-if="note" class="panel-note">{{ note }}</span>
       </div>
       <slot name="tools" />
       <DashboardLink
@@ -14,6 +19,7 @@
         :aria-label="'查看' + title"
         :title="'查看' + title"
       >
+        <slot name="link" />
         <ArtSvgIcon icon="ri:arrow-right-s-line" />
       </DashboardLink>
     </header>
@@ -23,6 +29,5 @@
 
 <script setup lang="ts">
   import DashboardLink from './DashboardLink.vue'
-
-  defineProps<{ title: string; note?: string; to?: string | string[] }>()
+  defineProps<{ title: string; note?: string; hint?: string; to?: string | string[] }>()
 </script>

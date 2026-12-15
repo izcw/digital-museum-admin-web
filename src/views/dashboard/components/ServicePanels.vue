@@ -1,9 +1,41 @@
 <template>
   <div class="board-row">
     <DashboardPanel
-      v-if="data.devices?.reporting"
+      v-if="data.schools || data.admins"
+      title="学校接入"
+      :hint="distribution ? '按关联设备数量排序，最多展示五所学校。' : undefined"
+      :to="['SchoolList', 'SchoolAdmin']"
+    >
+      <div v-if="distribution?.length" class="detail-list flex-fill">
+        <div v-for="(item, i) in distribution" :key="i" class="detail-row">
+          <span class="soft-icon"><ArtSvgIcon icon="ri:school-line" /></span>
+          <div class="detail-copy">
+            <strong class="clip" :title="item.name">{{ item.name }}</strong>
+            <small>接入 {{ item.total }} 台</small>
+          </div>
+          <ElTag size="small" :type="item.online ? 'success' : 'info'"
+            >{{ item.online }} 台在线</ElTag
+          >
+        </div>
+      </div>
+      <ElEmpty v-else-if="distribution" description="暂无学校关联设备" :image-size="60" />
+      <div class="metrics" :class="{ 'footer-metrics': distribution }">
+        <DashboardLink v-if="data.schools" to="SchoolList"
+          ><small>学校</small><strong>{{ format(data.schools.total) }}</strong></DashboardLink
+        >
+        <DashboardLink v-if="data.schools" to="SchoolList"
+          ><small>已启用</small><strong>{{ format(data.schools.enabled) }}</strong></DashboardLink
+        >
+        <DashboardLink v-if="data.admins" to="SchoolAdmin"
+          ><small>学校管理员</small><strong>{{ format(data.admins.total) }}</strong></DashboardLink
+        >
+      </div>
+    </DashboardPanel>
+
+    <DashboardPanel
+      v-if="data.devices?.reporting?.length"
       title="终端服务上报"
-      note="仅统计在线设备，按服务列出已上报台数"
+      hint="仅统计在线设备，按服务列出已上报台数。"
       to="DeviceMonitor"
     >
       <div class="detail-list flex-fill">
@@ -22,12 +54,12 @@
     <DashboardPanel
       v-if="plans.length"
       title="教学与互动看板"
-      note="规划指标 · 待业务数据接入"
-      class="wide"
+      note="规划中"
+      hint="以下为规划指标，尚未接入业务数据。"
     >
       <div class="plan-grid flex-fill">
         <div v-for="item in plans" :key="item.title" class="plan-card">
-          <span class="soft-icon"><ArtSvgIcon :icon="item.icon" /></span>
+          <ArtSvgIcon :icon="item.icon" />
           <div class="detail-copy"
             ><strong>{{ item.title }}</strong
             ><small>{{ item.metrics }}</small></div
@@ -42,8 +74,11 @@
   import type { DashboardData } from '@/api/dashboard'
   import DashboardPanel from './DashboardPanel.vue'
 
-  defineProps<{ data: DashboardData }>()
-  const router = useRouter()
+  import type { availablePlans } from '../groups'
+  import { format } from '../metrics'
+  import DashboardLink from './DashboardLink.vue'
+  const props = defineProps<{ data: DashboardData; plans: ReturnType<typeof availablePlans> }>()
+  const distribution = computed(() => props.data.devices?.distribution)
   const services = {
     printer3d: { name: '3D 打印机', icon: 'ri:printer-line' },
     rewardDispenser: { name: '奖励出货机', icon: 'ri:gift-line' },
@@ -51,42 +86,4 @@
     contentService: { name: '内容服务', icon: 'ri:archive-line' },
     aiService: { name: 'AI 服务', icon: 'ri:openai-line' }
   }
-  const plans = [
-    {
-      route: 'SchoolStats',
-      title: '学校教学',
-      metrics: '活跃班级 · 参与人次 · 课时',
-      icon: 'ri:graduation-cap-line'
-    },
-    {
-      route: 'Media',
-      title: '央博知识库',
-      metrics: '资源收录量 · 检索命中率',
-      icon: 'ri:book-2-line'
-    },
-    {
-      route: 'ContentTopic',
-      title: '主题片段',
-      metrics: '播放次数 · 完播率 · 热门片段',
-      icon: 'ri:film-line'
-    },
-    {
-      route: 'ContentHistory',
-      title: '历史主题',
-      metrics: '参观人次 · 平均停留时长',
-      icon: 'ri:ancient-pavilion-line'
-    },
-    {
-      route: 'ContentQuestionBank',
-      title: '题库练习',
-      metrics: '作答人次 · 正确率 · 高频错题',
-      icon: 'ri:question-answer-line'
-    },
-    {
-      route: 'DeviceMonitor',
-      title: '打印与奖励',
-      metrics: '打印完成率 · 发放量 · 库存',
-      icon: 'ri:gift-line'
-    }
-  ].filter((item) => router.hasRoute(item.route))
 </script>

@@ -3,8 +3,7 @@
     <DashboardPanel
       v-if="data.load"
       title="设备负载"
-      :note="interval === 'minutes' ? '每分钟平均使用率（%）' : '每小时平均使用率（%）'"
-      class="wide"
+      :hint="interval === 'minutes' ? '每分钟平均使用率（%）' : '每小时平均使用率（%）'"
       to="DeviceMonitor"
     >
       <template #tools>
@@ -26,12 +25,17 @@
         :colors="[setting.systemThemeColor, '#19c7ac']"
         symbol="circle"
         :symbol-size="4"
-        height="222px"
+        height="var(--detail-chart-height)"
       />
       <ElEmpty v-else description="该时段暂无设备负载上报" :image-size="86" />
     </DashboardPanel>
 
-    <DashboardPanel v-if="release" title="版本与更新" note="历次设备更新记录" to="DeviceVersion">
+    <DashboardPanel
+      v-if="release"
+      title="版本与更新"
+      hint="按历次设备更新记录统计。"
+      to="DeviceVersion"
+    >
       <BreakdownRing
         :center="format(release.total)"
         label="更新记录"
@@ -62,7 +66,7 @@
     <DashboardPanel
       v-if="alerts"
       title="设备告警"
-      :note="alerts.examples ? '共 ' + alerts.examples + ' 条示例，不计入处理统计' : '告警处理进度'"
+      :note="alerts.examples ? alerts.examples + ' 条示例未计入' : undefined"
       to="DeviceAlert"
     >
       <div class="metrics compact">
