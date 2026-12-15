@@ -2,23 +2,12 @@ import axios from 'axios'
 import { HttpError } from '@/utils/http/error'
 import { ApiStatus } from '@/utils/http/status'
 import { ElMessage } from 'element-plus'
+import { mapCurrentUser, type CurrentUser } from './current-user'
 
 type ApiServerLoginResponse = {
   status: 'ok' | 'error'
   type: 'account'
   currentAuthority?: string
-}
-
-type ApiServerCurrentUser = {
-  data: {
-    userid: string
-    name: string
-    email: string
-    access: string
-    roles?: string[]
-    permissions?: string[]
-    schoolId?: number
-  }
 }
 
 export const apiServerRequest = axios.create({
@@ -49,17 +38,8 @@ export async function fetchLogin(params: Api.Auth.LoginParams): Promise<void> {
  */
 export async function fetchGetUserInfo(): Promise<Api.Auth.UserInfo> {
   try {
-    const { data } = await apiServerRequest.get<ApiServerCurrentUser>('/currentUser')
-    const user = data.data
-
-    return {
-      buttons: user.permissions ?? [],
-      roles: user.roles ?? [],
-      schoolId: user.schoolId,
-      userId: Number(user.userid),
-      userName: user.name,
-      email: user.email
-    }
+    const { data } = await apiServerRequest.get<{ data: CurrentUser }>('/currentUser')
+    return mapCurrentUser(data.data)
   } catch (error) {
     if (axios.isAxiosError(error) && error.response?.status === ApiStatus.unauthorized) {
       ElMessage.error('登录会话已失效，请重新登录')

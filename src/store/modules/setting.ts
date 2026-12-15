@@ -38,7 +38,7 @@ import { SystemThemeEnum, MenuThemeEnum, MenuTypeEnum, ContainerWidthEnum } from
 import { setElementThemeColor } from '@/utils/ui'
 import { useCeremony } from '@/hooks/core/useCeremony'
 import { StorageConfig } from '@/utils'
-import { SETTING_DEFAULT_CONFIG } from '@/config/setting'
+import { SETTING_DEFAULT_CONFIG, settingSerializer } from '@/config/setting'
 
 /**
  * 系统设置状态管理
@@ -82,8 +82,6 @@ export const useSettingStore = defineStore(
     const showLanguage = ref(SETTING_DEFAULT_CONFIG.showLanguage)
     /** 是否显示进度条 */
     const showNprogress = ref(SETTING_DEFAULT_CONFIG.showNprogress)
-    /** 是否显示设置引导 */
-    const showSettingGuide = ref(SETTING_DEFAULT_CONFIG.showSettingGuide)
     /** 是否显示节日文本 */
     const showFestivalText = ref(SETTING_DEFAULT_CONFIG.showFestivalText)
     /** 是否显示水印 */
@@ -115,7 +113,7 @@ export const useSettingStore = defineStore(
 
     // 节日相关
     /** 节日日期 */
-    const festivalDate = ref('')
+    const festivalDate = ref(SETTING_DEFAULT_CONFIG.festivalDate)
 
     /**
      * 获取菜单主题
@@ -290,20 +288,6 @@ export const useSettingStore = defineStore(
     }
 
     /**
-     * 隐藏设置引导
-     */
-    const hideSettingGuide = () => {
-      showSettingGuide.value = false
-    }
-
-    /**
-     * 显示设置引导
-     */
-    const openSettingGuide = () => {
-      showSettingGuide.value = true
-    }
-
-    /**
      * 设置页面过渡效果
      * @param transition 过渡效果名称
      */
@@ -393,7 +377,6 @@ export const useSettingStore = defineStore(
       showLanguage,
       showNprogress,
       colorWeak,
-      showSettingGuide,
       pageTransition,
       tabStyle,
       menuOpen,
@@ -427,8 +410,6 @@ export const useSettingStore = defineStore(
       setLanguage,
       setNprogress,
       setColorWeak,
-      hideSettingGuide,
-      openSettingGuide,
       setPageTransition,
       setTabStyle,
       setMenuOpen,
@@ -444,7 +425,8 @@ export const useSettingStore = defineStore(
   {
     persist: {
       key: 'setting',
-      storage: localStorage
+      storage: localStorage,
+      serializer: settingSerializer
     }
   }
 )

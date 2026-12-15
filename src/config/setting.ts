@@ -20,7 +20,6 @@
  * 3. 枚举类型的值需要与 src/enums/appEnum.ts 中的定义保持一致
  */
 
-import AppConfig from '@/config'
 import { SystemThemeEnum, MenuThemeEnum, MenuTypeEnum, ContainerWidthEnum } from '@/enums/appEnum'
 
 /**
@@ -36,29 +35,27 @@ export const SETTING_DEFAULT_CONFIG = {
   /** 双菜单是否显示文本 */
   dualMenuShowText: false,
   /** 系统主题类型 */
-  systemThemeType: SystemThemeEnum.AUTO,
+  systemThemeType: SystemThemeEnum.LIGHT,
   /** 系统主题模式 */
-  systemThemeMode: SystemThemeEnum.AUTO,
+  systemThemeMode: SystemThemeEnum.LIGHT,
   /** 菜单风格 */
-  menuThemeType: MenuThemeEnum.DESIGN,
+  menuThemeType: MenuThemeEnum.DARK,
   /** 系统主题颜色 */
-  systemThemeColor: AppConfig.systemMainColor[0],
+  systemThemeColor: '#5D87FF',
   /** 是否显示菜单按钮 */
   showMenuButton: true,
   /** 是否显示快速入口 */
-  showFastEnter: true,
+  showFastEnter: false,
   /** 是否显示刷新按钮 */
   showRefreshButton: true,
   /** 是否显示面包屑 */
   showCrumbs: true,
   /** 是否显示工作台标签 */
-  showWorkTab: true,
+  showWorkTab: false,
   /** 是否显示语言切换 */
   showLanguage: true,
   /** 是否显示进度条 */
-  showNprogress: false,
-  /** 是否显示设置引导 */
-  showSettingGuide: true,
+  showNprogress: true,
   /** 是否显示节日文本 */
   showFestivalText: false,
   /** 是否显示水印 */
@@ -70,7 +67,7 @@ export const SETTING_DEFAULT_CONFIG = {
   /** 是否色弱模式 */
   colorWeak: false,
   /** 是否刷新 */
-  refresh: false,
+  refresh: true,
   /** 是否加载节日烟花 */
   holidayFireworksLoaded: false,
   /** 边框模式 */
@@ -78,7 +75,7 @@ export const SETTING_DEFAULT_CONFIG = {
   /** 页面过渡效果 */
   pageTransition: 'slide-left',
   /** 标签页样式 */
-  tabStyle: 'tab-default',
+  tabStyle: 'tab-card',
   /** 自定义圆角 */
   customRadius: '0.75',
   /** 容器宽度 */
@@ -93,6 +90,33 @@ export const SETTING_DEFAULT_CONFIG = {
  */
 export function getSettingDefaults() {
   return { ...SETTING_DEFAULT_CONFIG }
+}
+
+/** 首次加载旧缓存时更新旧版默认值，之后保留用户在设置面板里做的选择。 */
+export const settingSerializer = {
+  serialize(state: Record<string, unknown>) {
+    return JSON.stringify({ ...state, defaultsVersion: 1 })
+  },
+  deserialize(value: string) {
+    const { defaultsVersion, ...saved } = JSON.parse(value)
+    if (defaultsVersion) return saved
+
+    const defaults = SETTING_DEFAULT_CONFIG
+    delete saved.showSettingGuide
+    if (saved.systemThemeMode === SystemThemeEnum.AUTO) {
+      saved.systemThemeMode = defaults.systemThemeMode
+      saved.systemThemeType = defaults.systemThemeType
+    }
+    if (saved.menuThemeType === MenuThemeEnum.DESIGN && saved.menuType === MenuTypeEnum.LEFT) {
+      saved.menuThemeType = defaults.menuThemeType
+    }
+    if (saved.tabStyle === 'tab-default') saved.tabStyle = defaults.tabStyle
+    saved.showFastEnter = defaults.showFastEnter
+    saved.showWorkTab = defaults.showWorkTab
+    saved.showNprogress = defaults.showNprogress
+    saved.refresh = defaults.refresh
+    return saved
+  }
 }
 
 /**

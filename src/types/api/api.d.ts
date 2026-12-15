@@ -81,6 +81,8 @@ declare namespace Api {
       userId: number
       schoolId?: number
       userName: string
+      realName?: string
+      nickName?: string
       email: string
       avatar?: string
     }

@@ -167,8 +167,8 @@
    * 用户信息表单
    */
   const form = reactive({
-    realName: userInfo.value.userName || '',
-    nikeName: userInfo.value.userName || '',
+    realName: userInfo.value.realName || userInfo.value.userName || '',
+    nikeName: userInfo.value.nickName || userInfo.value.userName || '',
     email: userInfo.value.email || '',
     mobile: '',
     address: '',

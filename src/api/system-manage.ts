@@ -1,5 +1,6 @@
 import { useUserStore } from '@/store/modules/user'
 import { apiServerRequest } from './auth'
+import { syncCurrentAccount } from './current-user'
 import type { AppRouteRecord } from '@/types/router'
 import { aiMenuEntries } from '@/router/core/ai-navigation'
 
@@ -21,6 +22,7 @@ export async function fetchUpdateUser(
     `/users/${userId}`,
     payload
   )
+  syncCurrentAccount(useUserStore().info, data)
   return data
 }
 

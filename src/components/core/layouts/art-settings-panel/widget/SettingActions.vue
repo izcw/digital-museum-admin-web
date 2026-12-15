@@ -76,7 +76,6 @@
     { comment: '是否显示工作台标签', key: 'showWorkTab' },
     { comment: '是否显示语言切换', key: 'showLanguage' },
     { comment: '是否显示进度条', key: 'showNprogress' },
-    { comment: '是否显示设置引导', key: 'showSettingGuide' },
     { comment: '是否显示节日文本', key: 'showFestivalText' },
     { comment: '是否显示水印', key: 'watermarkVisible' },
     { comment: '是否自动关闭', key: 'autoClose' },
@@ -212,6 +211,7 @@
         settingStore.setUniqueOpened()
       )
       toggleIfDifferent(settingStore.colorWeak, config.colorWeak, () => settingStore.setColorWeak())
+      settingStore.refresh = config.refresh
 
       // 样式设置
       toggleIfDifferent(settingStore.boxBorderMode, config.boxBorderMode, () =>
