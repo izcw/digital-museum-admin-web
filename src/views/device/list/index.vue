@@ -64,7 +64,7 @@
       v-loading="devicesLoading"
       :loading="devicesLoading"
       :page="page"
-      @refresh="refreshPage"
+      @refresh="reloadList"
     >
       <template #actions>
         <ElButton v-if="!schoolScoped" v-ripple @click="openDialog('add')">{{
@@ -89,14 +89,7 @@
         >
           <div class="device-main">
             <div class="device-cover">
-              <div v-if="schoolScoped" class="image-placeholder"
-                ><ArtSvgIcon icon="ri:device-line"
-              /></div>
-              <ElImage v-else :src="getModelImage(item.modelId)" fit="contain" lazy>
-                <template #error>
-                  <div class="image-placeholder"><ArtSvgIcon icon="ri:device-line" /></div>
-                </template>
-              </ElImage>
+              <DevicePhoto :src="deviceImage(item.id)" :alt="item.deviceName" />
 
               <span v-if="item.status === 'disabled'" class="disabled-mask">{{
                 uiText('停用')
@@ -362,11 +355,10 @@
     <ElDrawer v-model="detailVisible" :title="uiText('设备详情')" size="min(1000px, 100%)">
       <template v-if="currentDevice">
         <div class="detail-title">
-          <ElAvatar
-            v-if="!schoolScoped"
-            shape="square"
-            :size="64"
-            :src="getModelImage(currentDevice.modelId)"
+          <DevicePhoto
+            class="detail-photo"
+            :src="deviceImage(currentDevice.id)"
+            :alt="currentDevice.deviceName"
           />
           <div
             ><h3>{{ currentDevice.deviceName }}</h3
@@ -481,12 +473,13 @@
   } from 'element-plus'
   import { schoolError } from '@/views/school/shared/school-data'
   import { formatDateTime } from '@/utils/date'
+  import DevicePhoto from '../shared/DevicePhoto.vue'
   import {
     deviceTags,
     loadDeviceTags,
     deviceModels,
     devices,
-    getModelImage,
+    useDeviceImages,
     getModelName,
     removeDevice,
     resetDeviceConnection,
@@ -505,6 +498,7 @@
   const router = useRouter()
   const user = useUserStore()
   const schoolScoped = computed(() => Boolean(user.info.schoolId))
+  const { deviceImage, refreshImages } = useDeviceImages()
   const canMonitor = computed(() =>
     user.info.buttons?.some((p) => p === '*' || p === 'menu:device-monitor')
   )
@@ -586,6 +580,10 @@
     if (schoolScoped.value) return
     void refreshSchools()
     void refreshTags()
+  }
+  function reloadList() {
+    refreshPage()
+    void refreshImages()
   }
   let unsubscribeRealtime: (() => void) | undefined
   const realtimeError = ref('')
@@ -961,14 +959,9 @@
     width: 112px;
     height: 112px;
     overflow: hidden;
+    font-size: 36px;
     background: var(--el-fill-color-light);
     border: 1px solid var(--el-border-color-extra-light);
-    border-radius: 9px;
-  }
-
-  .device-cover :deep(.el-image) {
-    width: 100%;
-    height: 100%;
     border-radius: 9px;
   }
 
@@ -982,13 +975,10 @@
     transform: scale(1.025);
   }
 
-  .image-placeholder {
-    display: grid;
-    place-items: center;
-    width: 100%;
-    height: 100%;
-    font-size: 36px;
-    color: var(--el-text-color-placeholder);
+  .detail-title .detail-photo {
+    width: 64px;
+    height: 64px;
+    font-size: 28px;
   }
 
   .disabled-mask {

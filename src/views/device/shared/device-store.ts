@@ -1,3 +1,5 @@
+import { computed, shallowRef, watch } from 'vue'
+import { useUserStore } from '@/store/modules/user'
 import deviceImage1 from '@imgs/device/device-01.png'
 import { recordStore } from '@/api/admin-data'
 import { apiServerRequest } from '@/api/auth'
@@ -184,8 +186,62 @@ export async function loadDevice(id: number) {
 export const getModelName = (modelId: number) =>
   deviceModels.value.find((item) => item.id === modelId)?.modelName ?? '未分配型号'
 
+const bundledImages = [deviceImage1, deviceImage2, deviceImage3]
+function resolveImage(src?: string) {
+  // 预置图片可能保存自开发环境或旧构建，使用本次打包后的地址。
+  const match = src?.match(
+    /^(?:\/src\/assets\/images\/device|\/assets)\/device-0([1-3])(?:-[\w-]+)?\.png$/
+  )
+  return match ? bundledImages[Number(match[1]) - 1] : src || ''
+}
+
 export const getModelImage = (modelId: number) =>
-  deviceModels.value.find((item) => item.id === modelId)?.image ?? ''
+  resolveImage(deviceModels.value.find((item) => item.id === modelId)?.image)
+
+/** 设备列表和监控共用。学校只取本校设备 ID 对应的图片，不加载平台型号。 */
+export function useDeviceImages() {
+  const user = useUserStore()
+  const schoolImages = shallowRef(new Map<number, string>())
+  let request = 0
+
+  async function refreshImages() {
+    const current = ++request
+    const schoolId = user.info.schoolId
+    if (!schoolId) return
+    try {
+      const { data } = await apiServerRequest.get<{ ids: number[]; image: string }[]>(
+        '/admin-data/school-device-images',
+        { timeout: 15000 }
+      )
+      if (current !== request || schoolId !== user.info.schoolId) return
+      const images = new Map<number, string>()
+      for (const group of data) {
+        const src = resolveImage(group.image)
+        for (const id of group.ids) images.set(id, src)
+      }
+      schoolImages.value = images
+    } catch {
+      // 图片不可用时保留设备和遥测数据。
+      if (current === request) schoolImages.value = new Map()
+    }
+  }
+
+  // 心跳只更新设备状态，设备清单或学校变化时才重新加载图片。
+  watch(
+    () => user.info.schoolId && [user.info.schoolId, ...devices.value.map((d) => d.id)].join('/'),
+    () => {
+      schoolImages.value = new Map()
+      if (devices.value.length) void refreshImages()
+    },
+    { immediate: true }
+  )
+  const images = computed(() =>
+    user.info.schoolId
+      ? schoolImages.value
+      : new Map(devices.value.map((d) => [d.id, getModelImage(d.modelId)]))
+  )
+  return { deviceImage: (id: number) => images.value.get(id), refreshImages }
+}
 
 export const getModelDeviceCount = (modelId: number) =>
   devices.value.filter((item) => item.modelId === modelId).length

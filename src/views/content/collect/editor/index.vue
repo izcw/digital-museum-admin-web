@@ -1,42 +1,15 @@
 <template>
-  <div
-    :aria-label="isEditing ? uiText('编辑藏品') : uiText('新增藏品')"
-    class="collection-editor-page art-full-height"
-    v-loading="loading"
+  <ArtEditorDialog
+    v-model="visible"
+    :title="itemId ? uiText('编辑藏品') : uiText('新增藏品')"
+    :saving="saving"
+    :disabled="loading || galleryDragging"
+    :is-dirty="isDirty"
+    @save="saveDraft"
+    @closed="emit('closed')"
   >
-    <ElCard class="editor-page-header" shadow="never">
-      <div class="editor-heading">
-        <ElButton class="back-button" circle :aria-label="uiText('返回小小博物馆')" @click="goBack">
-          <ArtSvgIcon icon="ri:arrow-left-line" />
-        </ElButton>
-        <div>
-          <p>{{
-            isEditing
-              ? uiText('正在维护“{0}”的资料', originalTitle)
-              : uiText('创建一件新的数字藏品资料')
-          }}</p>
-        </div>
-      </div>
-      <div class="editor-actions">
-        <ElButton @click="goBack">{{ uiText('取消') }}</ElButton>
-        <ElButton type="primary" :loading="saving" @click="saveDraft">
-          <ArtSvgIcon icon="ri:save-line" />
-          {{ uiText('保存') }}
-        </ElButton>
-      </div>
-    </ElCard>
-
-    <ElCard class="editor-content-card" shadow="never">
-      <ElAlert
-        :title="
-          uiText('资料、图集顺序、3D 模型和打印文件将保存到服务端；发布后客户端才能加载该藏品。')
-        "
-        type="success"
-        :closable="false"
-        show-icon
-        class="page-alert"
-      />
-
+    <ElSkeleton v-if="loading" :rows="6" animated />
+    <div v-else>
       <ElTabs v-model="editorTab" class="editor-tabs">
         <ElTabPane name="text">
           <template #label>
@@ -44,31 +17,11 @@
               ><ArtSvgIcon icon="ri:file-text-line" />{{ uiText('文本资料') }}</span
             >
           </template>
-          <ElForm :model="draft" label-position="top" class="text-form">
+          <ElForm :model="draft" label-width="104px" @submit.prevent>
             <ElRow :gutter="18">
-              <ElCol :span="24">
-                <div class="publish-setting">
-                  <div>
-                    <strong>{{ uiText('发布状态') }}</strong>
-                    <p>{{ uiText('发布后客户端才能加载并展示该藏品。') }}</p>
-                  </div>
-                  <ElSwitch
-                    v-model="draft.published"
-                    inline-prompt
-                    :active-text="uiText('已发布')"
-                    :inactive-text="uiText('未发布')"
-                    :width="72"
-                  />
-                </div>
-              </ElCol>
               <ElCol :xs="24" :sm="12">
                 <ElFormItem :label="uiText('藏品名称')" required>
                   <ElInput v-model="draft.title" :placeholder="uiText('请输入藏品名称')" />
-                </ElFormItem>
-              </ElCol>
-              <ElCol :span="24">
-                <ElFormItem :label="uiText('藏宝（客户端自动下载并优先展示）')">
-                  <ElSwitch v-model="draft.treasured" />
                 </ElFormItem>
               </ElCol>
               <ElCol :xs="24" :sm="12">
@@ -83,7 +36,7 @@
                   </ElSelect>
                 </ElFormItem>
               </ElCol>
-              <ElCol :xs="24" :sm="8">
+              <ElCol :xs="24" :sm="12">
                 <ElFormItem :label="uiText('年代')">
                   <ElSelect
                     v-model="draft.period"
@@ -102,12 +55,12 @@
                   </ElSelect>
                 </ElFormItem>
               </ElCol>
-              <ElCol :xs="24" :sm="8">
+              <ElCol :xs="24" :sm="12">
                 <ElFormItem :label="uiText('材质')"
                   ><ElInput v-model="draft.material"
                 /></ElFormItem>
               </ElCol>
-              <ElCol :xs="24" :sm="8">
+              <ElCol :xs="24" :sm="12">
                 <ElFormItem :label="uiText('文物级别')"
                   ><ElInput v-model="draft.level"
                 /></ElFormItem>
@@ -122,9 +75,38 @@
                   ><ElInput v-model="draft.dimensions"
                 /></ElFormItem>
               </ElCol>
+              <ElCol :xs="24" :sm="12">
+                <ElFormItem :label="uiText('发布状态')">
+                  <ElSwitch
+                    v-model="draft.published"
+                    :aria-label="uiText('发布状态')"
+                    inline-prompt
+                    :active-text="uiText('已发布')"
+                    :inactive-text="uiText('未发布')"
+                    :width="88"
+                  />
+                  <ElTooltip :content="uiText('发布后客户端才能加载并展示该藏品。')">
+                    <ArtSvgIcon class="ml-2 text-g-500" icon="ri:information-line" />
+                  </ElTooltip>
+                </ElFormItem>
+              </ElCol>
               <ElCol :span="24">
-                <ElFormItem :label="uiText('文物介绍（Markdown）')" class="markdown-form-item">
-                  <MarkdownEditor v-model="draft.description" />
+                <ElFormItem :label="uiText('文物介绍')" class="markdown-form-item">
+                  <MarkdownEditor
+                    ref="descriptionEditor"
+                    v-model="draft.description"
+                    :label="uiText('文物介绍（Markdown）')"
+                    :placeholder="uiText('请输入内容...')"
+                  />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="24">
+                <ElFormItem class="treasure-setting">
+                  <ElSwitch
+                    v-model="draft.treasured"
+                    :aria-label="uiText('藏宝（客户端自动下载并优先展示）')"
+                  />
+                  <span class="ml-2">{{ uiText('藏宝（客户端自动下载并优先展示）') }}</span>
                 </ElFormItem>
               </ElCol>
             </ElRow>
@@ -332,12 +314,13 @@
           </div>
         </ElTabPane>
       </ElTabs>
-    </ElCard>
-  </div>
+    </div>
+  </ArtEditorDialog>
 </template>
 
 <script setup lang="ts">
   import { uiText } from '@/locales/labels'
+  import ArtEditorDialog from '@/components/business/ArtEditorDialog.vue'
   import { ElMessage, type UploadFile } from 'element-plus'
   import { VueDraggable } from 'vue-draggable-plus'
   import MarkdownEditor from '@/views/ai/knowledge/components/MarkdownEditor.vue'
@@ -360,17 +343,11 @@
     type CollectionItem
   } from '../collection-data'
 
-  defineOptions({ name: 'CollectEditor' })
-
-  const route = useRoute()
-  const router = useRouter()
-  const routeId = computed(() => {
-    const id = route.params.id
-    return Array.isArray(id) ? id[0] || '' : id || ''
-  })
+  const props = defineProps<{ itemId?: string }>()
+  const emit = defineEmits<{ saved: [item: CollectionItem]; closed: [] }>()
+  const visible = ref(true)
+  const descriptionEditor = ref<InstanceType<typeof MarkdownEditor>>()
   const editingItem = ref<CollectionItem>()
-  const isEditing = computed(() => Boolean(routeId.value))
-  const originalTitle = computed(() => editingItem.value?.title || '未知藏品')
   const editorTab = ref<'text' | 'gallery' | 'model' | 'gcode'>('text')
   const editorGallery = ref<string[]>([])
   const galleryDragging = ref(false)
@@ -378,7 +355,7 @@
   const gcodeFile = ref<File>()
   const gcodeRemoved = ref(false)
   const editorModelName = ref('')
-  const loading = ref(false)
+  const loading = ref(Boolean(props.itemId))
   const saving = ref(false)
   const newGalleryFiles = new Map<string, File>()
   const galleryPathByUrl = new Map<string, string>()
@@ -398,61 +375,54 @@
     treasured: false
   })
 
-  async function loadDraft() {
-    loading.value = true
-    let item: CollectionItem | undefined
+  const snapshot = () => JSON.stringify([draft, editorGallery.value])
+  let initial = snapshot()
+
+  function isDirty() {
+    descriptionEditor.value?.flush()
+    return Boolean(
+      snapshot() !== initial ||
+        modelFile.value ||
+        gcodeFile.value ||
+        (modelRemoved.value && editingItem.value?.hasModel) ||
+        (gcodeRemoved.value && editingItem.value?.printable)
+    )
+  }
+
+  onMounted(async () => {
+    if (!props.itemId) return
     try {
-      item = routeId.value ? await fetchCollection(routeId.value) : undefined
+      const item = await fetchCollection(props.itemId)
       editingItem.value = item
-      if (item) {
-        const index = collections.value.findIndex((entry) => entry.id === item?.id)
-        if (index >= 0) collections.value.splice(index, 1, item)
-        else collections.value.unshift(item)
-      }
+      editorGallery.value = [...item.gallery]
+      item.gallery.forEach((url, index) =>
+        galleryPathByUrl.set(url, item.galleryPaths?.[index] || url)
+      )
+      editorGcodeName.value = item.gcodeName || ''
+      editorModelName.value = item.modelName || ''
+      Object.assign(draft, {
+        title: item.title || '',
+        category: item.category || '其他',
+        period: item.period || '',
+        material: item.material || '',
+        level: item.level || '',
+        museum: item.museum || '',
+        dimensions: item.dimensions || '',
+        description: item.description || '',
+        published: item.published || false,
+        treasured: item.treasured || false
+      })
+      initial = snapshot()
+      loading.value = false
     } catch (error) {
       ElMessage.error(error instanceof Error ? error.message : uiText('未找到要编辑的藏品'))
-      await router.replace({ name: 'Collect' })
-      return
-    } finally {
-      loading.value = false
+      visible.value = false
     }
-    newGalleryFiles.clear()
-    galleryPathByUrl.clear()
-    editorGallery.value = item ? [...item.gallery] : []
-    item?.gallery.forEach((url, index) =>
-      galleryPathByUrl.set(url, item?.galleryPaths?.[index] || url)
-    )
-    editorGcodeName.value = item?.gcodeName || ''
-    gcodeFile.value = undefined
-    gcodeRemoved.value = false
-    editorModelName.value = item?.modelName || ''
-    modelFile.value = undefined
-    modelRemoved.value = false
-    Object.assign(draft, {
-      title: item?.title || '',
-      category: item?.category || '其他',
-      period: item?.period || '',
-      material: item?.material || '',
-      level: item?.level || '',
-      museum: item?.museum || '',
-      dimensions: item?.dimensions || '',
-      description: item?.description || '',
-      published: item?.published || false,
-      treasured: item?.treasured || false
-    })
-    if (route.query.imported === '1')
-      ElMessage.success(uiText('资源包已导入，请核对并完善藏品资料'))
-  }
-
-  function goBack() {
-    void router.push({
-      name: 'Collect',
-      query: { status: draft.published ? 'published' : 'unpublished' }
-    })
-  }
+  })
 
   async function saveDraft() {
-    if (saving.value) return
+    if (!visible.value || saving.value || loading.value || galleryDragging.value) return
+    descriptionEditor.value?.flush()
     if (!draft.title.trim()) {
       editorTab.value = 'text'
       ElMessage.warning(uiText('请填写藏品名称'))
@@ -464,6 +434,8 @@
       let saved = editingItem.value
         ? await updateCollection(editingItem.value.id, payload)
         : await createCollection(payload)
+      // 资料先于附件单独落库。上传中断后重试仍编辑同一条记录。
+      editingItem.value = saved
 
       const newUrls = editorGallery.value.filter((url) => newGalleryFiles.has(url))
       const beforeUploadCount = saved.galleryPaths?.length || 0
@@ -486,6 +458,9 @@
       if (modelFile.value) saved = await replaceCollectionModel(saved.id, modelFile.value)
       else if (modelRemoved.value && editingItem.value?.hasModel)
         saved = await deleteCollectionModel(saved.id)
+      editingItem.value = saved
+      modelFile.value = undefined
+      modelRemoved.value = false
 
       if (gcodeFile.value) saved = await replaceCollectionGcode(saved.id, gcodeFile.value)
       else if (gcodeRemoved.value && editingItem.value?.printable)
@@ -494,8 +469,9 @@
       const index = collections.value.findIndex((item) => item.id === saved.id)
       if (index >= 0) collections.value.splice(index, 1, saved)
       else collections.value.unshift(saved)
-      ElMessage.success(editingItem.value ? uiText('藏品资料已更新') : uiText('藏品已添加'))
-      goBack()
+      ElMessage.success(props.itemId ? uiText('藏品资料已更新') : uiText('藏品已添加'))
+      emit('saved', saved)
+      visible.value = false
     } catch (error) {
       ElMessage.error(error instanceof Error ? error.message : uiText('藏品保存失败'))
     } finally {
@@ -572,8 +548,6 @@
     document.body.classList.toggle('collection-image-preview', visible)
   }
 
-  watch(routeId, () => void loadDraft(), { immediate: true })
-
   onBeforeUnmount(() => {
     document.body.classList.remove('collection-image-preview')
     document.body.classList.remove('collection-gallery-dragging')
@@ -582,74 +556,8 @@
 </script>
 
 <style scoped lang="scss">
-  .collection-editor-page {
-    min-height: 0;
-    padding-bottom: 24px;
-    overflow: hidden auto;
-    overscroll-behavior-y: contain;
-    scrollbar-gutter: stable;
-
-    > * {
-      flex-shrink: 0;
-    }
-  }
-
-  .editor-page-header {
-    margin-bottom: 16px;
-    border: 0;
-
-    :deep(.el-card__body),
-    .editor-heading,
-    .editor-actions {
-      display: flex;
-      align-items: center;
-    }
-
-    :deep(.el-card__body) {
-      justify-content: space-between;
-      min-height: 82px;
-      padding: 18px 24px;
-    }
-  }
-
-  .editor-heading {
-    gap: 14px;
-
-    p {
-      margin: 0;
-      font-size: 13px;
-      color: var(--art-text-gray-500);
-    }
-  }
-
-  .back-button {
-    flex: 0 0 auto;
-    font-size: 18px;
-  }
-
-  .editor-actions {
-    gap: 10px;
-
-    :deep(.art-svg-icon) {
-      margin-right: 5px;
-    }
-  }
-
-  .editor-content-card {
-    min-height: calc(100vh - 200px);
-    border: 0;
-
-    :deep(.el-card__body) {
-      padding: 24px;
-    }
-  }
-
-  .page-alert {
-    margin-bottom: 20px;
-  }
-
   .editor-tabs :deep(.el-tabs__header) {
-    margin-bottom: 24px;
+    margin-bottom: 18px;
   }
 
   .tab-label {
@@ -671,50 +579,12 @@
     border-radius: 50%;
   }
 
-  .text-form {
-    width: 100%;
-    max-width: 1180px;
-    margin: 0 auto;
-  }
-
-  .publish-setting {
-    display: flex;
-    gap: 24px;
-    align-items: center;
-    justify-content: space-between;
-    padding: 14px 16px;
-    margin-bottom: 18px;
-    background: var(--art-bg-color);
-    border: 1px solid var(--art-border-color);
-    border-radius: 8px;
-
-    strong {
-      font-size: 14px;
-      color: var(--art-text-gray-900);
-    }
-
-    p {
-      margin: 4px 0 0;
-      font-size: 12px;
-      color: var(--art-text-gray-500);
-    }
-  }
-
-  .markdown-form-item {
+  .treasure-setting {
     margin-bottom: 0;
-
-    :deep(.el-form-item__content) {
-      display: block;
-    }
-
-    :deep(.markdown-editor),
-    :deep(.markdown-editor .milkdown) {
-      min-height: 380px;
-    }
   }
 
   .asset-panel {
-    min-height: 500px;
+    min-height: min(360px, 48vh);
   }
 
   .asset-panel-header {
@@ -739,7 +609,7 @@
 
   .gallery-editor-grid {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
     gap: 14px;
 
     &.is-sorting {
@@ -939,7 +809,7 @@
 
   .model-preview {
     position: relative;
-    height: 330px;
+    height: min(250px, 30vh);
     margin-bottom: 16px;
     overflow: hidden;
     color: #fff;
@@ -971,9 +841,12 @@
     justify-content: center;
 
     strong {
+      max-width: 95%;
       margin-top: 16px;
       font-size: 16px;
       font-weight: 500;
+      text-align: center;
+      overflow-wrap: anywhere;
     }
 
     small {
@@ -1070,25 +943,21 @@
     box-shadow: 0 4px 16px rgb(0 0 0 / 10%);
   }
 
-  @media (width <= 900px) {
-    .editor-page-header :deep(.el-card__body),
+  @media (width <= 640px) {
     .asset-panel-header {
       flex-direction: column;
+      gap: 12px;
       align-items: stretch;
     }
 
-    .editor-actions {
-      justify-content: flex-end;
+    .model-file-card {
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 12px;
     }
 
     .gallery-editor-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @media (900px < width <= 1400px) {
-    .gallery-editor-grid {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
 </style>

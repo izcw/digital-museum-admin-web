@@ -26,7 +26,7 @@
           <section class="info">
             <h2>{{ section.label }}</h2>
             <template v-if="section.key === 'appearance'">
-              <GuideIdentityFields :key="guide.id" :guide-id="guide.id" />
+              <GuideIdentityFields :key="guide.id" :guide="guide" @edit="emit('edit', guide.id)" />
               <GuideMouthTraining :key="guide.id" :guide-id="guide.id" />
             </template>
             <GuideVoicePreview
@@ -114,10 +114,6 @@
         @close="previewOpen = false"
       />
     </template>
-    <section v-else-if="route.params.id === 'new'" class="new-guide">
-      <h2>{{ uiText('新增数字人') }}</h2>
-      <GuideIdentityFields />
-    </section>
     <ElEmpty v-else :description="uiText('此数字人不存在或已删除')" />
   </div>
 </template>
@@ -141,6 +137,7 @@
   import GuideDebugPanel from './GuideDebugPanel.vue'
   import GuideUsageSettings from './GuideUsageSettings.vue'
 
+  const emit = defineEmits<{ edit: [id: string] }>()
   const route = useRoute()
   const sections = [
     { key: 'appearance', label: uiText('形象') },
@@ -475,15 +472,6 @@
     min-height: 0;
     overflow: clip;
     container-type: size;
-  }
-
-  .new-guide {
-    box-sizing: border-box;
-    width: min(100%, 560px);
-    padding: 24px;
-    background: var(--el-bg-color);
-    border: 1px solid var(--el-border-color-light);
-    border-radius: 14px;
   }
 
   .info {

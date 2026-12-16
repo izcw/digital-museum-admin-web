@@ -22,7 +22,7 @@
           v-model="activeCategory"
           :aria-label="uiText('藏品分类')"
           :clearable="activeCategory !== '全部'"
-          value-on-clear="全部"
+          @clear="activeCategory = '全部'"
         >
           <ElOption
             v-for="category in categories"
@@ -101,17 +101,6 @@
         </ElTabPane>
       </ElTabs>
 
-      <div class="category-tabs" role="tablist" :aria-label="uiText('藏品分类')">
-        <button
-          v-for="category in categories"
-          :key="category"
-          :class="{ active: activeCategory === category }"
-          type="button"
-          @click="activeCategory = category"
-        >
-          {{ uiText(category) }} <span>{{ categoryCount(category) }}</span>
-        </button>
-      </div>
       <div class="result-meta">
         <span>{{ uiText('共 {0} 件藏品', filteredCollections.length) }}</span>
         <small v-if="canEdit">{{
@@ -476,6 +465,12 @@
         @select="handleCollectionMenuSelect"
       />
     </Teleport>
+    <CollectionEditor
+      v-if="canEdit && editor"
+      :item-id="editor.id"
+      @saved="onCollectionSaved"
+      @closed="closeEditor"
+    />
   </div>
 </template>
 
@@ -509,10 +504,15 @@
 
   defineOptions({ name: 'Collect' })
 
+  const CollectionEditor = defineAsyncComponent(() => import('./editor/index.vue'))
   const route = useRoute()
   const router = useRouter()
   const loading = ref(false)
   const canEdit = !useUserStore().info.schoolId
+  const legacyEditor = route.name === 'CollectEditor'
+  const editor = ref<{ id?: string } | undefined>(
+    canEdit && legacyEditor ? { id: String(route.params.id || '') } : undefined
+  )
   const sortMode = ref<'custom' | 'updated' | 'created'>('custom')
   const collectionDragging = ref(false)
   const sorting = ref(false)
@@ -772,15 +772,6 @@
     }
   }
 
-  function categoryCount(category: (typeof categories)[number]) {
-    const records = collections.value.filter(
-      (item) => item.published === (publishStatusTab.value === 'published')
-    )
-    return category === '全部'
-      ? records.length
-      : records.filter((item) => item.category === category).length
-  }
-
   function resetFilters() {
     activeCategory.value = '全部'
     keyword.value = ''
@@ -797,8 +788,21 @@
   }
 
   function openEditor(item?: CollectionItem) {
+    if (!canEdit) return
     detailVisible.value = false
-    void router.push({ name: 'CollectEditor', params: item ? { id: item.id } : {} })
+    editor.value = { id: item?.id }
+  }
+
+  function onCollectionSaved(item: CollectionItem) {
+    publishStatusTab.value = item.published ? 'published' : 'unpublished'
+    if (!legacyEditor) void loadCollections()
+  }
+
+  function closeEditor() {
+    editor.value = undefined
+    if (legacyEditor) {
+      void router.replace({ name: 'Collect', query: { status: publishStatusTab.value } })
+    }
   }
 
   async function setPublished(item: CollectionItem, published: boolean) {
@@ -891,12 +895,9 @@
       if (index >= 0) collections.value.splice(index, 1, imported)
       else collections.value.unshift(imported)
       importVisible.value = false
-      ElMessage.success(uiText('资源包已导入，正在打开编辑页面'))
-      await router.push({
-        name: 'CollectEditor',
-        params: { id: imported.id },
-        query: { imported: '1' }
-      })
+      publishStatusTab.value = imported.published ? 'published' : 'unpublished'
+      ElMessage.success(uiText('资源包已导入，请核对并完善藏品资料'))
+      openEditor(imported)
     } catch (error) {
       ElMessage.error(error instanceof Error ? error.message : uiText('资源包导入失败'))
     } finally {
@@ -978,7 +979,10 @@
   })
   onBeforeUnmount(() => document.body.classList.remove('collection-image-preview'))
   onBeforeUnmount(endCollectionDrag)
-  onDeactivated(endCollectionDrag)
+  onDeactivated(() => {
+    endCollectionDrag()
+    editor.value = undefined
+  })
 </script>
 
 <style scoped lang="scss">
@@ -996,32 +1000,6 @@
     .tab-count {
       margin-left: 5px;
       color: var(--el-text-color-secondary);
-    }
-  }
-
-  .category-tabs {
-    display: flex;
-    flex: 1;
-    flex-wrap: wrap;
-    gap: 8px;
-
-    button {
-      padding: 8px 12px;
-      color: var(--el-text-color-regular);
-      cursor: pointer;
-      background: var(--el-fill-color-light);
-      border: 0;
-      border-radius: 8px;
-
-      span {
-        margin-left: 3px;
-        opacity: 0.65;
-      }
-
-      &.active {
-        color: var(--el-color-primary);
-        background: var(--el-color-primary-light-9);
-      }
     }
   }
 

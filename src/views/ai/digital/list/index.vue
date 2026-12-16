@@ -1,13 +1,20 @@
 <template>
   <main>
-    <GuideDetail v-if="route.name === 'AiDigitalDetail'" />
+    <GuideDetail v-if="route.name === 'AiDigitalDetail' && !legacyCreate" @edit="editGuide" />
     <GuideGallery
       v-else
       :rows="guideRows"
-      @add="addGuide"
+      @add="editor = {}"
+      @edit="editGuide"
       @publish="publishingId = $event"
       @remove="removeGuide"
       @reorder="reorderGuides"
+    />
+    <GuideIdentityDialog
+      v-if="editor"
+      :guide-id="editor.id"
+      @created="showCreatedGuide"
+      @closed="closeEditor"
     />
     <ElDialog
       :model-value="!!publishingId"
@@ -21,7 +28,7 @@
 </template>
 <script setup lang="ts">
   import { uiText } from '@/locales/labels'
-  import { computed } from 'vue'
+  import { computed, defineAsyncComponent } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import { aiState } from '../../shared/ai-store'
@@ -36,6 +43,9 @@
   import { accessActionGroups } from '../detail/action-groups'
   import defaultGuideAvatar from '@/assets/images/avatar/avatar1.webp'
   import GuidePublishing from '../../shared/GuidePublishing.vue'
+  const GuideIdentityDialog = defineAsyncComponent(
+    () => import('../detail/GuideIdentityDialog.vue')
+  )
   const publishingId = ref('')
   function guideStatus(id: string): 'draft' | 'published' | 'withdrawn' {
     if (!sceneState.guideReleases.some((r) => r.guideId === id && r.publicationId)) return 'draft'
@@ -70,9 +80,30 @@
       }
     })
   )
-  function addGuide() {
-    void router.push({ name: 'AiDigitalDetail', params: { id: 'new' } })
+  // 兼容收藏的 /new 入口，正常新增和修改不离开当前列表。
+  const legacyCreate = computed(() => route.name === 'AiDigitalDetail' && route.params.id === 'new')
+  const editor = ref<{ id?: string } | undefined>(legacyCreate.value ? {} : undefined)
+
+  function editGuide(id: string) {
+    editor.value = { id }
   }
+
+  function closeEditor() {
+    editor.value = undefined
+    if (legacyCreate.value) void router.replace({ name: 'AiDigitalList' })
+  }
+
+  function showCreatedGuide(id: string) {
+    editor.value = undefined
+    const detail = { name: 'AiDigitalDetail', params: { id } }
+    if (legacyCreate.value) void router.replace(detail)
+    else void router.push(detail)
+  }
+
+  onDeactivated(() => {
+    editor.value = undefined
+  })
+
   function reorderGuides(ids: string[]) {
     const byId = new Map(sceneState.identities.map((guide) => [guide.id, guide]))
     const visibleIds = new Set(ids)

@@ -50,7 +50,7 @@
           :page="page"
           row-key="id"
           :empty-text="uiText('没有符合条件的设备，请调整筛选条件')"
-          @refresh="refresh"
+          @refresh="reloadMonitor"
         >
           <template #left>
             <ElTag
@@ -89,18 +89,18 @@
               />
             </ElTabs>
           </template>
-          <ElTableColumn :label="uiText('设备 / 所属学校')" min-width="245"
-            ><template #default="{ row }"
-              ><div class="device-cell"
-                ><span class="device-icon"><ArtSvgIcon icon="ri:computer-line" /></span
-                ><div
-                  ><strong>{{ row.name }}</strong
-                  ><p>{{ row.school }}</p
-                  ><span class="device-code">{{ row.code }}</span></div
-                ></div
-              ></template
-            ></ElTableColumn
-          >
+          <ElTableColumn :label="uiText('设备 / 所属学校')" min-width="260">
+            <template #default="{ row }">
+              <div class="device-cell">
+                <DevicePhoto class="device-photo" :src="deviceImage(row.id)" :alt="row.name" />
+                <div>
+                  <strong>{{ row.name }}</strong>
+                  <p>{{ row.school }}</p>
+                  <span class="device-code">{{ row.code }}</span>
+                </div>
+              </div>
+            </template>
+          </ElTableColumn>
           <ElTableColumn :label="uiText('健康评分')" width="122"
             ><template #default="{ row }"
               ><ElTag :type="getHealth(row).type"
@@ -185,9 +185,13 @@
         ></header
       >
       <div v-if="currentDevice" class="monitor-detail-content">
-        <div class="detail-heading"
-          ><span class="detail-icon"><ArtSvgIcon icon="ri:computer-line" /></span
-          ><div
+        <div class="detail-heading">
+          <DevicePhoto
+            class="device-photo"
+            :src="deviceImage(currentDevice.id)"
+            :alt="currentDevice.name"
+          />
+          <div
             ><h2>{{ currentDevice.name }}</h2
             ><p class="muted">{{ currentDevice.code }}</p></div
           ><ElTag type="info" effect="plain">{{
@@ -275,7 +279,14 @@
   import BasicInfoCard from './components/basic-info-card.vue'
   import ConnectionRecordCard from './components/connection-record-card.vue'
   import { getHealth } from './health-score'
-  import { devices, loadDevice, loadDevices, type Device } from '../shared/device-store'
+  import DevicePhoto from '../shared/DevicePhoto.vue'
+  import {
+    devices,
+    loadDevice,
+    loadDevices,
+    useDeviceImages,
+    type Device
+  } from '../shared/device-store'
   import { subscribeDeviceRealtime } from '../shared/device-realtime'
   import { useUserStore } from '@/store/modules/user'
   import LiveTelemetry from './components/live-telemetry.vue'
@@ -286,6 +297,7 @@
 
   defineOptions({ name: 'DeviceMonitor' })
   const schoolScoped = Boolean(useUserStore().info.schoolId)
+  const { deviceImage, refreshImages } = useDeviceImages()
   type StateFilter = 'all' | DeviceState | 'attention'
   const stateLabels: Record<DeviceState, string> = {
     online: uiText('在线'),
@@ -395,6 +407,10 @@
   const router = useRouter()
   const isDetailPage = computed(() => route.name === 'DeviceMonitorDetail')
   let loading = false
+  function reloadMonitor() {
+    void refresh()
+    void refreshImages()
+  }
   async function refresh() {
     if (loading || document.hidden) return
     loading = true
@@ -593,17 +609,13 @@
     align-items: center;
   }
 
-  .device-icon,
-  .detail-icon {
-    display: grid;
-    flex-shrink: 0;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    font-size: 23px;
-    color: var(--el-text-color-secondary);
-    background: var(--el-fill-color-light);
-    border-radius: 12px;
+  .device-cell .device-photo,
+  .detail-heading .device-photo {
+    width: 56px;
+    height: 56px;
+    padding: 2px;
+    font-size: 24px;
+    border: 1px solid var(--el-border-color-extra-light);
   }
 
   .device-cell {
@@ -675,13 +687,6 @@
 
   .detail-heading > .el-tag {
     margin-left: auto;
-  }
-
-  .detail-icon {
-    width: 52px;
-    height: 52px;
-    color: var(--el-color-primary);
-    background: var(--el-color-primary-light-9);
   }
 
   .detail-alert {

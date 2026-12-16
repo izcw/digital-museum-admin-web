@@ -131,7 +131,7 @@ export class RouteTransformer {
             )
           )
         }
-        // 新增/编辑藏品使用独立页面，并沿用藏品管理菜单的访问权限。
+        // 兼容已有的藏品编辑链接，仍由列表打开弹窗，沿用原有权限。
         if (child.name === 'Collect' && !child.meta?.schoolReadOnly) {
           routes.push(
             this.transform(
@@ -139,7 +139,6 @@ export class RouteTransformer {
                 ...child,
                 path: `${child.path}/editor/:id?`,
                 name: 'CollectEditor',
-                component: '/content/collect/editor',
                 children: undefined,
                 meta: {
                   ...child.meta,
