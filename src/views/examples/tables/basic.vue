@@ -30,8 +30,7 @@
       apiParams: {
         current: 1,
         size: 20,
-        userName: '',
-        userPhone: '',
+        nickName: '',
         userEmail: ''
       },
       columnsFactory: () => [
@@ -48,10 +47,6 @@
           label: '性别',
           sortable: true,
           formatter: (row) => row.userGender || '未知'
-        },
-        {
-          prop: 'userPhone',
-          label: '手机号'
         },
         {
           prop: 'userEmail',

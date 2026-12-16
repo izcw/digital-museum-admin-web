@@ -39,7 +39,8 @@
 
 <script setup lang="ts">
   import { uiText } from '@/locales/labels'
-  import { ElAvatar, ElMessage, ElMessageBox, ElTag } from 'element-plus'
+  import AccountAvatar from '@/components/business/account/AccountAvatar.vue'
+  import { ElMessage, ElMessageBox, ElTag } from 'element-plus'
   import { useUserStore } from '@/store/modules/user'
   import { roleTitle } from './accounts'
   import ArtButtonTable from '@/components/core/forms/art-button-table/index.vue'
@@ -90,11 +91,10 @@
   })
 
   const searchForm = ref<Api.SystemManage.UserSearchParams>({
-    userName: undefined,
+    nickName: undefined,
     schoolId: undefined,
     roleCode: undefined,
     userGender: undefined,
-    userPhone: undefined,
     userEmail: undefined,
     status: undefined
   })
@@ -138,23 +138,12 @@
       columnsFactory: () => [
         { type: 'index', width: 70, label: uiText('序号') },
         {
-          prop: 'userName',
-          label: uiText('用户名'),
+          prop: 'nickName',
+          label: uiText('昵称'),
           minWidth: 176,
-          formatter: (row: UserListItem) =>
-            h('div', { class: 'flex items-center gap-2' }, [
-              h(ElAvatar, { size: 32, src: row.avatar || undefined, class: 'shrink-0' }, () =>
-                row.userName.slice(0, 1).toUpperCase()
-              ),
-              h('span', { class: 'truncate', title: row.userName }, row.userName)
-            ])
+          formatter: (row: UserListItem) => h(AccountAvatar, { user: row, showName: true })
         },
-        {
-          prop: 'realName',
-          label: uiText('姓名'),
-          minWidth: 110,
-          formatter: (row: UserListItem) => row.realName || '—'
-        },
+        { prop: 'userEmail', label: uiText('邮箱'), minWidth: 220, showOverflowTooltip: true },
         {
           prop: 'schoolName',
           label: uiText('所属学校'),
@@ -168,9 +157,6 @@
           width: 90,
           formatter: (row) => GENDER_LABELS[row.userGender] || uiText('未知')
         },
-        { prop: 'nickName', label: uiText('昵称'), minWidth: 140 },
-        { prop: 'userPhone', label: uiText('手机号'), minWidth: 140 },
-        { prop: 'userEmail', label: uiText('邮箱'), minWidth: 200 },
         {
           prop: 'status',
           label: uiText('状态'),
@@ -269,7 +255,7 @@
   const disableUser = async (row: UserListItem) => {
     try {
       await ElMessageBox.confirm(
-        uiText('确定要注销用户“{0}”吗？注销后将无法登录。', row.userName),
+        uiText('确定要注销用户“{0}”吗？注销后将无法登录。', row.userEmail),
         uiText('注销用户'),
         {
           confirmButtonText: uiText('确定注销'),

@@ -6,14 +6,11 @@ declare namespace Api {
     }
 
     interface UserMutation {
-      realName?: string
       schoolId?: number | null
       avatar?: string | null
-      userName: string
       userEmail: string
       password?: string
-      nickName?: string
-      userPhone?: string
+      nickName: string
       userGender: 'unknown' | 'male' | 'female'
       status: 'enabled' | 'disabled'
       userRoles: string[]

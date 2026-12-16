@@ -72,8 +72,8 @@ export async function signOutAccount() {
  */
 export async function fetchLogin(params: Api.Auth.LoginParams): Promise<void> {
   const { data } = await apiServerRequest.post<ApiServerLoginResponse>('/login/account', {
-    portal: params.portal ?? 'admin',
-    username: params.userName,
+    portal: params.portal ?? 'teacher',
+    email: params.email.trim().toLowerCase(),
     password: params.password,
     type: 'account'
   })

@@ -14,11 +14,10 @@ const account = {
   permissions: ['menu:school-list']
 }
 
-test('登录名、姓名和昵称分别读取，保留学校和权限信息', () => {
+test('显示账号昵称并忽略历史用户名与姓名，保留学校和权限信息', () => {
   assert.deepEqual(mapCurrentUser(account), {
     userId: 7,
-    userName: 'museum-admin',
-    realName: '张三',
+    userName: '管理员',
     nickName: '管理员',
     email: account.email,
     schoolId: 12,
@@ -27,19 +26,19 @@ test('登录名、姓名和昵称分别读取，保留学校和权限信息', ()
   })
 })
 
-test('旧会话缺少登录名时优先显示该账号的邮箱', () => {
-  assert.equal(mapCurrentUser({ ...account, username: undefined }).userName, account.email)
+test('旧会话缺少昵称时仅使用邮箱', () => {
+  assert.equal(mapCurrentUser({ ...account, nickname: undefined }).nickName, account.email)
 })
 
-test('编辑其他用户不影响当前账号，编辑本人后同步最新用户名、昵称和邮箱', () => {
+test('编辑其他用户不影响当前账号，编辑本人后同步最新昵称和邮箱', () => {
   const current = mapCurrentUser(account)
-  const saved = { id: 8, userName: 'renamed', nickName: '新昵称', userEmail: 'new@example.com' }
+  const saved = { id: 8, nickName: '新昵称', userEmail: 'new@example.com' }
   syncCurrentAccount(current, saved)
   assert.deepEqual(current, mapCurrentUser(account))
   syncCurrentAccount(current, { ...saved, id: current.userId })
   assert.deepEqual(current, {
     ...mapCurrentUser(account),
-    userName: saved.userName,
+    userName: saved.nickName,
     nickName: saved.nickName,
     email: saved.userEmail
   })

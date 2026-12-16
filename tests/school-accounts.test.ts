@@ -56,12 +56,12 @@ test('勾选监控时保留设备列表，取消列表时同步取消监控', ()
 test('仅本人头像更新同步到登录资料，移除后清除旧头像', () => {
   const source = {
     userid: '9',
-    username: 'teacher',
+    nickname: 'teacher',
     email: 'teacher@example.com',
     avatar: 'photo-a'
   }
   const current = mapCurrentUser(source)
-  const saved = { userName: 'teacher', nickName: '', userEmail: source.email, avatar: 'photo-b' }
+  const saved = { nickName: 'teacher', userEmail: source.email, avatar: 'photo-b' }
   syncCurrentAccount(current, { ...saved, id: 10 })
   assert.equal(current.avatar, 'photo-a')
   syncCurrentAccount(current, { ...saved, id: 9 })

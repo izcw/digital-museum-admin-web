@@ -21,12 +21,8 @@
     <div v-if="!isLock">
       <ElDialog v-model="visible" :width="370" :show-close="false" @open="handleDialogOpen">
         <div class="flex-c flex-col">
-          <img
-            class="w-16 h-16 rounded-full"
-            :src="userInfo.avatar || defaultAvatar"
-            :alt="uiText('用户头像')"
-          />
-          <div class="mt-7.5 mb-3.5 text-base font-medium">{{ userInfo.userName }}</div>
+          <AccountAvatar :user="userInfo" :size="64" />
+          <div class="mt-7.5 mb-3.5 text-base font-medium">{{ userInfo.nickName }}</div>
           <ElForm
             ref="formRef"
             :model="formData"
@@ -63,13 +59,9 @@
     <!-- 解锁界面 -->
     <div v-else class="unlock-content">
       <div class="flex-c flex-col w-80">
-        <img
-          class="w-16 h-16 mt-5 rounded-full"
-          :src="userInfo.avatar || defaultAvatar"
-          :alt="uiText('用户头像')"
-        />
+        <AccountAvatar class="mt-5" :user="userInfo" :size="64" />
         <div class="mt-3 mb-3.5 text-base font-medium">
-          {{ userInfo.userName }}
+          {{ userInfo.nickName }}
         </div>
         <ElForm
           ref="unlockFormRef"
@@ -121,7 +113,7 @@
   import { useI18n } from 'vue-i18n'
   import CryptoJS from 'crypto-js'
   import { useUserStore } from '@/store/modules/user'
-  import defaultAvatar from '@imgs/user/avatar.webp'
+  import AccountAvatar from '@/components/business/account/AccountAvatar.vue'
   import { signOutAccount } from '@/api/auth'
   import { mittBus } from '@/utils/sys'
 

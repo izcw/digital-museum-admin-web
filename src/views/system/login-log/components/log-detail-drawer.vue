@@ -7,7 +7,7 @@
         data.event === 'LOGIN' ? uiText('登录') : uiText('退出')
       }}</ElDescriptionsItem>
       <ElDescriptionsItem :label="uiText('用户 ID')">{{ data.userId ?? '-' }}</ElDescriptionsItem>
-      <ElDescriptionsItem :label="uiText('用户名称')">{{ data.username }}</ElDescriptionsItem>
+      <ElDescriptionsItem :label="uiText('登录账号')">{{ data.username }}</ElDescriptionsItem>
       <ElDescriptionsItem :label="uiText('设备类型')">{{ data.deviceType }}</ElDescriptionsItem>
       <ElDescriptionsItem :label="uiText('访问地址')">{{ data.ipAddress }}</ElDescriptionsItem>
       <ElDescriptionsItem :label="uiText('登录地点')">{{ data.location }}</ElDescriptionsItem>

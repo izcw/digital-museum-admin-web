@@ -1,3 +1,4 @@
+<!-- 系统用户和学校管理员共用同一份头像。 -->
 <template>
   <div class="flex items-center gap-3">
     <ElAvatar :size="64" :src="modelValue || undefined">

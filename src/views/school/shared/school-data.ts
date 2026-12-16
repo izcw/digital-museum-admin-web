@@ -19,9 +19,8 @@ export interface SchoolAdmin {
   id: string
   schoolId: string
   schoolName: string
-  userName: string
-  name: string
-  phone: string
+  nickName: string
+  avatar?: string | null
   email: string
   status: Status
   remark: string
@@ -38,9 +37,9 @@ export interface SearchParams {
   name?: string
   code?: string
   region?: string
-  userName?: string
+  nickName?: string
   schoolId?: string
-  phone?: string
+  email?: string
   status?: Status
 }
 export const statusOptions = [

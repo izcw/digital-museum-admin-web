@@ -3,7 +3,6 @@
     ref="searchBarRef"
     v-model="formData"
     :items="formItems"
-    :rules="rules"
     @reset="handleReset"
     @search="handleSearch"
   >
@@ -32,11 +31,6 @@
     set: (val) => emit('update:modelValue', val)
   })
 
-  // 校验规则
-  const rules = {
-    // userName: [{ required: true, message: '请输入用户名', trigger: 'blur' }]
-  }
-
   const statusOptions = [
     { label: uiText('启用'), value: 'enabled' },
     { label: uiText('停用'), value: 'disabled' }
@@ -44,10 +38,10 @@
   // 表单配置
   const formItems = computed(() => [
     {
-      label: uiText('用户名'),
-      key: 'userName',
+      label: uiText('昵称'),
+      key: 'nickName',
       type: 'input',
-      placeholder: uiText('请输入用户名'),
+      placeholder: uiText('请输入昵称'),
       clearable: true
     },
     {
@@ -74,12 +68,6 @@
         filterable: true,
         options: props.options.schools.map((school) => ({ label: school.name, value: school.id }))
       }
-    },
-    {
-      label: uiText('手机号'),
-      key: 'userPhone',
-      type: 'input',
-      props: { placeholder: uiText('请输入手机号'), maxlength: '25' }
     },
     {
       label: uiText('邮箱'),

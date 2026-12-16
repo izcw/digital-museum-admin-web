@@ -21,7 +21,7 @@
           <div>
             <div class="flex items-start mb-3 last:mb-0">
               <span class="min-w-30 font-semibold">用户名：</span>
-              <span>{{ currentUser.userName || '未登录' }}</span>
+              <span>{{ currentUser.email || '未登录' }}</span>
             </div>
             <div class="flex items-start mb-3 last:mb-0">
               <span class="min-w-30 font-semibold">角色：</span>
@@ -57,7 +57,7 @@
             :key="account.key"
             class="p-5 border border-g-400 rounded-lg tad-300"
             :class="{
-              'bg-theme/12 !border-theme': currentUser.userName === account.userName
+              'bg-theme/12 !border-theme': currentUser.email === account.email
             }"
           >
             <div class="mb-4">
@@ -65,14 +65,14 @@
                 <h4 class="m-0 mb-2 text-base font-semibold">{{ account.label }}</h4>
                 <p class="m-0 mb-2 leading-[1.5] text-g-700">{{ account.description }}</p>
                 <div class="flex flex-col gap-1">
-                  <span class="text-xs text-g-600">用户名: {{ account.userName }}</span>
+                  <span class="text-xs text-g-600">邮箱 {{ account.email }}</span>
                   <span class="text-xs text-g-600">角色: {{ account.roles.join(', ') }}</span>
                 </div>
               </div>
             </div>
             <div class="text-right">
               <ElButton
-                v-if="currentUser.userName !== account.userName"
+                v-if="currentUser.email !== account.email"
                 type="primary"
                 @click="switchRole(account)"
                 :loading="switching"
@@ -110,7 +110,7 @@
     {
       key: 'super',
       label: t('login.roles.super'),
-      userName: 'Super',
+      email: 'super@example.com',
       password: '123456',
       roles: ['R_SUPER'],
       color: '#E6A23C',
@@ -119,7 +119,7 @@
     {
       key: 'admin',
       label: t('login.roles.admin'),
-      userName: 'Admin',
+      email: 'admin@example.com',
       password: '123456',
       roles: ['R_ADMIN'],
       color: '#409EFF',
@@ -128,7 +128,7 @@
     {
       key: 'user',
       label: t('login.roles.user'),
-      userName: 'User',
+      email: 'user@example.com',
       password: '123456',
       roles: ['R_USER'],
       color: '#67C23A',
@@ -162,7 +162,7 @@
    * 账号信息类型
    */
   interface AccountInfo {
-    userName: string
+    email: string
     password: string
     role?: string
     roles?: string[]
@@ -179,7 +179,8 @@
 
       // api-server 使用 HttpOnly Cookie 维护登录会话
       await fetchLogin({
-        userName: account.userName,
+        portal: 'admin',
+        email: account.email,
         password: account.password
       })
 

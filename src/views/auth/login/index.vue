@@ -1,7 +1,7 @@
 <!-- 登录页面 -->
 <template>
   <div class="flex w-full h-screen">
-    <LoginLeftView />
+    <LoginLeftView :teacher="portal === 'teacher'" />
 
     <div class="relative flex-1">
       <AuthTopBar />
@@ -28,19 +28,24 @@
             @keyup.enter="handleSubmit"
             @submit.prevent
           >
-            <ElFormItem prop="username">
+            <ElFormItem prop="email">
               <ElInput
                 class="custom-height"
-                :placeholder="$t('login.placeholder.username')"
+                :placeholder="$t('login.placeholder.email')"
+                type="email"
+                inputmode="email"
+                maxlength="254"
+                autocapitalize="none"
+                :spellcheck="false"
                 autocomplete="username"
-                v-model.trim="formData.username"
+                v-model.trim="formData.email"
               />
             </ElFormItem>
             <ElFormItem prop="password">
               <ElInput
                 class="custom-height"
                 :placeholder="$t('login.placeholder.password')"
-                v-model.trim="formData.password"
+                v-model="formData.password"
                 type="password"
                 autocomplete="current-password"
                 show-password
@@ -99,7 +104,7 @@
 
   const { t, locale } = useI18n()
   const formKey = ref(0)
-  const portal = ref<Api.Auth.LoginParams['portal']>('admin')
+  const portal = ref<Api.Auth.LoginParams['portal']>('teacher')
 
   // 监听语言切换，重置表单
   watch(locale, () => {
@@ -113,13 +118,16 @@
   const formRef = ref<FormInstance>()
 
   const formData = reactive({
-    username: '',
+    email: '',
     password: '',
     rememberPassword: true
   })
 
   const rules = computed<FormRules>(() => ({
-    username: [{ required: true, message: t('login.placeholder.username'), trigger: 'blur' }],
+    email: [
+      { required: true, message: t('login.placeholder.email'), trigger: 'blur' },
+      { type: 'email', message: uiText('请输入正确的邮箱地址'), trigger: 'blur' }
+    ],
     password: [{ required: true, message: t('login.placeholder.password'), trigger: 'blur' }]
   }))
 
@@ -131,17 +139,17 @@
 
     try {
       // 表单验证
-      const valid = await formRef.value.validate()
+      const valid = await formRef.value.validate().catch(() => false)
       if (!valid) return
 
       loading.value = true
 
       // 登录请求
-      const { username, password } = formData
+      const { email, password } = formData
 
       await fetchLogin({
         portal: portal.value,
-        userName: username,
+        email,
         password
       })
 

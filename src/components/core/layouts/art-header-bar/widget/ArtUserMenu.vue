@@ -9,25 +9,23 @@
     trigger="hover"
     :show-arrow="false"
     popper-class="user-menu-popover"
+    @show="refreshAccount"
     popper-style="padding: 5px 16px;"
   >
     <template #reference>
-      <img
-        class="size-8.5 mr-5 c-p rounded-full max-sm:w-6.5 max-sm:h-6.5 max-sm:mr-[16px]"
-        :src="userInfo.avatar || defaultAvatar"
-        alt="avatar"
+      <AccountAvatar
+        class="mr-5 c-p max-sm:mr-[16px]"
+        :user="userInfo"
+        :size="smallScreen ? 26 : 34"
       />
     </template>
     <template #default>
       <div class="pt-3">
         <div class="flex-c pb-1 px-0">
-          <img
-            class="w-10 h-10 mr-3 ml-0 overflow-hidden rounded-full float-left"
-            :src="userInfo.avatar || defaultAvatar"
-          />
+          <AccountAvatar class="mr-3" :user="userInfo" :size="40" />
           <div class="w-[calc(100%-60px)] h-full">
-            <span class="block text-sm font-medium text-g-800 truncate" :title="userInfo.userName">
-              {{ userInfo.userName }}
+            <span class="block text-sm font-medium text-g-800 truncate" :title="userInfo.nickName">
+              {{ userInfo.nickName }}
             </span>
             <span class="block mt-0.5 text-xs text-g-500 truncate" :title="userInfo.email">
               {{ userInfo.email }}
@@ -62,8 +60,10 @@
 
 <script setup lang="ts">
   import { useI18n } from 'vue-i18n'
-  import defaultAvatar from '@imgs/user/avatar.webp'
-  import { signOutAccount } from '@/api/auth'
+  import AccountAvatar from '@/components/business/account/AccountAvatar.vue'
+  import { useMediaQuery, useEventListener } from '@vueuse/core'
+  import { mapCurrentUser, type CurrentUser } from '@/api/current-user'
+  import { apiServerRequest, signOutAccount } from '@/api/auth'
   import { useRouter } from 'vue-router'
   import { ElMessageBox } from 'element-plus'
   import { useUserStore } from '@/store/modules/user'
@@ -77,6 +77,39 @@
 
   const { getUserInfo: userInfo } = storeToRefs(userStore)
   const userMenuPopover = ref()
+  const smallScreen = useMediaQuery('(max-width: 639px)')
+
+  // 其他标签页或管理员可能改过头像。仅在账号和本地资料仍一致时应用查询结果。
+  let refreshing = false
+  async function refreshAccount() {
+    const { userId, avatar, nickName, email } = userInfo.value
+    if (refreshing || !userId) return
+    refreshing = true
+    try {
+      const { data } = await apiServerRequest.get<{ data: CurrentUser }>('/currentUser', {
+        timeout: 8000
+      })
+      const fresh = mapCurrentUser(data.data)
+      const current = userInfo.value
+      if (
+        fresh.userId !== userId ||
+        current.userId !== userId ||
+        current.avatar !== avatar ||
+        current.nickName !== nickName ||
+        current.email !== email
+      )
+        return
+      current.avatar = fresh.avatar
+      current.nickName = fresh.nickName
+      current.userName = fresh.userName
+      current.email = fresh.email
+    } catch {
+      // 临时断网时保留已加载的资料。
+    } finally {
+      refreshing = false
+    }
+  }
+  useEventListener(window, 'focus', refreshAccount)
 
   /**
    * 页面跳转

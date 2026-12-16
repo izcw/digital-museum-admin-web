@@ -28,7 +28,7 @@
       label: uiText('关键字'),
       key: 'keyword',
       type: 'input',
-      placeholder: uiText('访问编号或用户名'),
+      placeholder: uiText('访问编号或邮箱'),
       clearable: true
     },
     {

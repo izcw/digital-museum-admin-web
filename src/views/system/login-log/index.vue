@@ -84,7 +84,7 @@
           width: 100,
           formatter: (row: LogItem) => row.userId ?? '-'
         },
-        { prop: 'username', label: uiText('用户名称'), minWidth: 120 },
+        { prop: 'username', label: uiText('登录账号'), minWidth: 220, showOverflowTooltip: true },
         { prop: 'deviceType', label: uiText('设备类型'), width: 110 },
         { prop: 'ipAddress', label: uiText('地址'), minWidth: 140 },
         { prop: 'location', label: uiText('登录地点'), width: 110 },

@@ -2,7 +2,7 @@
   <ElDialog
     v-model="visible"
     :title="row ? uiText('编辑学校管理员') : uiText('新增学校管理员')"
-    width="560px"
+    width="min(560px, 94vw)"
     align-center
     destroy-on-close
     append-to-body
@@ -11,7 +11,17 @@
     :show-close="!loading"
     @closed="reset"
   >
-    <ElForm ref="formRef" :model="form" :rules="rules" label-width="100px">
+    <ElForm
+      ref="formRef"
+      :model="form"
+      :rules="rules"
+      label-width="100px"
+      :disabled="loading"
+      class="max-h-[65vh] overflow-y-auto px-1"
+    >
+      <ElFormItem>
+        <AvatarPicker v-model="form.avatar" v-model:busy="avatarBusy" :disabled="loading" />
+      </ElFormItem>
       <ElFormItem :label="uiText('所属学校')" prop="schoolId">
         <ElSelect
           v-model="form.schoolId"
@@ -28,12 +38,17 @@
           />
         </ElSelect>
       </ElFormItem>
-      <ElFormItem :label="uiText('用户名')" prop="userName"
-        ><ElInput
-          v-model.trim="form.userName"
-          :maxlength="32"
-          :placeholder="uiText('请输入登录用户名')"
-      /></ElFormItem>
+      <ElFormItem :label="uiText('昵称')" prop="nickName">
+        <ElInput v-model.trim="form.nickName" :maxlength="20" :placeholder="uiText('请输入昵称')" />
+      </ElFormItem>
+      <ElFormItem :label="uiText('邮箱')" prop="email">
+        <ElInput
+          v-model.trim="form.email"
+          type="email"
+          :maxlength="254"
+          :placeholder="uiText('请输入邮箱')"
+        />
+      </ElFormItem>
       <ElFormItem :label="uiText('密码')" prop="password">
         <ElInput
           v-model="form.password"
@@ -48,16 +63,6 @@
           "
         />
       </ElFormItem>
-      <ElFormItem :label="uiText('姓名')" prop="name"
-        ><ElInput v-model.trim="form.name" :maxlength="30" :placeholder="uiText('请输入姓名')"
-      /></ElFormItem>
-
-      <ElFormItem :label="uiText('联系电话')" prop="phone"
-        ><ElInput v-model.trim="form.phone" :maxlength="25" :placeholder="uiText('请输入联系电话')"
-      /></ElFormItem>
-      <ElFormItem :label="uiText('邮箱')" prop="email"
-        ><ElInput v-model.trim="form.email" :maxlength="254" :placeholder="uiText('请输入邮箱')"
-      /></ElFormItem>
       <ElFormItem :label="uiText('状态')" prop="status"
         ><ElRadioGroup v-model="form.status"
           ><ElRadio value="enabled">{{ uiText('启用') }}</ElRadio
@@ -76,13 +81,14 @@
     </ElForm>
     <template #footer
       ><ElButton :disabled="loading" @click="visible = false">{{ uiText('取消') }}</ElButton
-      ><ElButton type="primary" :loading="loading" @click="submit">{{
+      ><ElButton type="primary" :loading="loading" :disabled="avatarBusy" @click="submit">{{
         uiText('保存')
       }}</ElButton></template
     >
   </ElDialog>
 </template>
 <script setup lang="ts">
+  import AvatarPicker from '@/components/business/account/AvatarPicker.vue'
   import { uiText } from '@/locales/labels'
   import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
   import {
@@ -97,12 +103,12 @@
   type Payload = AdminMutation
   const emit = defineEmits<{ submit: [payload: Payload] }>()
   const formRef = ref<FormInstance>()
+  const avatarBusy = ref(false)
   const emptyForm = (): Payload => ({
     schoolId: props.defaultSchoolId ?? '',
-    userName: '',
+    nickName: '',
+    avatar: null,
     password: '',
-    name: '',
-    phone: '',
     email: '',
     status: 'enabled',
     remark: ''
@@ -114,22 +120,8 @@
       { min: 8, max: 128, message: uiText('密码长度为 8 到 128 个字符'), trigger: 'blur' }
     ],
     schoolId: [{ required: true, message: uiText('请选择所属学校'), trigger: 'change' }],
-    name: [{ required: true, whitespace: true, message: uiText('请输入姓名'), trigger: 'blur' }],
-    userName: [
-      { required: true, message: uiText('请输入用户名'), trigger: 'blur' },
-      {
-        pattern: /^[a-zA-Z0-9_-]{2,32}$/,
-        message: uiText('请输入 2–32 位字母、数字、下划线或短横线'),
-        trigger: 'blur'
-      }
-    ],
-    phone: [
-      { required: true, message: uiText('请输入联系电话'), trigger: 'blur' },
-      {
-        pattern: /^\+?(?=(?:\D*\d){8,15}\D*$)[\d\s()-]{8,25}$/,
-        message: uiText('请输入有效联系电话，可包含区号'),
-        trigger: 'blur'
-      }
+    nickName: [
+      { required: true, whitespace: true, message: uiText('请输入昵称'), trigger: 'blur' }
     ],
     email: [
       { required: true, message: uiText('请输入邮箱'), trigger: 'blur' },
@@ -142,6 +134,7 @@
   }
   watch(visible, (value) => {
     if (!value) return
+    avatarBusy.value = false
     loadSchoolOptions().catch((error) =>
       ElMessage.error(schoolError(error, uiText('学校选项加载失败')))
     )
@@ -155,9 +148,10 @@
     nextTick(() => formRef.value?.clearValidate())
   })
   async function submit() {
-    if (props.loading) return
+    if (props.loading || avatarBusy.value) return
     if (!(await formRef.value?.validate().catch(() => false))) return
     const payload = { ...form }
+    if (payload.avatar === (props.row?.avatar ?? null)) delete payload.avatar
     if (!payload.password) delete payload.password
     emit('submit', payload)
   }

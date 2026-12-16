@@ -1,6 +1,6 @@
 <!-- 登录、注册、忘记密码左侧背景 -->
 <template>
-  <div class="login-left-view">
+  <div class="login-left-view" :class="{ 'is-teacher': teacher }">
     <div class="logo">
       <ArtLogo class="icon" size="46" />
       <h1 class="title">{{ uiText(AppConfig.systemInfo.name.trim()) }}</h1>
@@ -83,6 +83,7 @@
 
   // 定义 props
   defineProps<{
+    teacher?: boolean
     hideContent?: boolean // 是否隐藏内容，只显示 logo
   }>()
 </script>
@@ -109,6 +110,10 @@
     overflow: hidden;
     // background-color: $bg-mix-light-9;
     background: linear-gradient(163.85deg, #000, #2f2114);
+
+    &.is-teacher {
+      background: linear-gradient(163.85deg, #770f5c, #2f2114);
+    }
 
     .logo {
       position: relative;

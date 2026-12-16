@@ -178,9 +178,8 @@
 
   // 表单搜索初始值
   const defaultFilter = ref<Api.SystemManage.UserSearchParams>({
-    userName: undefined,
+    nickName: undefined,
     userGender: undefined,
-    userPhone: undefined,
     userEmail: undefined,
     status: undefined
   })
@@ -200,8 +199,7 @@
       apiParams: {
         current: 1,
         size: 20,
-        userName: '',
-        userPhone: '',
+        nickName: '',
         userEmail: ''
       },
       columnsFactory: () => [
@@ -218,10 +216,6 @@
           label: '性别',
           sortable: true,
           formatter: (row) => row.userGender || '未知'
-        },
-        {
-          prop: 'userPhone',
-          label: '手机号'
         },
         {
           prop: 'userEmail',

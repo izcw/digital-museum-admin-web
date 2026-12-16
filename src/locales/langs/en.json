@@ -129,14 +129,14 @@
       "subTitle": "An immersive Chinese culture classroom for Hong Kong primary schools"
     },
     "title": "Welcome back",
-    "subTitle": "Sign in with your username and password",
+    "subTitle": "Sign in with your email and password",
     "roles": {
       "super": "Super Admin",
       "admin": "Admin",
       "user": "User"
     },
     "placeholder": {
-      "username": "Username",
+      "email": "Email address",
       "password": "Password",
       "slider": "Please slide to verify"
     },
@@ -150,7 +150,7 @@
       "message": "Welcome back"
     },
     "failed": "Sign-in failed. Please try again later.",
-    "invalid": "Sign-in failed. Check your role, username and password.",
+    "invalid": "Sign-in failed. Check your role, email and password.",
     "expired": "Your session has expired. Please sign in again.",
     "legacyCredentials": "This browser has model credentials to migrate. Sign in with the original account and open model management to migrate them automatically."
   },

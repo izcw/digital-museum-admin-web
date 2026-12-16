@@ -20,8 +20,12 @@
       <ElFormItem class="sm:col-span-2">
         <AvatarPicker v-model="formData.avatar" v-model:busy="avatarBusy" :disabled="loading" />
       </ElFormItem>
-      <ElFormItem :label="uiText('用户名')" prop="userName">
-        <ElInput v-model="formData.userName" maxlength="32" :placeholder="uiText('请输入用户名')" />
+      <ElFormItem :label="uiText('昵称')" prop="nickName">
+        <ElInput
+          v-model.trim="formData.nickName"
+          maxlength="20"
+          :placeholder="uiText('请输入昵称')"
+        />
       </ElFormItem>
       <ElFormItem :label="uiText('角色')" prop="userRoles">
         <ElSelect
@@ -70,7 +74,12 @@
         </ElSelect>
       </ElFormItem>
       <ElFormItem :label="uiText('邮箱')" prop="userEmail">
-        <ElInput v-model="formData.userEmail" maxlength="254" :placeholder="uiText('请输入邮箱')" />
+        <ElInput
+          v-model.trim="formData.userEmail"
+          type="email"
+          maxlength="254"
+          :placeholder="uiText('请输入邮箱')"
+        />
       </ElFormItem>
       <ElFormItem :label="uiText('密码')" prop="password">
         <ElInput
@@ -80,23 +89,6 @@
           maxlength="128"
           autocomplete="new-password"
           :placeholder="type === 'add' ? uiText('至少 8 位') : uiText('不修改请留空')"
-        />
-      </ElFormItem>
-      <ElFormItem :label="uiText('姓名')" prop="realName">
-        <ElInput
-          v-model.trim="formData.realName"
-          maxlength="50"
-          :placeholder="uiText('请输入姓名')"
-        />
-      </ElFormItem>
-      <ElFormItem :label="uiText('昵称')" prop="nickName">
-        <ElInput v-model="formData.nickName" maxlength="20" :placeholder="uiText('请输入昵称')" />
-      </ElFormItem>
-      <ElFormItem :label="schoolAccount ? uiText('联系电话') : uiText('手机号')" prop="userPhone">
-        <ElInput
-          v-model="formData.userPhone"
-          :maxlength="schoolAccount ? 25 : 11"
-          :placeholder="schoolAccount ? uiText('请输入联系电话') : uiText('请输入 11 位手机号')"
         />
       </ElFormItem>
       <ElFormItem :label="uiText('性别')" prop="userGender">
@@ -131,7 +123,7 @@
   import { uiText } from '@/locales/labels'
   import type { FormInstance, FormRules } from 'element-plus'
   import { useUserStore } from '@/store/modules/user'
-  import AvatarPicker from './avatar-picker.vue'
+  import AvatarPicker from '@/components/business/account/AvatarPicker.vue'
   import { needsSchool, roleTitle, roleUnavailable } from '../accounts'
 
   interface Props {
@@ -161,21 +153,18 @@
     () => props.type === 'edit' && props.userData?.id === userStore.info.userId
   )
   const formData = reactive<Api.SystemManage.UserMutation>({
-    userName: '',
     userEmail: '',
     password: '',
     nickName: '',
-    userPhone: '',
     userGender: 'unknown',
     status: 'enabled',
     userRoles: []
   })
 
   const schoolAccount = computed(() => needsSchool(formData.userRoles))
-  const schoolAdmin = computed(() => formData.userRoles.includes('school_admin'))
   watch(schoolAccount, (required) => {
     if (!required) formData.schoolId = null
-    formRef.value?.clearValidate(['schoolId', 'userPhone', 'realName'])
+    formRef.value?.clearValidate(['schoolId'])
   })
 
   const rules = computed<FormRules>(() => ({
@@ -185,10 +174,8 @@
     schoolId: [
       { required: schoolAccount.value, message: uiText('请选择所属学校'), trigger: 'change' }
     ],
-    realName: [{ required: schoolAdmin.value, message: uiText('请输入姓名'), trigger: 'blur' }],
-    userName: [
-      { required: true, message: uiText('请输入用户名'), trigger: 'blur' },
-      { min: 2, max: 32, message: uiText('用户名长度为 2 到 32 个字符'), trigger: 'blur' }
+    nickName: [
+      { required: true, whitespace: true, message: uiText('请输入昵称'), trigger: 'blur' }
     ],
     userEmail: [
       { required: true, message: uiText('请输入邮箱'), trigger: 'blur' },
@@ -200,32 +187,17 @@
             { required: true, message: uiText('请输入密码'), trigger: 'blur' },
             { min: 8, max: 128, message: uiText('密码长度为 8 到 128 个字符'), trigger: 'blur' }
           ]
-        : [{ min: 8, max: 128, message: uiText('密码长度为 8 到 128 个字符'), trigger: 'blur' }],
-    userPhone: [
-      { required: schoolAdmin.value, message: uiText('请输入联系电话'), trigger: 'blur' },
-      ...(schoolAccount.value
-        ? [
-            {
-              pattern: /^$|^\+?(?=(?:\D*\d){8,15}\D*$)[\d\s()-]{8,25}$/,
-              message: uiText('请输入正确的联系电话'),
-              trigger: 'blur'
-            }
-          ]
-        : [{ pattern: /^$|^[0-9]{11}$/, message: uiText('请输入 11 位手机号'), trigger: 'blur' }])
-    ]
+        : [{ min: 8, max: 128, message: uiText('密码长度为 8 到 128 个字符'), trigger: 'blur' }]
   }))
 
   const initFormData = () => {
     const row = props.type === 'edit' ? props.userData : undefined
     Object.assign(formData, {
       avatar: row?.avatar ?? null,
-      realName: row?.realName ?? '',
       schoolId: row?.schoolId ?? null,
-      userName: row?.userName ?? '',
       userEmail: row?.userEmail ?? '',
       password: '',
       nickName: row?.nickName ?? '',
-      userPhone: row?.userPhone ?? '',
       userGender: (row?.userGender as Api.SystemManage.UserMutation['userGender']) ?? 'unknown',
       status: (row?.status as Api.SystemManage.UserMutation['status']) ?? 'enabled',
       userRoles: [...(row?.userRoles ?? [])]

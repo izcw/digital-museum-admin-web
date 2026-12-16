@@ -30,11 +30,8 @@
       </ElDescriptions>
       <h4 class="mt-5 mb-3 font-medium">{{ uiText('联系人（学校管理员）') }}</h4>
       <ElTable :data="details.contacts" border :empty-text="uiText('该学校暂无管理员联系人')">
-        <ElTableColumn prop="name" :label="uiText('联系人')" min-width="120">
-          <template #default="{ row }">{{ row.name || uiText('未填写姓名') }}</template>
-        </ElTableColumn>
-        <ElTableColumn prop="phone" :label="uiText('联系电话')" min-width="160">
-          <template #default="{ row }">{{ row.phone || '-' }}</template>
+        <ElTableColumn prop="nickName" :label="uiText('昵称')" min-width="176">
+          <template #default="{ row }"><AccountAvatar :user="row" show-name /></template>
         </ElTableColumn>
         <ElTableColumn prop="email" :label="uiText('邮箱')" min-width="200" show-overflow-tooltip />
         <ElTableColumn :label="uiText('账号状态')" width="100">
@@ -51,6 +48,7 @@
 </template>
 
 <script setup lang="ts">
+  import AccountAvatar from '@/components/business/account/AccountAvatar.vue'
   import { uiText } from '@/locales/labels'
   import { apiServerRequest } from '@/api/auth'
   import { schoolError } from '@/views/school/shared/school-data'
@@ -66,7 +64,13 @@
       status: string
       remark: string | null
     } | null
-    contacts: Array<{ id: number; name: string; phone: string; email: string; status: string }>
+    contacts: Array<{
+      id: number
+      nickName: string
+      avatar: string | null
+      email: string
+      status: string
+    }>
   }
   const details = ref<SchoolDetails>()
   const loading = ref(false)

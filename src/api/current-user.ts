@@ -1,7 +1,5 @@
 export interface CurrentUser {
   userid: string
-  username?: string
-  name?: string
   nickname?: string
   email: string
   roles?: string[]
@@ -11,30 +9,26 @@ export interface CurrentUser {
 }
 
 export function mapCurrentUser(user: CurrentUser): Api.Auth.UserInfo {
+  const nickName = user.nickname?.trim() || user.email
   return {
     buttons: user.permissions ?? [],
     roles: user.roles ?? [],
     schoolId: user.schoolId,
     ...(user.avatar ? { avatar: user.avatar } : {}),
     userId: Number(user.userid),
-    userName: user.username?.trim() || user.email || user.name || '',
-    realName: user.name,
-    nickName: user.nickname,
+    userName: nickName,
+    nickName,
     email: user.email
   }
 }
 
 export function syncCurrentAccount(
   current: Partial<Api.Auth.UserInfo>,
-  saved: Pick<
-    Api.SystemManage.UserListItem,
-    'id' | 'userName' | 'nickName' | 'userEmail' | 'avatar'
-  > & { realName?: string }
+  saved: Pick<Api.SystemManage.UserListItem, 'id' | 'nickName' | 'userEmail' | 'avatar'>
 ) {
   if (current.userId !== saved.id) return
-  current.userName = saved.userName
-  current.nickName = saved.nickName
+  current.nickName = saved.nickName.trim() || saved.userEmail
+  current.userName = current.nickName
   current.email = saved.userEmail
   if ('avatar' in saved) current.avatar = saved.avatar ?? undefined
-  if ('realName' in saved) current.realName = saved.realName || saved.userName
 }

@@ -54,24 +54,9 @@
           </div>
         </div>
         <ElTable v-if="relatedAdmins.length" :data="relatedAdmins" row-key="id" border>
-          <ElTableColumn
-            prop="userName"
-            :label="uiText('用户名')"
-            min-width="160"
-            show-overflow-tooltip
-          />
-          <ElTableColumn
-            prop="name"
-            :label="uiText('姓名')"
-            min-width="100"
-            show-overflow-tooltip
-          />
-          <ElTableColumn
-            prop="phone"
-            :label="uiText('联系电话')"
-            min-width="170"
-            show-overflow-tooltip
-          />
+          <ElTableColumn prop="nickName" :label="uiText('昵称')" min-width="176">
+            <template #default="{ row }"><AccountAvatar :user="row" show-name /></template>
+          </ElTableColumn>
           <ElTableColumn
             prop="email"
             :label="uiText('邮箱')"
@@ -134,6 +119,7 @@
 </template>
 
 <script setup lang="ts">
+  import AccountAvatar from '@/components/business/account/AccountAvatar.vue'
   import { uiText } from '@/locales/labels'
   import { useWindowSize } from '@vueuse/core'
   import { ElMessage } from 'element-plus'

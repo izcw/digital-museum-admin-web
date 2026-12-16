@@ -24,7 +24,7 @@
  * ## 使用方式
  *
  * ```typescript
- * const params: Api.Auth.LoginParams = { userName: 'admin', password: '123456' }
+ * const params: Api.Auth.LoginParams = { email: 'teacher@example.com', password }
  * const response: Api.Auth.UserInfo = await fetchUserInfo()
  * ```
  *
@@ -65,7 +65,7 @@ declare namespace Api {
     /** 登录参数 */
     interface LoginParams {
       portal?: 'admin' | 'teacher'
-      userName: string
+      email: string
       password: string
     }
 
@@ -81,9 +81,9 @@ declare namespace Api {
       roles: string[]
       userId: number
       schoolId?: number
+      /** 兼容使用显示名的通用组件，值与 nickName 一致 */
       userName: string
-      realName?: string
-      nickName?: string
+      nickName: string
       email: string
       avatar?: string
     }
@@ -99,12 +99,9 @@ declare namespace Api {
       id: number
       schoolId: number | null
       schoolName: string
-      realName: string
       avatar?: string | null
-      userName: string
       userGender: string
       nickName: string
-      userPhone: string
       userEmail: string
       status: string
       userRoles: string[]
@@ -114,7 +111,7 @@ declare namespace Api {
 
     /** 用户搜索参数 */
     type UserSearchParams = Partial<
-      Pick<UserListItem, 'id' | 'userName' | 'userGender' | 'userPhone' | 'userEmail' | 'status'> &
+      Pick<UserListItem, 'id' | 'nickName' | 'userGender' | 'userEmail' | 'status'> &
         Api.Common.CommonSearchParams & { schoolId: number; roleCode: string }
     >
 

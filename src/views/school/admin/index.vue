@@ -32,6 +32,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import AccountAvatar from '@/components/business/account/AccountAvatar.vue'
   import { $t, uiText } from '@/locales'
   import { ElButton, ElMessage, ElMessageBox, ElTag } from 'element-plus'
   import { useUserStore } from '@/store/modules/user'
@@ -57,22 +58,16 @@
   const searchForm = ref<SearchParams>({})
   const searchItems = computed(() => [
     {
-      key: 'userName',
-      label: uiText('用户名'),
+      key: 'nickName',
+      label: uiText('昵称'),
       type: 'input',
-      props: { clearable: true, placeholder: uiText('请输入用户名') }
+      props: { clearable: true, placeholder: uiText('请输入昵称') }
     },
     {
-      key: 'name',
-      label: uiText('姓名'),
+      key: 'email',
+      label: uiText('邮箱'),
       type: 'input',
-      props: { clearable: true, placeholder: uiText('请输入姓名') }
-    },
-    {
-      key: 'phone',
-      label: uiText('联系电话'),
-      type: 'input',
-      props: { clearable: true, placeholder: uiText('请输入联系电话') }
+      props: { clearable: true, placeholder: uiText('请输入邮箱') }
     },
     {
       key: 'schoolId',
@@ -120,16 +115,19 @@
       apiParams: { current: 1, size: 20 },
       columnsFactory: () => [
         { type: 'index', width: 70, label: uiText('序号') },
-        { prop: 'userName', label: uiText('用户名'), minWidth: 160 },
-        { prop: 'name', label: uiText('姓名'), minWidth: 100 },
+        {
+          prop: 'nickName',
+          label: uiText('昵称'),
+          minWidth: 176,
+          formatter: (row: SchoolAdmin) => h(AccountAvatar, { user: row, showName: true })
+        },
+        { prop: 'email', label: uiText('邮箱'), minWidth: 220, showOverflowTooltip: true },
         {
           prop: 'schoolId',
           label: uiText('所属学校'),
           minWidth: 220,
           formatter: (row) => row.schoolName
         },
-        { prop: 'phone', label: uiText('联系电话'), minWidth: 160 },
-        { prop: 'email', label: uiText('邮箱'), minWidth: 200 },
         {
           prop: 'status',
           label: uiText('状态'),
@@ -229,7 +227,7 @@
         uiText(
           '确定{0}“{1}”吗？{2}',
           action,
-          row.userName,
+          row.email,
           row.status === 'enabled' ? uiText('停用后无法登录，已有会话将失效。') : ''
         ),
         uiText('{0}学校管理员', action),
@@ -253,7 +251,7 @@
   async function handleDelete(row: SchoolAdmin) {
     try {
       await ElMessageBox.confirm(
-        uiText('确定删除已停用的学校管理员“{0}”吗？删除后该账号将无法恢复。', row.userName),
+        uiText('确定删除已停用的学校管理员“{0}”吗？删除后该账号将无法恢复。', row.email),
         uiText('删除学校管理员'),
         { type: 'warning', confirmButtonText: uiText('确定删除'), cancelButtonText: uiText('取消') }
       )
