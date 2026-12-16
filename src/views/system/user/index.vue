@@ -138,11 +138,13 @@
       columnsFactory: () => [
         { type: 'index', width: 70, label: uiText('序号') },
         {
-          prop: 'nickName',
-          label: uiText('昵称'),
-          minWidth: 176,
-          formatter: (row: UserListItem) => h(AccountAvatar, { user: row, showName: true })
+          prop: 'avatar',
+          label: uiText('头像'),
+          width: 84,
+          align: 'center' as const,
+          formatter: (row: UserListItem) => h(AccountAvatar, { user: row })
         },
+        { prop: 'nickName', label: uiText('昵称'), minWidth: 128, showOverflowTooltip: true },
         { prop: 'userEmail', label: uiText('邮箱'), minWidth: 220, showOverflowTooltip: true },
         {
           prop: 'schoolName',

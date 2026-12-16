@@ -1,5 +1,5 @@
 <template>
-  <span class="inline-flex max-w-full items-center gap-2 align-middle">
+  <span class="inline-flex shrink-0 align-middle">
     <ElAvatar
       class="shrink-0"
       :size="size"
@@ -10,7 +10,6 @@
     >
       {{ initial }}
     </ElAvatar>
-    <span v-if="showName" class="truncate" :title="user.nickName">{{ user.nickName }}</span>
   </span>
 </template>
 
@@ -21,7 +20,6 @@
     defineProps<{
       user: { nickName?: string; avatar?: string | null }
       size?: number
-      showName?: boolean
     }>(),
     { size: 32 }
   )

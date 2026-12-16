@@ -54,9 +54,15 @@
           </div>
         </div>
         <ElTable v-if="relatedAdmins.length" :data="relatedAdmins" row-key="id" border>
-          <ElTableColumn prop="nickName" :label="uiText('昵称')" min-width="176">
-            <template #default="{ row }"><AccountAvatar :user="row" show-name /></template>
+          <ElTableColumn prop="avatar" :label="uiText('头像')" width="84" align="center">
+            <template #default="{ row }"><AccountAvatar :user="row" /></template>
           </ElTableColumn>
+          <ElTableColumn
+            prop="nickName"
+            :label="uiText('昵称')"
+            min-width="128"
+            show-overflow-tooltip
+          />
           <ElTableColumn
             prop="email"
             :label="uiText('邮箱')"

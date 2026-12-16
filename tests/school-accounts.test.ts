@@ -77,7 +77,11 @@ test('登录标签、头像操作和内置角色随语言切换，自定义角�
     assert.equal(uiText('教师端'), '教師端')
     assert.equal(roleTitle('teacher', 'Teacher'), '教師')
     assert.equal(uiText('上传头像'), '上載頭像')
+    assert.equal(uiText('头像'), '頭像')
+    assert.equal(uiText('昵称'), '昵稱')
     displayLanguage.value = LanguageEnum.EN
+    assert.equal(uiText('头像'), 'Avatar')
+    assert.equal(uiText('昵称'), 'Nickname')
     assert.equal(uiText('管理员'), 'Administrator')
     assert.equal(roleTitle('school_admin', '学校管理员'), 'School admins')
     assert.equal(roleTitle('teacher', '博物馆教师'), '博物馆教师')
