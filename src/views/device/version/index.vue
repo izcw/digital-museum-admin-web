@@ -478,7 +478,7 @@
   const activeStatusTab = ref<StatusTab>('published')
   const searchForm = reactive({ keyword: '' })
   const appliedSearch = reactive({ keyword: '' })
-  const pagination = reactive({ current: 1, size: 10, total: 0 })
+  const pagination = reactive({ current: 1, size: 20, total: 0 })
   const loading = ref(false)
   const savingDraft = ref(false)
   const publishing = ref(false)
