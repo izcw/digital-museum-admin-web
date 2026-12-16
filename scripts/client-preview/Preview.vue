@@ -3,6 +3,7 @@
   import { useRecordedPerformance } from './recorded-performance'
   import MouthOverlay from './MouthOverlay.vue'
   import GuideConversationStage from '@guide-sdk/GuideConversationStage.vue'
+  import GuideMotionPlayer from '@guide-sdk/GuideMotionPlayer.vue'
 
   const mediaBase = ref(location.origin + '/')
   function mediaUrl(path) {
@@ -36,14 +37,19 @@
   }
   const stageGuide = computed(() => {
     const g = guide.value
-    if (g?.id !== 'zhi-jin') return g
+    if (!g) return
+    // Only the current action playlist may supply a debug actor, including
+    // when an older parent sends an avatar or a legacy standalone video.
     const motion = Object.fromEntries(
       Object.entries(g.motion || {}).map(([key, clips]) => [
         key,
-        Array.isArray(clips) ? clips.map(actionUrl) : clips
+        Array.isArray(clips)
+          ? clips.filter(Boolean).map((src) => (g.id === 'zhi-jin' ? actionUrl(src) : src))
+          : []
       ])
     )
-    return { ...g, video: actionUrl(g.video), motion }
+    const video = motion.idle?.[0] || motion.speaking?.[0] || Object.values(motion).flat()[0]
+    return { id: g.id, name: g.name, avatar: '', video, motion, motionPeaks: g.motionPeaks }
   })
   const mouth = shallowRef(null)
   const turn = shallowRef(null)
@@ -54,14 +60,24 @@
   const recording = ref(false)
   const transcript = ref('')
   const speechMotion = ref('auto')
+  const lipQuality = ref('balanced')
+  const inspectMouth = ref(false)
+  const comparisonLabels = shallowRef()
   const spoken = shallowRef()
-  const performanceReplay = useRecordedPerformance(turn, mouth, spoken, notice, () =>
-    action('replay-start', { turnId: turn.value?.turnId })
+  const performanceReplay = useRecordedPerformance(
+    turn,
+    mouth,
+    spoken,
+    notice,
+    () => action('replay-start', { turnId: turn.value?.turnId }),
+    () => ({ url: mediaUrl('/ai-debug/guides/zhi-jin/mouth/render'), language: locale.value }),
+    actionUrl
   )
-  const { video: replayVideo, pose: replayPose, playing: replaying } = performanceReplay
+  const { replaySource, replayNextSource, playing: replaying } = performanceReplay
   const startingReplay = ref(false)
   const canReplay = computed(
     () =>
+      guide.value?.id === 'zhi-jin' &&
       !!audio.value &&
       phase.value === 'idle' &&
       !recording.value &&
@@ -135,9 +151,8 @@
       void performanceReplay.save(data.turnId)
       return
     }
-    if (data?.type === 'museum-guide-mouth') {
-      performanceReplay.capture('lips', data)
-      if (!replaying.value) mouth.value = data.value
+    if (data?.type === 'museum-guide-mouth-v1') {
+      if (guide.value?.id === 'zhi-jin') performanceReplay.drive(data)
       return
     }
     if (data?.type === 'museum-guide-volume') {
@@ -160,6 +175,14 @@
     if (!replaying.value) spoken.value = data.spoken
     locale.value = data.replyLocale
     speechMotion.value = data.speechMotion || 'auto'
+    lipQuality.value = data.lipQuality || 'balanced'
+    inspectMouth.value = data.inspectMouth === true
+    comparisonLabels.value = data.comparisonLabels
+    if (Number.isFinite(data.comparisonBottom))
+      document.documentElement.style.setProperty(
+        '--lip-comparison-bottom',
+        data.comparisonBottom + 'px'
+      )
     phase.value = data.phase
     recording.value = data.recording === true
     transcript.value = data.transcript || ''
@@ -217,20 +240,35 @@
       "
       @cancel="action('cancel')"
     >
-      <template v-if="replaying && replayPose" #figure>
-        <video
-          ref="replayVideo"
-          class="replay-pose"
-          :src="actionUrl(replayPose.url)"
-          :poster="guide.avatar || undefined"
-          muted
-          playsinline
-          loop
-          preload="auto"
-        />
+      <template #figure="motionState">
+        <GuideMotionPlayer
+          v-if="stageGuide.video"
+          :key="stageGuide.id"
+          v-bind="motionState"
+          :guide="stageGuide"
+          :replay-source="replaySource"
+          :replay-next-source="replayNextSource"
+          :buffer-loops="guide.id === 'zhi-jin' && (phase === 'playing' || replaying)"
+          :class="{ 'is-replaying': replaying }"
+          @current="performanceReplay.setVideo"
+        >
+          <template #unavailable>
+            <p class="action-notice" role="status">动作视频加载失败，请在「动作」中检查视频</p>
+          </template>
+        </GuideMotionPlayer>
+        <p v-else-if="guide.motion" class="action-notice" role="status">
+          请先在「动作」中添加视频
+        </p>
       </template>
-      <template v-if="guide.id === 'zhi-jin'" #mouth-overlay>
-        <MouthOverlay :frame="mouth" />
+      <template v-if="guide.id === 'zhi-jin' && stageGuide.video" #mouth-overlay>
+        <MouthOverlay
+          :frame="mouth"
+          :quality="lipQuality"
+          :inspect="inspectMouth"
+          :labels="comparisonLabels"
+          :guide="stageGuide"
+          :media-base="mediaBase"
+        />
       </template>
     </GuideConversationStage>
   </main>
@@ -250,7 +288,7 @@
     left: calc(50% - 256 * var(--pixel));
     width: calc(496 * var(--pixel));
     height: calc(1680 * var(--pixel));
-    object-fit: fill;
+    object-fit: contain;
   }
 
   .screen :deep(video[src$='/actions/preview/a-yang-explain-01.webm']) {
@@ -261,7 +299,7 @@
     left: calc(50% - 200 * var(--pixel));
     width: calc(384 * var(--pixel));
     height: calc(1120 * var(--pixel));
-    object-fit: fill;
+    object-fit: contain;
   }
 
   /* In the 4K preview, a live backdrop blur rerasterizes the conversation panel on every action frame. */
@@ -270,13 +308,14 @@
     backdrop-filter: none;
   }
 
-  .replay-pose {
+  .action-notice {
     position: absolute;
     inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    object-position: center bottom;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    font-size: 34px;
+    color: #4a555d;
   }
 
   .screen {

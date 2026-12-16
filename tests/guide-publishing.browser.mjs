@@ -3,11 +3,27 @@ import assert from 'node:assert/strict'
 export const publishingEntry = `
 import {createApp, h} from 'vue'
 import {createPinia} from 'pinia'
+import language from '/src/locales/index.ts'
+import {addIcon} from '@iconify/vue'
 import 'element-plus/dist/index.css'
 import Publishing from '/src/views/ai/shared/GuidePublishing.vue'
 import {guideConfiguration,sceneState} from '/src/views/ai/shared/scene-store.ts'
 import {aiState,resolveScript} from '/src/views/ai/shared/ai-store.ts'
 import {accessActionGroups} from '/src/views/ai/digital/detail/action-groups.ts'
+// Keep the table toolbar and published row actions entirely offline.
+const toolbarIcons = {
+  'align-right': 'M1 3H15M5 8H15M2 13H15',
+  'arrow-up-down-fill': 'M1 5L4 2L7 5M4 2V14M9 11L12 14L15 11M12 2V14',
+  'drag-move-2-fill': 'M2 8H14M8 2V14M5 5L8 2L11 5M5 11L8 14L11 11',
+  'fullscreen-line': 'M2 6V2H6M10 2H14V6M14 10V14H10M6 14H2V10',
+  'refresh-line': 'M14 3V7H10M14 7A6 6 0 1 0 13 11',
+  'settings-line': 'M1 4H15M1 12H15M5 1V7M11 9V15',
+  'unpin-line': 'M2 2L14 14M6 2H13V9M8 8L2 14'
+}
+for (const [name,path] of Object.entries(toolbarIcons))
+  addIcon('ri:'+name,{body:'<path fill="none" stroke="currentColor" d="'+path+'"/>'})
+addIcon('ri:eye-line', {body:'<path fill="none" stroke="currentColor" d="M1 8Q8 -2 15 8Q8 18 1 8Z"/><circle cx="8" cy="8" r="2" fill="currentColor"/>'})
+addIcon('ri:arrow-go-back-line', {body:'<path fill="none" stroke="currentColor" d="M6 1L2 5L6 9M2 5H10A4 4 0 0 1 10 13H6"/>'})
 const guide = sceneState.identities.find(g => g.id === 'zhi-jin')
 const config = guideConfiguration(guide.id)
 const image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/iNEAAAAASUVORK5CYII='
@@ -28,7 +44,7 @@ config.usageScope={kind:'school',schools:[{id:'7',name:'测试学校'}]}
 config.speech={modelId:98762,language:'Chinese,Yue',voiceId:'fixture-yue',voiceName:'粤语测试音色'}
 window.publishExpected = {promptId:prompt.id, welcomeId:welcome.id}
 window.localPublished = () => sceneState.guideReleases.filter(r=>r.guideId===guide.id).map(r=>({ id:r.id, publicationId:r.publicationId, note:r.note }))
-createApp({render:()=>h(Publishing,{guideId:guide.id})}).use(createPinia()).mount('#app')
+createApp({render:()=>h(Publishing,{guideId:guide.id})}).use(createPinia()).use(language).mount('#app')
 `
 
 export async function verifyGuidePublication(browser, origin) {
@@ -36,6 +52,7 @@ export async function verifyGuidePublication(browser, origin) {
   page.setDefaultTimeout(20000)
   const calls = []
   const synchronized = new Map()
+  const drafts = new Map()
   let failSave = false
   let catalog = { revision: 3, defaultGuideId: '', guides: [] }
   const asset = '/guide-runtime/assets/' + '1'.repeat(64)
@@ -49,6 +66,20 @@ export async function verifyGuidePublication(browser, origin) {
         contentType: 'text/html; charset=utf-8',
         body: '<main id="app"></main><script type="module" src="/@id/guide-publishing-entry"></script>'
       })
+    if (url.pathname.startsWith('/guide-runtime/drafts/')) {
+      const previous = drafts.get(url.pathname) || { scope: 7, revision: 0, content: null }
+      if (req.method() === 'GET') return route.fulfill({ json: previous })
+      if (req.method() === 'PUT') {
+        const form = await new Response(req.postDataBuffer(), {
+          headers: { 'Content-Type': req.headers()['content-type'] }
+        }).formData()
+        const draft = JSON.parse(String(form.get('draft')))
+        assert.equal(draft.revision, previous.revision)
+        const next = { ...draft, revision: previous.revision + 1 }
+        drafts.set(url.pathname, next)
+        return route.fulfill({ json: { revision: next.revision } })
+      }
+    }
     if (url.pathname === '/school-admins/schools')
       return route.fulfill({
         json: { records: [{ id: '7', name: '测试学校', code: 'fixture' }], total: 1 }
@@ -73,7 +104,9 @@ export async function verifyGuidePublication(browser, origin) {
       }).formData()
       const file = form.get('file')
       assert.ok(file?.size > 0)
-      calls.push('asset')
+      if (url.searchParams.get('action') === '1') {
+        assert.equal(url.searchParams.get('openlipsync'), '1')
+      } else calls.push('asset')
       if (file.type === 'video/webm') {
         const ids = { stand2: '2', stand1: '3', talk: '4' }
         return route.fulfill({

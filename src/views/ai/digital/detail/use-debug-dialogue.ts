@@ -75,6 +75,7 @@ export function useDebugDialogue(
   const canRetry = computed(() => !!lastInput.value)
   let activeId = ''
   let requestOrigin = 0
+  let speechOrigin = 0
   const liveMetrics = shallowRef<TurnAnalytics>({})
   let playbackMetrics: TurnAnalytics = {}
   let pendingMetrics: Parameters<typeof reportDebugPlayback>[1] = {}
@@ -266,6 +267,7 @@ export function useDebugDialogue(
     const turn = current.value
     if (!turn || turn.status !== 'completed' || !turn.answer) return
     controller?.abort()
+    speechOrigin = (live && requestOrigin) || performance.now()
     playback.begin(live && Boolean(requestOrigin))
     const active = new AbortController()
     controller = active
@@ -274,12 +276,19 @@ export function useDebugDialogue(
     error.value = ''
     try {
       const done = await readDebugSpeech(turn.turnId, turn.audioReady, access, active.signal, {
+        onLipSync:
+          mouth &&
+          ((index, packet) => {
+            if (!active.signal.aborted) mouth.receive(index, packet)
+          }),
         onTurn(t) {
           if (!active.signal.aborted) remember(t)
         },
         onAudio(blob, text, packet) {
-          if (!active.signal.aborted)
-            playback.append(blob, text ?? (turn.audioReady ? turn.answer : undefined), packet)
+          if (active.signal.aborted) return
+          const words = text ?? (turn.audioReady ? turn.answer : undefined)
+          mouth?.transcript(words)
+          playback.append(blob, words, packet)
         },
         onAudioReset() {
           if (!active.signal.aborted) playback.discardClips()
@@ -372,6 +381,7 @@ export function useDebugDialogue(
     streamingAnswer.value = ''
     lastInput.value = input
     requestOrigin = (!retry && input.releasedAt) || performance.now()
+    speechOrigin = requestOrigin
     error.value = ''
     pendingQuestion.value = input.text || ''
     current.value = undefined
@@ -386,11 +396,11 @@ export function useDebugDialogue(
         input.file,
         active.signal,
         {
-          mouthMotion: mouth?.motion(),
-          mouthWeights: mouth?.weights(),
-          onMouth(event) {
-            if (!active.signal.aborted) mouth?.receive(event)
-          },
+          onLipSync:
+            mouth &&
+            ((index, packet) => {
+              if (!active.signal.aborted) mouth.receive(index, packet)
+            }),
           onMotionPlan(cues) {
             if (!active.signal.aborted) motionPlan.value = cues
           },
@@ -412,7 +422,9 @@ export function useDebugDialogue(
             } else if (t.status !== 'processing') playback.release()
           },
           onAudio(clip, text, packet) {
-            if (!active.signal.aborted) playback.append(clip, text, packet)
+            if (active.signal.aborted) return
+            mouth?.transcript(text)
+            playback.append(clip, text, packet)
           },
           onAudioReset() {
             if (active.signal.aborted) return
@@ -484,6 +496,7 @@ export function useDebugDialogue(
       if (playbackMetrics[key] === undefined)
         metric({ [key]: Math.max(0, Math.round(at - requestOrigin)) })
     },
+    speechStartedAt: () => performance.timeOrigin + (speechOrigin || performance.now()),
     recordingClock: playback.recordingClock,
     spoken: playback.spoken,
     sessionId,

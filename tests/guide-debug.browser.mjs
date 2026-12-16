@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'vite'
+import { testTone } from './guide-audio.mjs'
 import { verifyGuideStage } from './guide-stage.browser.mjs'
 import { verifyGuideVisitors } from './guide-visitors.browser.mjs'
 import { publishingEntry, verifyGuidePublication } from './guide-publishing.browser.mjs'
@@ -30,44 +31,65 @@ if (
 ) {
   throw new Error('The browser regression requires a local isolated Nest fixture.')
 }
-const html =
-  '<main id="app" style="width:1200px;height:720px;container-type:size"></main><script type="module" src="/@id/debug-test-entry"></script>'
+const useLipSync = process.argv.includes('--openlipsync')
+if (useLipSync) {
+  // A first visit imports the actual action groups. Never write them to a live server.
+  const check =
+    liveApi && (await fetch(new URL('/__test/openlipsync', liveApi), { redirect: 'error' }))
+  const fixture = check?.ok && (await check.json())
+  if (!fixture?.disposable || fixture.driver !== 'OpenLipSync')
+    throw Error('Start the isolated Nest fixture with OPENLIPSYNC_TEST_ASSETS=1 first.')
+}
+const html = useLipSync
+  ? '<style>body{margin:0;font:14px system-ui}#app{width:100%;height:100vh;box-sizing:border-box;padding:12px;--art-full-height:calc(100vh - 24px)}a{text-decoration:none;color:#46618b}</style><main id="app"></main><script type="module" src="/@id/debug-test-entry"></script>'
+  : '<main id="app" style="width:1200px;height:720px;container-type:size"></main><script type="module" src="/@id/debug-test-entry"></script>'
 const entry = `
 import {createApp,h} from 'vue'
 import {createPinia} from 'pinia'
 import {createRouter,createWebHistory} from 'vue-router'
 import 'element-plus/dist/index.css'
-import Panel from '/src/views/ai/digital/detail/GuideDebugPanel.vue'
+import Panel from '/src/views/ai/digital/detail/${useLipSync ? 'index' : 'GuideDebugPanel'}.vue'
 import {useUserStore} from '/src/store/modules/user.ts'
 import {guideConfiguration} from '/src/views/ai/shared/scene-store.ts'
 import {aiState} from '/src/views/ai/shared/ai-store.ts'
 const pinia=createPinia()
 const router=createRouter({history:createWebHistory(),routes:[
- {path:'/debug-test',component:{render:()=>null}},
+ {path:'/debug-test',name:'AiDigitalList',component:{render:()=>null}},
+ {path:'/debug-test/:id',name:'AiDigitalDetail',component:Panel},
  {path:'/ai/conversation',name:'AiConversationRecords',meta:{conversationAccess:['sessions','turns']},component:{render:()=>null}}
 ]})
 const guideId=new URLSearchParams(location.search).get('guide')==='li-bai'?'li-bai':'zhi-jin'
-const app=createApp({render:()=>h(Panel,{guideId})})
+const app=createApp({render:()=>${useLipSync} ? h(Panel) : h(Panel,{guideId})})
 app.use(pinia);app.use(router)
 useUserStore().setUserInfo({userId:42,schoolId:7,userName:'fixture'})
 window.fixtureVisitScope=(userId,schoolId)=>useUserStore().setUserInfo({userId,schoolId,userName:'fixture'})
 guideConfiguration(guideId).speech={modelId:0,language:'Chinese',voiceId:${JSON.stringify(process.env.GUIDE_DEBUG_TEST_VOICE || 'fixture')},voiceName:'测试音色'}
+if(${useLipSync}) guideConfiguration(guideId).speech.voicesByLanguage=Object.fromEntries(
+  ['Chinese','Chinese,Yue','English'].map(locale=>[locale,{voiceId:'fixture',voiceName:'测试音色'}])
+)
 const library=aiState.knowledge.find(base=>aiState.resourcesByBase[base.id]?.some(f=>f.segments?.length))
 if(library) {
   const emptyId=Math.max(...aiState.knowledge.map(b=>b.id))+1
   aiState.knowledge.push({...library,id:emptyId,name:'空白测试知识库'})
   guideConfiguration('zhi-jin').scenes[0].knowledgeIds=[library.id,emptyId]
 }
+await router.isReady()
 app.mount('#app')`
 process.env.VITE_AUTH_API_URL = '/'
 const vite = await createServer({
   server: {
-    ...(benchmark && { watch: null, hmr: false }),
+    // Stable fixture even when a developer is editing the running admin app.
+    watch: null,
+    hmr: false,
     port: 0,
+    strictPort: false,
     host: '127.0.0.1',
     open: false,
     ...(liveApi && {
       proxy: {
+        '/guide-runtime': { target: liveApi.origin, changeOrigin: true },
+        '/dialogue-policy': { target: liveApi.origin, changeOrigin: true },
+        '/conversation-records': { target: liveApi.origin, changeOrigin: true },
         '/content-vectors': { target: liveApi.origin, changeOrigin: true },
         '/ai-debug/live-asr': { target: liveApi.origin, changeOrigin: false, ws: true },
         '/ai-debug': { target: liveApi.origin, changeOrigin: true }
@@ -85,6 +107,25 @@ const vite = await createServer({
             ? publishingEntry
             : null,
       configureServer(server) {
+        if (!liveApi) {
+          // A regression session must never read or mutate the developer's saved action playlists.
+          server.middlewares.use((req, res, next) => {
+            const path = req.url.split('?')[0]
+            if (path.startsWith('/guide-runtime/drafts/') && req.method === 'GET') {
+              res.setHeader('Content-Type', 'application/json')
+              return res.end(JSON.stringify({ scope: 7, revision: 1, content: [] }))
+            }
+            if (path === '/dialogue-policy/debug-error-scripts') {
+              res.setHeader('Content-Type', 'application/json')
+              return res.end('[]')
+            }
+            if (path.startsWith('/conversation-records/records/')) {
+              res.writeHead(404).end()
+              return
+            }
+            next()
+          })
+        }
         server.middlewares.use('/ai-debug/turns', (req, res, next) => {
           if (segmentedFixture && req.method === 'POST' && req.url === '/')
             segmentedFixture(req, res)
@@ -107,6 +148,11 @@ async function run() {
     headless: true,
     args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']
   })
+  if (useLipSync) {
+    if (!liveApi) throw new Error('The OpenLipSync test requires the isolated local Nest fixture.')
+    const { verifyOpenLipSync } = await import('./guide-lipsync.browser.mjs')
+    return verifyOpenLipSync(browser, origin)
+  }
   if (process.argv.includes('--visitors-only')) return verifyGuideVisitors(browser, origin)
   if (!providerWav) await verifyGuidePublication(browser, origin)
   if (process.argv.includes('--publish-only')) return
@@ -213,25 +259,7 @@ async function run() {
         return sink.stream
       }
     })
-    const wav = Buffer.alloc(44 + 8000)
-    wav.write('RIFF')
-    wav.writeUInt32LE(wav.length - 8, 4)
-    wav.write('WAVEfmt ', 8)
-    wav.writeUInt32LE(16, 16)
-    wav.writeUInt16LE(1, 20)
-    wav.writeUInt16LE(1, 22)
-    wav.writeUInt32LE(8000, 24)
-    wav.writeUInt32LE(16000, 28)
-    wav.writeUInt16LE(2, 32)
-    wav.writeUInt16LE(16, 34)
-    wav.write('data', 36)
-    wav.writeUInt32LE(8000, 40)
-    for (let sample = 0; sample < 4000; sample++) {
-      wav.writeInt16LE(
-        Math.round(3200 * Math.sin((2 * Math.PI * 240 * sample) / 8000)),
-        44 + sample * 2
-      )
-    }
+    const wav = testTone()
     await page.route('**/conversation-records/records/*/*', async (route) => {
       const [sessionId, id] = new URL(route.request().url()).pathname.split('/').slice(-2)
       const turn = sessions.get(sessionId)?.find((item) => item.turnId === id)
@@ -569,9 +597,31 @@ async function run() {
       errorMessage: '调试语音识别模型尚未配置。',
       userMessage: '今次未能完成回答，請等一陣再試。'
     })
-    await page.reload()
+    // History can arrive before the player. Only the actual player may show it.
+    let allowPreview
+    const previewGate = new Promise((resolve) => {
+      allowPreview = resolve
+    })
+    await page.route(
+      '**/client-preview/index.html*',
+      async (route) => {
+        await previewGate
+        await route.continue()
+      },
+      { times: 1 }
+    )
     const historicalNotice = '上次录音未能转写，可以使用当前的模型重新录制。'
-    await page.getByRole('alert').filter({ hasText: historicalNotice }).waitFor()
+    try {
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await page.getByRole('alert').filter({ hasText: historicalNotice }).waitFor()
+      assert.equal(
+        (await page.locator('.preview-status').innerText()).trim(),
+        '正在加载一体机预览…'
+      )
+      assert.equal(await page.locator('.fallback-transcript').count(), 0)
+    } finally {
+      allowPreview()
+    }
     await iframe.getByText(historicalNotice, { exact: true }).first().waitFor()
     const originalMessage = page.getByText('调试语音识别模型尚未配置。', { exact: true })
     assert.equal(await originalMessage.isVisible(), false)
@@ -1182,7 +1232,7 @@ async function verifyNest(page, origin) {
       { timeout: 45000 }
     )
   async function ask(text) {
-    await page.getByText('文本问答', { exact: true }).click()
+    await page.getByRole('button', { name: '文本问答', exact: true }).click()
     const box = page.getByRole('textbox', { name: '文字提问' })
     await box.fill(text)
     const [result] = await Promise.all([until('/ai-debug/turns', 'POST'), box.press('Enter')])
@@ -1224,7 +1274,7 @@ async function verifyNest(page, origin) {
   assert.equal(recall.number, first.number + 1)
   assert.equal(recall.guideName, '李白')
   assert.ok(recall.answer.includes(prompt), recall.answer)
-  await page.getByText('语音交互', { exact: true }).click()
+  await page.getByRole('button', { name: '语音交互', exact: true }).click()
   await iframe.getByRole('button', { name: '开始录音' }).click()
   await iframe.getByRole('button', { name: '结束录音' }).waitFor()
   await page.waitForTimeout(500)
@@ -1235,7 +1285,7 @@ async function verifyNest(page, origin) {
   const { turn: voice } = await streamedTurn(recorded)
   assert.ok(voice.question?.trim())
   assert.equal(voice.status, 'completed', voice.errorMessage)
-  await page.getByText('合成讲解', { exact: true }).click()
+  await page.getByRole('button', { name: '合成讲解', exact: true }).click()
   await page.getByRole('textbox', { name: '讲解稿' }).fill('欢迎参观陶器展。')
   const [narrated] = await Promise.all([
     until('/ai-debug/turns', 'POST'),
@@ -1243,10 +1293,12 @@ async function verifyNest(page, origin) {
   ])
   const { turn: narration } = await streamedTurn(narrated)
   assert.equal(narration.answer, '欢迎参观陶器展。')
-  await page.getByText('上传录音', { exact: true }).click()
-  await page
-    .locator('input[type=file]')
-    .setInputFiles({ name: '陶器.wav', mimeType: 'audio/wav', buffer: original })
+  await page.getByRole('button', { name: '上传录音', exact: true }).click()
+  await page.locator('input[type=file]').setInputFiles({
+    name: clips[0].mime === 'audio/mpeg' ? '陶器.mp3' : '陶器.wav',
+    mimeType: clips[0].mime,
+    buffer: original
+  })
   const [uploaded] = await Promise.all([
     until('/ai-debug/turns', 'POST'),
     page.getByRole('button', { name: '提交录音提问' }).click()

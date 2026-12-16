@@ -1,4 +1,5 @@
 /node_modules/*
 /dist/*
 /client-preview/
+/public/digital-human/openlipsync/*.json
 /src/main.ts

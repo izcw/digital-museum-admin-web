@@ -2,7 +2,9 @@
   <section class="mouth-training" aria-labelledby="mouth-heading">
     <header>
       <div class="training-heading">
-        <h3 id="mouth-heading">{{ uiText('口型训练') }}</h3>
+        <h3 id="mouth-heading">{{
+          hasOriginals ? 'OpenLipSync · ' + uiText('口型标定') : uiText('口型训练')
+        }}</h3>
         <ElTag
           v-if="available"
           size="small"
@@ -11,12 +13,12 @@
         >
           {{
             busy
-              ? uiText('训练中')
+              ? uiText(hasOriginals ? '标定中' : '训练中')
               : !trainedSlots
-                ? uiText('待训练')
+                ? uiText(hasOriginals ? '待标定' : '待训练')
                 : changed
-                  ? uiText('素材已更新，待重新训练')
-                  : uiText('已训练')
+                  ? uiText(hasOriginals ? '素材已更新，待重新标定' : '素材已更新，待重新训练')
+                  : uiText(hasOriginals ? '已标定' : '已训练')
           }}
         </ElTag>
       </div>
@@ -26,11 +28,20 @@
         :disabled="!available || uploading !== undefined || !complete"
         @click="train"
         >{{
-          busy ? uiText('训练中') : trainedSlots ? uiText('重新训练') : uiText('训练口型')
+          busy
+            ? uiText(hasOriginals ? '标定中' : '训练中')
+            : trainedSlots
+              ? uiText(hasOriginals ? '重新标定' : '重新训练')
+              : uiText(hasOriginals ? '标定口型' : '训练口型')
         }}</ElButton
       >
     </header>
     <p v-if="available && !complete">{{ uiText('请补齐十张口型素材后开始训练。') }}</p>
+    <p v-if="hasOriginals && available">
+      {{
+        uiText('标定后，阿央调试页会根据这些照片匹配唇形、唇色和牙齿细节。更新照片后，请重新标定。')
+      }}
+    </p>
     <div class="mouth-grid">
       <GuidePhotoCard
         v-for="(name, i) in images"
@@ -38,7 +49,9 @@
         :label="name.slice(0, -4)"
         :src="source(name, i)"
         :badge="
-          available && trainedSlots && slots[i] !== trainedSlots[i] ? '待重新训练' : undefined
+          available && trainedSlots && slots[i] !== trainedSlots[i]
+            ? uiText(hasOriginals ? '待重新标定' : '待重新训练')
+            : undefined
         "
         :editable="editable"
         :disabled="busy || uploading !== undefined || !available"
@@ -123,7 +136,10 @@
       const { data } = await apiServerRequest.post(api + 'train', {}, { timeout: 240000 })
       trainedSlots.value = data.training.slots ?? {}
     } catch (e) {
-      notice.value = failure(e, uiText('训练未完成，请稍后重试。'))
+      notice.value = failure(
+        e,
+        uiText(hasOriginals ? '标定未完成，请稍后重试。' : '训练未完成，请稍后重试。')
+      )
     } finally {
       busy.value = false
     }

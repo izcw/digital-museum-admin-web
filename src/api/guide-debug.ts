@@ -1,6 +1,7 @@
 import { apiServerRequest } from './auth'
 import { createGuideSpeechSequence, guideSpeechAccept } from '@/guide-sdk/speech-sequence'
 import type { TurnTrace } from './conversation-records'
+import type { LipPacket } from './guide-lip-sync'
 
 export type DebugMode = 'voice' | 'text' | 'narration' | 'upload'
 
@@ -70,13 +71,8 @@ export function cachedDebugSpeechUrl(id: string) {
   return new URL(apiServerRequest.getUri({ url: turnUrl(id) + '/speech' }), document.baseURI).href
 }
 
-export type MouthEvent =
-  | { type: 'mouth-start' | 'mouth-error' | 'mouth-end' }
-  | { type: 'mouth-frame'; frame: { pts: number; open?: boolean; png?: string; center?: number[] } }
 export interface SpeechStreamListener {
-  mouthWeights?: string
-  mouthMotion?: string
-  onMouth?(event: MouthEvent): void
+  onLipSync?(segment: number, packet: LipPacket): void
   onMotionPlan?(cues: NonNullable<TurnTrace['motionPlan']>): void
   onText?(text: string, question?: string): void
   onTurn(turn: DebugTurn): void
@@ -104,8 +100,16 @@ async function readSpeechStream(
     const event = JSON.parse(line)
     if (terminal) throw new Error('播报结束后收到多余数据。')
     if (event.type === 'error') throw new Error(event.message || '本轮播报中断。')
-    if (['mouth-start', 'mouth-frame', 'mouth-end', 'mouth-error'].includes(event.type)) {
-      listener.onMouth?.(event)
+    if (event.type === 'openlipsync') {
+      if (
+        event.turnId === id &&
+        Number.isInteger(event.segment) &&
+        event.segment >= 0 &&
+        event.segment < 3 &&
+        event.packet &&
+        typeof event.packet === 'object'
+      )
+        listener.onLipSync?.(event.segment, event.packet)
       return
     }
     if (event.type === 'motion-plan') {
@@ -167,17 +171,17 @@ async function requestStream(
   path: string,
   payload: FormData | object,
   signal: AbortSignal,
-  mouthMotion?: string,
-  mouthWeights?: string
+  lipSync: boolean
 ) {
   const multipart = payload instanceof FormData
   const response = await fetch(apiServerRequest.getUri({ url: path }), {
     method: 'POST',
     credentials: 'include',
     headers: {
-      Accept: guideSpeechAccept + '; gesture-plan=1; gesture-groups=1; gesture-direction=1',
-      ...(mouthWeights === 'original' && { 'X-Guide-Mouth-Weights': 'original' }),
-      ...(mouthMotion && { 'X-Guide-Mouth-Motion': mouthMotion }),
+      Accept:
+        guideSpeechAccept +
+        '; gesture-plan=1; gesture-groups=1; gesture-direction=1' +
+        (lipSync ? '; openlipsync=1' : ''),
       ...(!multipart && { 'Content-Type': 'application/json' })
     },
     body: multipart ? payload : JSON.stringify(payload),
@@ -208,13 +212,7 @@ export async function submitDebugTurn(
     if (audio) payload.set('audio', audio, audio.name)
     if (asrAudio) payload.set('asrAudio', asrAudio, asrAudio.name)
   }
-  const response = await requestStream(
-    '/ai-debug/turns',
-    payload,
-    signal,
-    listener.mouthMotion,
-    listener.mouthWeights
-  )
+  const response = await requestStream('/ai-debug/turns', payload, signal, !!listener.onLipSync)
   if (response.headers.get('content-type')?.includes('application/x-ndjson'))
     return { turn: await readSpeechStream(response, request.turnId, listener), streamed: true }
   return { turn: normalizeTurn(await response.json()), streamed: false }
@@ -237,7 +235,9 @@ export async function readDebugSpeech(
   listener: SpeechStreamListener
 ) {
   const url = turnUrl(id) + '/speech'
-  const response = cached ? undefined : await requestStream(url, access, signal)
+  const response = cached
+    ? undefined
+    : await requestStream(url, access, signal, !!listener.onLipSync)
   if (response?.headers.get('content-type')?.includes('application/x-ndjson'))
     return readSpeechStream(response, id, listener)
   const clip = response

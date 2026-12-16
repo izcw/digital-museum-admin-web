@@ -219,7 +219,7 @@ function legacyActionGroups(guideId: string): Promise<ActionGroup[] | undefined>
   })
 }
 
-async function storeVideos(groups: ActionGroup[]) {
+async function storeVideos(groups: ActionGroup[], guideId: string) {
   for (const group of groups) {
     for (const video of group.videos) {
       let file: Blob
@@ -236,7 +236,7 @@ async function storeVideos(groups: ActionGroup[]) {
       const body = new FormData()
       body.set('file', file, video.fileName)
       const { data } = await apiServerRequest.post<{ url: string }>(
-        '/guide-runtime/assets?action=1',
+        '/guide-runtime/assets?action=1' + (guideId === ayangGuideId ? '&openlipsync=1' : ''),
         body,
         {
           timeout: 120000
@@ -284,7 +284,7 @@ export async function accessActionGroups(
     bundled ||
     (!draft.revision && groups.some((group) => group.videos.length))
   ) {
-    await storeVideos(groups)
+    await storeVideos(groups, guideId)
     try {
       await writeGuideDraft(key, draft.scope, draft.revision, groups)
     } catch (error) {

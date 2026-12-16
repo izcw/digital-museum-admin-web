@@ -83,7 +83,7 @@ export async function verifyGuideVisitors(browser, origin) {
     const codeInput = controls.locator('input[aria-label="续聊码"]')
     await codeInput.fill('INVALID')
     await button('继续对话').click()
-    await controls.getByText('续聊码无效或本浏览器没有该调试会话。', { exact: true }).waitFor()
+    await controls.getByText('续聊码无效或当前账号没有该调试会话。', { exact: true }).waitFor()
     assert.equal(messages.length, 0)
     deny = true
     await codeInput.fill(code)

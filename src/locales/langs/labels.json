@@ -2992,6 +2992,81 @@
   "十图微调（默认）": ["十圖微調（預設）", "Ten-image tuning (default)"],
   "原始权重": ["原始權重", "Original weights"],
   "口型提示 · {0}": ["口型提示 · {0}", "Lip-sync note · {0}"],
+  "三维口型驱动已就绪": ["三維口型驅動已就緒", "3D lip sync is ready"],
+  "正在准备三维口型驱动": ["正在準備三維口型驅動", "Preparing 3D lip sync"],
+  "口型服务暂不可用，播放时将尝试从音频估算开口": [
+    "口型服務暫不可用，播放時將嘗試從音訊估算開口",
+    "Lip sync is unavailable. Playback will try to estimate lip movement from the audio."
+  ],
+  "自动动作": ["自動動作", "Auto"],
+  "口型合成方案": ["口型合成方案", "Lip synthesis"],
+  "唇部形变": ["唇部形變", "Lip deformation"],
+  "素材融合": ["素材融合", "Photo blending"],
+  "精细渲染": ["精細渲染", "Fine rendering"],
+  "嘴部对比": ["嘴部對比", "Compare lips"],
+  "绘制 FPS": ["繪製 FPS", "Render FPS"],
+  "口型采样 FPS": ["口型取樣 FPS", "Lip sample FPS"],
+  "首次开口": ["首次開口", "First opening"],
+  "每秒成功绘制的合成画面数": ["每秒成功繪製的合成畫面數", "Composited frames rendered per second"],
+  "每秒绘制的不同口型采样帧数": [
+    "每秒繪製的不同口型取樣幀數",
+    "Distinct lip samples rendered per second"
+  ],
+  "从发起问答或重播到首次可见开口，包含等待时间": [
+    "從發起問答或重播到首次可見開口，包含等待時間",
+    "Time from a request or replay to the first visible opening, including wait time"
+  ],
+  "渲染器 v{0} 与服务端驱动 v{1} 版本不一致": [
+    "渲染器 v{0} 與伺服器驅動 v{1} 版本不一致",
+    "Renderer v{0} and server driver v{1} differ"
+  ],
+  "原动作": ["原動作", "Original"],
+  "合成预览": ["合成預覽", "Rendered"],
+  "口型同帧对比": ["口型同幀對比", "Original and rendered lips in the same frame"],
+  "口型标定": ["口型標定", "Lip calibration"],
+  "标定中": ["標定中", "Calibrating"],
+  "待标定": ["待標定", "Awaiting calibration"],
+  "素材已更新，待重新标定": [
+    "素材已更新，待重新標定",
+    "Photos updated. Recalibrate to apply them."
+  ],
+  "已标定": ["已標定", "Calibrated"],
+  "重新标定": ["重新標定", "Recalibrate"],
+  "标定口型": ["標定口型", "Calibrate lips"],
+  "待重新标定": ["待重新標定", "Needs recalibration"],
+  "标定后，阿央调试页会根据这些照片匹配唇形、唇色和牙齿细节。更新照片后，请重新标定。": [
+    "標定後，阿央調試頁會根據這些相片匹配唇形、唇色和牙齒細節。更新相片後，請重新標定。",
+    "Calibration uses these photos to match lip shape, color and teeth in the Ayang preview. Recalibrate after replacing any photo."
+  ],
+  "标定未完成，请稍后重试。": ["標定未完成，請稍後重試。", "Calibration failed. Please try again."],
+  "语音轨迹暂不可用，按音频估算开口": [
+    "語音軌跡暫不可用，按音訊估算開口",
+    "Speech tracking unavailable. Estimating lip movement from audio."
+  ],
+  "发音词典不可用，已使用声学轨迹": [
+    "發音詞典不可用，已使用聲學軌跡",
+    "Pronunciation dictionary unavailable. Using acoustic tracking."
+  ],
+  "合成画面不可用，已保留人物原动作": [
+    "合成畫面不可用，已保留人物原動作",
+    "Rendering unavailable. Showing the original motion."
+  ],
+  "当前动作没有可用的三维口型标定，请重新识别": [
+    "目前動作沒有可用的三維口型標定，請重新識別",
+    "No 3D calibration for this motion. Run lip detection again."
+  ],
+  "无法读取自定义口型素材，已使用内置标定": [
+    "無法讀取自訂口型素材，已使用內置標定",
+    "Custom photos unavailable. Using built-in calibration."
+  ],
+  "WebGL 已暂停，暂时保留人物原动作": [
+    "WebGL 已暫停，暫時保留人物原動作",
+    "WebGL paused. Showing the original motion."
+  ],
+  "OpenLipSync 初始化失败，请检查 WebGL 和人物素材": [
+    "OpenLipSync 初始化失敗，請檢查 WebGL 和人物素材",
+    "OpenLipSync failed to start. Check WebGL and avatar assets."
+  ],
   "查看错误详情": ["查看錯誤詳情", "View error details"],
   "回答语音": ["回答語音", "Answer audio"],
   "全身照": ["全身照", "Full body"],

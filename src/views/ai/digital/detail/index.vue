@@ -20,7 +20,7 @@
           </RouterLink>
         </nav>
         <section v-if="section.key === 'debug'" class="debug-viewport" :aria-label="uiText('调试')">
-          <GuideDebugPanel :key="guide.id" :guide-id="guide.id" :portrait="playerPortrait" />
+          <GuideDebugPanel :key="guide.id" :guide-id="guide.id" />
         </section>
         <div v-else class="panel">
           <section class="info">
@@ -160,11 +160,7 @@
   const guide = computed(() => sceneState.identities.find((item) => item.id === route.params.id))
   const playerPortrait = ref('')
   watch(
-    [
-      () => guide.value?.id,
-      () => guide.value?.avatar,
-      () => ['actions', 'debug'].includes(section.value.key)
-    ],
+    [() => guide.value?.id, () => guide.value?.avatar, () => section.value.key === 'actions'],
     async ([id, avatar, playing], _, onCleanup) => {
       playerPortrait.value = avatar || ''
       if (!id || !playing) return

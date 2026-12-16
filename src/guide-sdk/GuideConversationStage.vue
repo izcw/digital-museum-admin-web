@@ -138,6 +138,23 @@
       return group
     }
   })
+  const interaction = computed(() =>
+    props.recording
+      ? 'listening'
+      : props.speaking
+        ? 'speaking'
+        : props.outputting
+          ? 'thinking'
+          : 'idle'
+  )
+  const motionState = computed(
+    () =>
+      ({
+        group: motionGroup.value,
+        interaction: interaction.value,
+        plannedGroup: plannedGroup.value
+      }) as const
+  )
   watch(
     () => [props.turnId, props.question, plain.value, props.answer, props.evidence] as const,
     () => {
@@ -227,16 +244,12 @@
       @answer-output-change="emit('outputChange', $event)"
       @selection-action="selectionAction"
     />
-    <slot name="figure">
+    <slot name="figure" v-bind="motionState">
       <GuideMotionPlayer
         v-if="guide && motionKey"
         :key="motionKey"
         :guide="guide"
-        :group="motionGroup"
-        :interaction="
-          recording ? 'listening' : speaking ? 'speaking' : outputting ? 'thinking' : 'idle'
-        "
-        :planned-group="plannedGroup"
+        v-bind="motionState"
       />
       <img
         v-else-if="guide?.avatar"

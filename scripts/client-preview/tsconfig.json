@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "openlipsync-browser": ["../../../../../experiments/OpenLipSync/dist/web/openlipsync.d.ts"]
+    }
+  },
+  "include": ["*.ts", "MouthOverlay.vue"]
+}

@@ -111,7 +111,7 @@
             v-if="typeof video.source === 'string' && mouthStatus[video.source]"
             class="mouth-status"
           >
-            {{ mouthStatus[video.source] }}
+            {{ uiText(mouthStatus[video.source]) }}
           </small>
           <ElDropdown class="action-menu" trigger="click" :disabled="busy">
             <ElButton
@@ -313,10 +313,13 @@
   }
   async function recognize(source: string, retry = false) {
     if (disposed || !mouthPath(source)) return
-    mouthStatus.value[source] = uiText('口型识别中')
+    mouthStatus.value[source] = '口型识别中'
     try {
       const { data } = await apiServerRequest.post<{ status: string }>(mouthPath(source), null, {
-        params: retry ? { retry: 1 } : {}
+        params: {
+          ...(props.guideId === 'zhi-jin' && { openlipsync: 1 }),
+          ...(retry && { retry: 1 })
+        }
       })
       if (disposed) return
       if (data.status === 'processing') {
@@ -325,11 +328,9 @@
           void recognize(source)
         }, 1500)
         timers.add(timer)
-      } else
-        mouthStatus.value[source] =
-          data.status === 'ready' ? uiText('口型已识别') : uiText('口型识别失败')
+      } else mouthStatus.value[source] = data.status === 'ready' ? '口型已识别' : '口型识别失败'
     } catch {
-      mouthStatus.value[source] = uiText('口型识别失败')
+      mouthStatus.value[source] = '口型识别失败'
     }
   }
   watch(groups, (current) => {

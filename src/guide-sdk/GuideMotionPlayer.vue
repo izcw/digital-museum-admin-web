@@ -6,12 +6,18 @@
   const props = defineProps<{
     guide: StageGuide
     group: MotionGroup
+    replaySource?: string
+    // undefined 沿用当前播放顺序，null 表示剩余音频无需下一段。
+    replayNextSource?: string | null
+    bufferLoops?: boolean
     interaction?: 'idle' | 'listening' | 'thinking' | 'speaking'
     plannedGroup?: (remaining: number, peakFor: (group: MotionGroup) => number) => MotionGroup
   }>()
+  const emit = defineEmits<{ current: [video: HTMLVideoElement | undefined] }>()
   const first = ref<HTMLVideoElement>()
   const second = ref<HTMLVideoElement>()
   const visible = ref(false)
+  const unavailable = ref(false)
   const clips = computed(() => {
     const motion = props.guide.motion
     const idle = motion?.idle?.filter(Boolean) || []
@@ -25,9 +31,27 @@
   const failed = new Set<string>()
   let transport: ReturnType<typeof createVideoTransport> | undefined
   let active: { group: MotionGroup; index: number; source: string } | undefined
+  const currentVideo = () =>
+    [first.value, second.value].find((el) => el?.dataset.current === 'true')
 
+  function recordedClip(source?: string) {
+    // A recording can request a clip but cannot resurrect a removed action.
+    if (source && !failed.has(source)) {
+      for (const group of Object.keys(clips.value) as MotionGroup[]) {
+        const index = clips.value[group]?.indexOf(source) ?? -1
+        if (index >= 0) return { group, index, source }
+      }
+    }
+  }
+  function queuedClip() {
+    if (!props.replaySource || props.replaySource !== active?.source) return
+    if (props.replayNextSource === null) return null
+    if (props.replayNextSource !== props.replaySource) return recordedClip(props.replayNextSource)
+  }
   function next(advance: boolean) {
-    const video = [first.value, second.value].find((el) => el?.dataset.current === 'true')
+    const recorded = recordedClip(props.replaySource)
+    if (recorded) return recorded
+    const video = currentVideo()
     const remaining =
       advance && video && Number.isFinite(video.duration)
         ? Math.max(0, video.duration - video.currentTime)
@@ -71,19 +95,45 @@
       transport.stop()
       active = undefined
       visible.value = false
-    } else if (advance || item.source !== active?.source || item.group !== active?.group) {
+      unavailable.value = true
+      emit('current', undefined)
+    } else if (
+      advance ||
+      item.source !== active?.source ||
+      item.group !== active?.group ||
+      currentVideo()?.ended
+    ) {
+      unavailable.value = false
       active = item
       transport.play(item.source)
     }
   }
   function prepareFollowing() {
-    const current = [first.value, second.value].find((el) => el?.dataset.current === 'true')
-    const following = next(true)
-    if (!current || !following) return
-    current.loop = following.source === active?.source
+    const current = currentVideo()
+    if (!current) return
+    const queued = queuedClip()
+    if (queued === null) {
+      current.loop = false
+      return
+    }
+    const following = queued ?? next(true)
+    if (!following) return
+    // 透明视频原生循环会让当前解码器回跳，短暂丢失可供口型合成的画面。
+    // 播报时让另一台解码器预先停在首帧，收到 ended 后原子切换。
+    current.loop = !props.bufferLoops && following.source === active?.source
     if (!current.loop) transport?.preload(following.source)
   }
-  watch(clips, prepareFollowing)
+  watch(clips, (nextClips) => {
+    // A new preview resolution can change clip URLs without changing the
+    // interaction. Keep the outgoing decoder visible until its replacement commits.
+    const current = active?.source
+    if (!current || !Object.values(nextClips).some((urls) => urls?.includes(current))) play()
+    else prepareFollowing()
+  })
+  watch(
+    () => props.replaySource,
+    () => play()
+  )
   // Neutral poses can hand over at the first decoded frame of the new state.
   // A running speaking gesture finishes its return before handing back to idle.
   watch(
@@ -92,15 +142,28 @@
       if (nextState === 'listening' || before !== 'speaking') play()
     }
   )
-  watch([() => props.group, () => props.plannedGroup], () => (active ? prepareFollowing() : play()))
+  watch(
+    [
+      () => props.group,
+      () => props.plannedGroup,
+      () => props.bufferLoops,
+      () => props.replayNextSource
+    ],
+    () => (active ? prepareFollowing() : play())
+  )
   onMounted(() => {
     if (!first.value || !second.value) return
     transport = createVideoTransport([first.value, second.value], {
       ready() {
         visible.value = true
+        emit('current', currentVideo())
         prepareFollowing()
       },
-      ended: () => play(true),
+      ended() {
+        // 回播以原声为准。若片尾略早于切换点，保留末帧和已解码的下一段，
+        // 由 replaySource 变化接管，避免在两帧之间重新播放上一段。
+        if (queuedClip() === undefined) play(true)
+      },
       error() {
         if (active) failed.add(active.source)
         play()
@@ -108,11 +171,15 @@
     })
     play()
   })
-  onBeforeUnmount(() => transport?.dispose())
+  onBeforeUnmount(() => {
+    emit('current', undefined)
+    transport?.dispose()
+  })
 </script>
 <template>
   <div class="guide-motion-player" role="img" :aria-label="guide.name">
     <img v-if="!visible && guide.avatar" class="selected-portrait" :src="guide.avatar" alt="" />
+    <slot v-else-if="unavailable" name="unavailable" />
     <video ref="first" class="guide-decoder" preload="auto" muted playsinline aria-hidden="true" />
     <video ref="second" class="guide-decoder" preload="auto" muted playsinline aria-hidden="true" />
   </div>

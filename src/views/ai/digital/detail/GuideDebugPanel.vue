@@ -11,17 +11,67 @@
       @error="previewStatus = 'failed'"
     />
     <div v-if="previewStatus !== 'ready'" class="preview-status" role="status">
-      <div v-if="displayTurn" class="fallback-transcript">
-        <strong>{{ displayTurn.question }}</strong
-        ><p>{{ displayTurn.reply }}</p>
-      </div>
-      <template v-else>{{
+      {{
         previewStatus === 'failed' ? uiText('一体机预览加载失败') : uiText('正在加载一体机预览…')
-      }}</template>
+      }}
       <ElButton v-if="previewStatus === 'failed'" @click="loadPreview">{{
         uiText('重新加载预览')
       }}</ElButton>
     </div>
+    <aside
+      v-if="guideId === 'zhi-jin' && previewStatus === 'ready' && hasActions"
+      ref="lipControls"
+      class="lip-controls"
+      aria-label="OpenLipSync"
+    >
+      <div class="lip-toolbar">
+        <span class="lip-title" :data-state="driverState" :title="driverHint">
+          OpenLipSync
+          <b v-if="rendererVersion || driverVersion">v{{ rendererVersion || driverVersion }}</b>
+        </span>
+        <select
+          v-if="motion?.speaking?.length && motion?.idle?.length"
+          v-model="speechMotion"
+          :aria-label="uiText('播报动作')"
+        >
+          <option value="auto">{{ uiText('自动动作') }}</option>
+          <option value="speaking">{{ uiText('抬手讲解') }}</option>
+          <option value="idle">{{ uiText('自然站立') }}</option>
+        </select>
+        <select v-model="lipQuality" :aria-label="uiText('口型合成方案')">
+          <option value="basic">{{ uiText('唇部形变') }}</option>
+          <option value="balanced">{{ uiText('素材融合') }}</option>
+          <option value="detail">{{ uiText('精细渲染') }}</option>
+        </select>
+        <button type="button" :aria-pressed="inspectMouth" @click="inspectMouth = !inspectMouth">
+          {{ uiText('嘴部对比') }}
+        </button>
+      </div>
+      <dl class="lip-rates">
+        <div :title="uiText('每秒成功绘制的合成画面数')">
+          <dt>{{ uiText('绘制 FPS') }}</dt>
+          <dd data-rate="render">{{ rates.render }}</dd>
+        </div>
+        <div :title="uiText('每秒绘制的不同口型采样帧数')">
+          <dt>{{ uiText('口型采样 FPS') }}</dt>
+          <dd data-rate="sample">{{ rates.sample }}</dd>
+        </div>
+        <div :title="uiText('从发起问答或重播到首次可见开口，包含等待时间')">
+          <dt>{{ uiText('首次开口') }}</dt>
+          <dd data-rate="first">{{ rates.first }}</dd>
+        </div>
+      </dl>
+      <small
+        v-if="driverVersion && rendererVersion && driverVersion !== rendererVersion"
+        role="status"
+        >{{
+          uiText('渲染器 v{0} 与服务端驱动 v{1} 版本不一致', rendererVersion, driverVersion)
+        }}</small
+      >
+      <small v-if="mouthError || rendererError || driverState === 'fallback'" role="status">{{
+        uiText('口型提示 · {0}', uiText(rendererError || mouthError) || driverHint)
+      }}</small>
+    </aside>
     <GuideInteractionSettings
       edit-narration
       :visit-version="visitVersion"
@@ -33,24 +83,6 @@
       }"
       @action="settingsAction"
     >
-      <label
-        v-if="guideId === 'zhi-jin' && motion?.speaking?.length && motion?.idle?.length"
-        class="debug-motion-choice"
-        >{{ uiText('播报动作') }}
-        <select v-model="speechMotion"
-          ><option value="auto">{{ uiText('随回答内容切换') }}</option
-          ><option value="speaking">{{ uiText('抬手讲解') }}</option
-          ><option value="idle">{{ uiText('自然站立') }}</option></select
-        >
-      </label>
-      <label v-if="guideId === 'zhi-jin'" class="debug-motion-choice">
-        {{ uiText('调试口型权重') }}
-        <select v-model="mouthWeights" :disabled="phase !== 'idle' || streaming || !!capture">
-          <option value="tuned">{{ uiText('十图微调（默认）') }}</option>
-          <option value="original">{{ uiText('原始权重') }}</option>
-        </select>
-      </label>
-      <small v-if="mouthError" role="status">{{ uiText('口型提示 · {0}', mouthError) }}</small>
       <div v-if="(liveNotice && capture) || diagnostic" class="turn-status">
         <small v-if="liveNotice && capture">{{ liveNotice }}</small>
         <details v-if="diagnostic" class="diagnostic">
@@ -105,9 +137,10 @@
 
 <script setup lang="ts">
   import { uiText } from '@/locales/labels'
+  import { useResizeObserver } from '@vueuse/core'
   import { apiServerRequest } from '@/api/auth'
   import { cachedDebugSpeechUrl } from '@/api/guide-debug'
-  import { ayangMouthApi, useAyangMouth } from './use-ayang-mouth'
+  import { useAyangMouth } from './use-ayang-mouth'
   import { debugVisitScope } from './debug-visit-directory'
   import { noteCaption, type LiveTurnClock } from '@/guide-sdk/turnTimeline'
   import DebugTurnDetail from './DebugTurnDetail.vue'
@@ -131,33 +164,68 @@
   import { captureDebugVoice, recognitionCopy, validatedRecording } from './debug-recording'
   import { openDebugAsr } from './debug-live-asr'
 
-  const props = defineProps<{ guideId: string; portrait: string }>()
-  const mouthWeights = ref<'original' | 'tuned'>('tuned')
+  const props = defineProps<{ guideId: string }>()
+  const lipQuality = ref<'basic' | 'balanced' | 'detail'>('balanced')
+  const rendererError = ref('')
+  const rendererVersion = ref('')
+  const emptyRates = () => ({ render: '—', sample: '—', first: '—' })
+  const rates = ref(emptyRates())
+  const fps = (n: number) => (Number.isFinite(n) && n >= 0 ? n.toFixed(1) : '—')
+  const openingTime = (ms: number) =>
+    !Number.isFinite(ms) || ms < 0
+      ? '—'
+      : ms < 1000
+        ? Math.round(ms) + ' ms'
+        : (ms / 1000).toFixed(2) + ' s'
+  const inspectMouth = ref(false)
+  const comparisonLabels = computed(() => [
+    uiText('原动作'),
+    uiText('合成预览'),
+    uiText('口型同帧对比')
+  ])
   const frame = ref<HTMLIFrameElement>()
+  const lipControls = ref<HTMLElement>()
+  const comparisonBottom = ref(128)
+  useResizeObserver([lipControls, frame], () => {
+    if (!lipControls.value || !frame.value) return
+    comparisonBottom.value =
+      Math.ceil(
+        frame.value.getBoundingClientRect().bottom - lipControls.value.getBoundingClientRect().top
+      ) + 8
+  })
   const {
     animation: mouth,
     error: mouthError,
-    painted
+    preheat,
+    state: driverState,
+    driverVersion,
+    painted,
+    sync: syncMouth
   } = useAyangMouth(
-    (value) => {
+    (message) => {
+      if (props.guideId !== 'zhi-jin') return
       frame.value?.contentWindow?.postMessage(
         {
-          type: 'museum-guide-mouth',
-          value,
+          type: 'museum-guide-mouth-v1',
+          ...message,
           clock: recordingClock(),
+          startedAt: speechStartedAt(),
           turnId: displayTurn.value?.turnId
         },
         location.origin
       )
     },
     (key, at) => noteMouth(key, at),
-    () => {
-      const video = frame.value?.contentDocument?.querySelector<HTMLVideoElement>(
-        'video[data-current="true"]'
-      )
-      return video?.currentSrc.includes('a-yang-explain-01') ? 'speaking' : 'idle'
-    },
-    () => mouthWeights.value
+    () => playbackLocale.value
+  )
+  const driverHint = computed(() =>
+    uiText(
+      driverState.value === 'ready'
+        ? '三维口型驱动已就绪'
+        : driverState.value === 'warming'
+          ? '正在准备三维口型驱动'
+          : '口型服务暂不可用，播放时将尝试从音频估算开口'
+    )
   )
   const user = useUserStore()
   const router = useRouter()
@@ -173,6 +241,7 @@
     noteMouth,
     liveMetrics,
     recordingClock,
+    speechStartedAt,
     canResume,
     visitVersion,
     turns,
@@ -236,6 +305,16 @@
   const replyLocale = computed(
     () => guideReplyLanguages.find((lang) => lang.value === replyLanguage.value)!.locale
   )
+  // A resumed recording keeps the original pronunciation even if the operator
+  // has since selected a different language for the next question.
+  const playbackLocale = computed(() => {
+    const trace = current.value?.trace
+    const saved = trace?.answerLanguage || trace?.language
+    return (
+      guideReplyLanguages.find((item) => item.locale === saved || item.value === saved)?.locale ??
+      replyLocale.value
+    )
+  })
   const errorScripts = shallowRef<DebugErrorScript[]>([])
   let scriptRequest = 0
   async function loadErrorScripts() {
@@ -687,11 +766,32 @@
     await resumeVisitor(code)
     clearDrafts()
   }
-  const previewUrl = import.meta.env.BASE_URL + 'client-preview/index.html'
+  const previewUrl = import.meta.env.BASE_URL + 'client-preview/index.html?driver=openlipsync-3'
   const previewStatus = ref<'loading' | 'ready' | 'failed'>('loading'),
     attempt = ref(0)
   let readyTimer: number | undefined
   const motion = shallowRef<Awaited<ReturnType<typeof actionPlaylist>>>()
+  const hasActions = computed(
+    () => motion.value && Object.values(motion.value).some((urls) => urls.length)
+  )
+  // The expanded inspector can cover the whole video on a small stage. Fold
+  // once when entering a compact preview, leaving the toggle usable at all times.
+  const compactPreview = computed(
+    () =>
+      props.guideId === 'zhi-jin' &&
+      hasActions.value &&
+      available.width.value > 0 &&
+      available.width.value < 1040
+  )
+  watch(
+    [compactPreview, inspectMouth, () => phase.value === 'playing'],
+    ([compact, inspecting, speaking]) => {
+      const el = controls.value
+      if (!el || !compact || (!inspecting && !speaking)) return
+      if (el.querySelector('textarea:focus, input:focus, [contenteditable]:focus')) return
+      el.open = false
+    }
+  )
   const peaks = shallowRef<ReturnType<typeof actionPeaks>>()
   const speechMotion = ref<'auto' | 'speaking' | 'idle'>('auto')
   function releaseMotion(value = motion.value) {
@@ -702,6 +802,9 @@
   let disposed = false
   let inactive = false
   function loadPreview() {
+    rates.value = emptyRates()
+    rendererVersion.value = ''
+    rendererError.value = ''
     previewStatus.value = 'loading'
     attempt.value++
     window.clearTimeout(readyTimer)
@@ -724,7 +827,7 @@
         mediaBase: new URL(apiServerRequest.getUri({ url: '/' }), document.baseURI).href,
         visitVersion: visitVersion.value,
         mode: mode.value,
-        replyLocale: replyLocale.value,
+        replyLocale: playbackLocale.value,
         turn: displayTurn.value ? JSON.parse(JSON.stringify(displayTurn.value)) : undefined,
         audio: current.value?.audioReady ? cachedDebugSpeechUrl(current.value.turnId) : '',
         notice: visibleError.value || '',
@@ -734,11 +837,13 @@
         volume: volume.value,
         spoken: spoken.value,
         speechMotion: speechMotion.value,
+        lipQuality: lipQuality.value,
+        inspectMouth: inspectMouth.value,
+        comparisonLabels: comparisonLabels.value,
+        comparisonBottom: comparisonBottom.value,
         guide: {
           id: guide.value.id,
           name: guide.value.name,
-          avatar: props.portrait ? new URL(props.portrait, document.baseURI).href : '',
-          video: motion.value?.idle[0],
           motionPeaks: peaks.value,
           motion: motion.value
         }
@@ -749,14 +854,25 @@
   function previewMessage(event: MessageEvent) {
     if (inactive || event.origin !== location.origin || event.source !== frame.value?.contentWindow)
       return
+    if (event.data?.type === 'museum-openlipsync-meter') {
+      const { renderFps, sampleFps, firstMs } = event.data
+      rates.value = { render: fps(renderFps), sample: fps(sampleFps), first: openingTime(firstMs) }
+      return
+    }
+    if (event.data?.type === 'museum-openlipsync-status') {
+      rendererVersion.value = event.data.engineVersion || ''
+      rendererError.value = event.data.error || ''
+      return
+    }
     if (event.data?.type === 'museum-mouth-painted') {
-      painted(event.data.run, event.data.at)
+      if (event.data.turnId === displayTurn.value?.turnId) painted(event.data.run, event.data.at)
       return
     }
     if (event.data?.type === 'museum-guide-preview-ready') {
       clearTimeout(readyTimer)
       previewStatus.value = 'ready'
       syncPreview()
+      if (props.guideId === 'zhi-jin') syncMouth()
       return
     }
     if (event.data?.type !== 'museum-guide-preview-action') return
@@ -816,15 +932,18 @@
     [
       mode,
       visitVersion,
-      replyLocale,
+      playbackLocale,
       displayTurn,
       visibleError,
       phase,
       recording,
       liveText,
       () => guide.value?.name,
-      () => props.portrait,
       speechMotion,
+      lipQuality,
+      inspectMouth,
+      comparisonLabels,
+      comparisonBottom,
       motion
     ],
     syncPreview
@@ -853,8 +972,7 @@
       controls.value.open = false
     window.addEventListener('message', previewMessage)
     loadPreview()
-    if (props.guideId === 'zhi-jin')
-      void apiServerRequest.post(ayangMouthApi + 'status').catch(() => {})
+    if (props.guideId === 'zhi-jin') void preheat()
     void restore()
     const groups = await accessActionGroups(props.guideId).catch(() => [])
     if (disposed) return
@@ -876,6 +994,7 @@
   onActivated(() => {
     if (inactive) {
       inactive = false
+      if (props.guideId === 'zhi-jin') void preheat()
       void restore()
     }
   })
@@ -928,12 +1047,6 @@
     width: 100%;
     height: 34px;
     margin-top: 6px;
-  }
-
-  .fallback-transcript {
-    width: min(50%, 520px);
-    padding: 14px;
-    background: var(--el-bg-color);
   }
 
   .preview-stage {
@@ -1006,19 +1119,154 @@
 </style>
 
 <style scoped>
-  .debug-motion-choice {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    justify-content: space-between;
+  .lip-controls {
+    position: absolute;
+    bottom: var(--panel-inset);
+    left: var(--panel-inset);
+    z-index: 2;
+    max-width: calc(100% - 2 * var(--panel-inset));
+    font:
+      500 clamp(11px, 1.06cqw, 14px) / 1.4 system-ui,
+      sans-serif;
+    color: var(--el-text-color-primary, #203046);
+    background: var(--el-bg-color, #fff);
+    border: 1px solid var(--el-border-color-lighter, #dfe7ed);
+    border-radius: 12px;
+    box-shadow: 0 6px 20px #273c581a;
   }
 
-  .debug-motion-choice select {
-    padding: 4px 8px;
+  .lip-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    padding: 6px;
+  }
+
+  .lip-title {
+    padding-inline: 6px;
+    font-weight: 650;
+    letter-spacing: -0.025em;
+  }
+
+  .lip-title b {
+    font:
+      600 0.93em/1.4 ui-monospace,
+      monospace;
+    color: var(--el-color-primary, #3070cc);
+    letter-spacing: normal;
+  }
+
+  .lip-rates {
+    display: grid;
+    grid-template-columns: 1fr 1.24fr 1fr;
+    padding: 7px 0;
+    margin: 0 10px;
+    border-top: 1px solid var(--el-border-color-lighter, #dfe7ed);
+  }
+
+  .lip-rates div {
+    padding-inline: clamp(4px, 1.1cqw, 14px);
+  }
+
+  .lip-rates div:first-child {
+    padding-inline-start: 2px;
+  }
+
+  .lip-rates div + div {
+    border-inline-start: 1px solid var(--el-border-color-lighter, #dfe7ed);
+  }
+
+  .lip-rates dt {
+    font-size: 0.93em;
+    color: var(--el-text-color-regular, #53637a);
+  }
+
+  .lip-rates dd {
+    margin: 2px 0 0;
+    font:
+      650 1.04em/1.3 ui-monospace,
+      monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lip-rates [data-rate='first'] {
+    color: var(--el-color-primary, #3070cc);
+  }
+
+  .lip-title::before {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-inline-end: 6px;
+    vertical-align: 0.12em;
+    content: '';
+    background: var(--el-text-color-placeholder, #adb5c2);
+    border-radius: 50%;
+  }
+
+  .lip-title[data-state='ready']::before {
+    background: var(--el-color-success, #2a996e);
+  }
+
+  .lip-title[data-state='fallback']::before {
+    background: var(--el-color-warning, #c98627);
+  }
+
+  .lip-controls :is(select, button) {
+    height: 30px;
+    padding: 0 6px;
     font: inherit;
     color: inherit;
-    background: white;
-    border: 1px solid #dbe0eb;
-    border-radius: 6px;
+    cursor: pointer;
+    background: var(--el-fill-color-light, #f3f6f9);
+    border: 1px solid transparent;
+    border-radius: 7px;
+  }
+
+  .lip-controls button[aria-pressed='true'],
+  .lip-controls :is(button, select):hover {
+    color: var(--el-color-primary, #3070cc);
+    background: var(--el-color-primary-light-9, #ebf4ff);
+    border-color: var(--el-color-primary-light-7, #b8d6ff);
+  }
+
+  .lip-controls small {
+    display: block;
+    max-width: 24em;
+    padding: 0 10px 8px;
+    font-size: 12px;
+    color: var(--el-color-warning-dark-2, #a76411);
+  }
+
+  @container kiosk-stage (max-width: 960px) {
+    .lip-toolbar {
+      gap: 3px;
+    }
+
+    .lip-title {
+      padding-inline: 3px;
+    }
+  }
+
+  @container kiosk-stage (max-width: 560px) {
+    .lip-title {
+      flex-basis: 100%;
+    }
+
+    .lip-rates {
+      padding-block: 4px;
+      margin-inline: 6px;
+    }
+
+    .lip-toolbar {
+      gap: 3px;
+      padding: 3px;
+    }
+
+    .lip-controls :is(select, button) {
+      height: 24px;
+      padding: 0 2px;
+    }
   }
 </style>

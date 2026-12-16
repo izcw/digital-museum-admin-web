@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { testTone } from './guide-audio.mjs'
 
 /** Exercise the SDK built from the device homepage in an actual scaled iframe. */
 export async function verifyGuideStage(browser, origin) {
@@ -109,9 +110,16 @@ export async function verifyGuideStage(browser, origin) {
       await frame.getByRole('toolbar').waitFor()
     }
     await select('灯体中空')
-    await frame.getByRole('button', { name: '标记', exact: true }).click()
-    await frame.getByRole('menuitem', { name: '蓝色标记' }).click()
-    assert.equal(await frame.locator('.text-selection-mark--blue').innerText(), '灯体中空')
+    // Kiosk builds default to the visitor toolbar. Retain coverage for the extended SDK too.
+    const toolbar = frame.getByRole('toolbar')
+    const extended = (await toolbar.getByRole('button', { name: '标记', exact: true }).count()) > 0
+    if (extended) {
+      await frame.getByRole('button', { name: '标记', exact: true }).click()
+      await frame.getByRole('menuitem', { name: '蓝色标记' }).click()
+      assert.equal(await frame.locator('.text-selection-mark--blue').innerText(), '灯体中空')
+    } else {
+      assert.deepEqual(await toolbar.getByRole('button').allTextContents(), ['反馈'])
+    }
     state.turn.reply += '铜袖连接着灯罩。'
     await sync()
     await frame
@@ -119,18 +127,24 @@ export async function verifyGuideStage(browser, origin) {
       .filter({ hasText: '铜袖连接着灯罩。' })
       .first()
       .waitFor()
-    assert.equal(await frame.locator('.text-selection-mark--blue').innerText(), '灯体中空')
-    await select('铜袖')
-    await frame.getByRole('button', { name: '追问' }).click()
-    await page.waitForFunction(() =>
-      window.events.some((e) => e.action === 'compose' && e.text.includes('铜袖'))
-    )
+    if (extended) {
+      assert.equal(await frame.locator('.text-selection-mark--blue').innerText(), '灯体中空')
+      await select('铜袖')
+      await frame.getByRole('button', { name: '追问' }).click()
+      await page.waitForFunction(() =>
+        window.events.some((e) => e.action === 'compose' && e.text.includes('铜袖'))
+      )
+    }
     assert.equal(await frame.locator('.memory-controls, .launcher').count(), 0)
     state.phase = 'idle'
     await sync()
     await select('铜袖')
-    await frame.getByRole('button', { name: '更多' }).click()
-    await frame.getByRole('menuitem', { name: '反馈与举报' }).click()
+    if (extended) {
+      await frame.getByRole('button', { name: '更多' }).click()
+      await frame.getByRole('menuitem', { name: '反馈与举报' }).click()
+    } else {
+      await toolbar.getByRole('button', { name: '反馈', exact: true }).click()
+    }
     await frame.getByPlaceholder('请说明这段回答的问题').fill('请补充灯罩的出处')
     await frame.getByRole('button', { name: '提交反馈' }).click()
     await page.waitForFunction(() =>
@@ -147,7 +161,7 @@ export async function verifyGuideStage(browser, origin) {
       )
     )
     await frame.getByRole('status').filter({ hasText: '反馈已保存' }).waitFor()
-    // The final citation cuts through a previously marked streamed span.
+    // The final citation cuts through previously selected streamed text.
     state.turn.sources = [
       {
         cited: true,
@@ -167,7 +181,8 @@ export async function verifyGuideStage(browser, origin) {
     await sync()
     const citation = frame.getByRole('button', { name: '灯体中空', exact: true })
     await citation.click()
-    assert.equal(await frame.locator('.text-selection-mark--blue').innerText(), '灯体中空')
+    if (extended)
+      assert.equal(await frame.locator('.text-selection-mark--blue').innerText(), '灯体中空')
     const popover = frame.locator('.text-citation-popover')
     assert.deepEqual(await popover.locator('.media-source').allTextContents(), [
       '引用来源：「知识库」 · 《金属类》',
@@ -280,12 +295,263 @@ export async function verifyGuideStage(browser, origin) {
       .waitFor()
     assert.equal(await frame.locator('.text-selection-mark--blue').count(), 0)
     console.log(
-      'Verified shared stage selection, streaming continuation and replacement, follow-up and acknowledged feedback.'
+      'Verified shared stage selection, streaming continuation and replacement, and acknowledged feedback.'
     )
     await verifyGuideMotion(page, frame, state, sync)
+    await verifyResizedReplay(page, frame, state, sync)
+    await verifyQueuedReplay(page, frame, state, sync, origin)
   } finally {
     await page.close()
   }
+}
+
+async function verifyResizedReplay(page, frame, state, sync) {
+  const clip = '/digital-human/actions/a-yang-idle-01.webm'
+  const turnId = 'resized-replay'
+  const seconds = 6
+  const renders = []
+  await page.route('**/fixture-answer.wav', (route) =>
+    route.fulfill({ contentType: 'audio/wav', body: testTone(seconds) })
+  )
+  await page.route('**/ai-debug/guides/zhi-jin/mouth/*', (route) => {
+    if (route.request().url().endsWith('/render')) renders.push(route.request().url())
+    return route.fulfill({ status: 204 })
+  })
+  state.guide = {
+    id: 'zhi-jin',
+    name: '阿央',
+    avatar: '/digital-human/a-yang.png',
+    motion: { idle: [clip] }
+  }
+  state.turn = { turnId, question: '介绍一下。', reply: '这里是展厅。', instant: true }
+  state.audio = '/fixture-answer.wav'
+  state.phase = 'idle'
+  state.recording = false
+  await sync()
+  await frame.locator('video[data-current=true][src*="/preview/compact/"]').waitFor()
+  // Record the actual compact URL. A late "hide" message must not blank a
+  // subsequently completed clip when its original audio is played back.
+  await page.evaluate(
+    async ({ turnId, seconds }) => {
+      const res = await fetch('/digital-human/openlipsync/a-yang-idle-01.webm.json')
+      const {
+        neutral,
+        frames: [pose]
+      } = await res.json()
+      const send = (event) =>
+        frames[0].postMessage(
+          {
+            type: 'museum-guide-mouth-v1',
+            run: 1,
+            turnId,
+            ...event
+          },
+          location.origin
+        )
+      send({ kind: 'reset' })
+      send({ kind: 'track', segment: 0, packet: { version: 1, neutral } })
+      send({ kind: 'sample', clock: 0, value: { segment: 0, timeMs: 0 } })
+      send({ kind: 'sample', clock: 0.04 })
+      send({
+        kind: 'track',
+        segment: 0,
+        packet: {
+          startMs: 0,
+          stepMs: 20,
+          frames: Array(seconds * 50).fill(pose)
+        }
+      })
+    },
+    { turnId, seconds }
+  )
+  await page.setViewportSize({ width: 3200, height: 1800 })
+  await frame.locator('video[data-current=true][src$="/preview/a-yang-idle-01.webm"]').waitFor()
+  const stage = frame.locator('.digital-human-stage')
+  await stage.evaluate((el) => {
+    // One action decoder or its full-frame composite must own every paint.
+    // Shape photos are not a valid animation source even while loading.
+    const skipLoaded = (event) => {
+      if (event.target.matches('video.guide-decoder')) event.stopImmediatePropagation()
+    }
+    el.addEventListener('loadeddata', skipLoaded, true)
+    let invalid
+    let raf
+    const sample = () => {
+      const layers = [
+        ...el.querySelectorAll('.selected-portrait,.guide-decoder,.mouth-overlay')
+      ].filter((node) => {
+        const style = getComputedStyle(node)
+        return (
+          style.visibility === 'visible' && style.display !== 'none' && Number(style.opacity) > 0
+        )
+      })
+      if (layers.length !== 1 || el.querySelector('img.selected-portrait,video[poster]'))
+        invalid ??= layers.map((node) => node.className)
+      raf = requestAnimationFrame(sample)
+    }
+    sample()
+    window.stopCheckingLayers = () => {
+      el.removeEventListener('loadeddata', skipLoaded, true)
+      cancelAnimationFrame(raf)
+      return invalid
+    }
+  })
+  await frame.getByRole('button', { name: '重新播报整段回答' }).click()
+  const video = frame.locator('.is-replaying video[data-current=true]')
+  const check = async (compact) => {
+    await page.waitForFunction(
+      (compact) => {
+        const el = frames[0].document.querySelector('.is-replaying video[data-current=true]')
+        return (
+          el &&
+          el.dataset.current === 'true' &&
+          el.currentSrc.includes('/compact/') === compact &&
+          !el.paused &&
+          !el.seeking &&
+          el.readyState >= 2 &&
+          el.currentTime > 0.15
+        )
+      },
+      compact,
+      { timeout: 5000 }
+    )
+    const sizes = await video.evaluate((el) => ({
+      fit: getComputedStyle(el).objectFit,
+      intrinsic: el.videoWidth / el.videoHeight,
+      displayed: el.clientWidth / el.clientHeight,
+      poster: el.poster
+    }))
+    assert.equal(sizes.fit, 'contain')
+    assert.ok(Math.abs(sizes.intrinsic - sizes.displayed) < 0.001)
+    assert.equal(sizes.poster, '', 'a full-stage portrait must not be drawn into a cropped video')
+    assert.equal(await frame.locator('img.selected-portrait').count(), 0)
+  }
+  await check(false)
+  await frame.locator('canvas.mouth-overlay').waitFor({ state: 'visible', timeout: 4500 })
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await check(true)
+  // The recorded idle pose cannot bring a removed clip back to the stage.
+  const explain = '/digital-human/actions/a-yang-explain-01.webm'
+  state.guide.motion = { speaking: [explain] }
+  await sync()
+  await frame
+    .locator('.is-replaying video[data-current=true][src$="a-yang-explain-01.webm"]')
+    .waitFor()
+  assert.equal(await frame.locator('.guide-decoder').count(), 2)
+  assert.equal(
+    await stage.evaluate(() => window.stopCheckingLayers()),
+    undefined,
+    'exactly one action video or composited actor must be visible per frame'
+  )
+  assert.deepEqual(renders, [], 'a complete track replays locally')
+  console.log(
+    'Verified single-layer replay, action removal, native proportions and uninterrupted lip timeline.'
+  )
+}
+
+async function verifyQueuedReplay(page, frame, state, sync, origin) {
+  const seconds = 12
+  const turnId = 'queued-replay'
+  const first = origin + '/digital-human/actions/preview/a-yang-explain-01.webm'
+  const second = origin + '/guide-runtime/assets/' + 'e'.repeat(64)
+  const idle = origin + '/digital-human/actions/preview/a-yang-idle-01.webm'
+  const calibration = '/digital-human/openlipsync/a-yang-idle-01.webm.json'
+  const track = await (await page.request.get(origin + calibration)).json()
+  let registered = false
+  await page.route(second, (route) => route.continue({ url: idle }))
+  await page.route(second + '/mouth-track?openlipsync=1', (route) => {
+    registered = true
+    return route.fulfill({ json: { status: 'ready', track } })
+  })
+  await page.route('**/queued-answer.wav', (route) =>
+    route.fulfill({ contentType: 'audio/wav', body: testTone(seconds) })
+  )
+  await page.evaluate(
+    async ({ turnId, seconds, first, second, calibration }) => {
+      const { neutral, frames } = await (await fetch(calibration)).json()
+      const times = Array.from({ length: seconds * 50 }, (_, i) => i * 20)
+      const record = {
+        version: 1,
+        tracks: [{ times, frames: times.map(() => frames[0]), neutral }],
+        lips: [{ t: 0, v: { timeMs: 0, segment: 0 } }],
+        poses: [
+          { url: first, t: 0, pos: 0 },
+          { url: first, t: 0.6, pos: 0.6 },
+          { url: second, t: 5.06, pos: 0.01 },
+          { url: second, t: 10.1, pos: 0 }
+        ]
+      }
+      await new Promise((resolve, reject) => {
+        const req = indexedDB.open('museum-debug-performance', 1)
+        req.onupgradeneeded = () => req.result.createObjectStore('turns')
+        req.onerror = () => reject(req.error)
+        req.onsuccess = () => {
+          const tx = req.result.transaction('turns', 'readwrite')
+          tx.objectStore('turns').put(record, turnId)
+          tx.oncomplete = resolve
+          tx.onabort = () => reject(tx.error)
+          req.result.close()
+        }
+      })
+    },
+    { turnId, seconds, first, second, calibration }
+  )
+  state.guide.motion = { idle: [idle], speaking: [first, second] }
+  state.turn = { turnId, question: '欢迎。', reply: '先讲解，再演示。', instant: true }
+  state.audio = '/queued-answer.wav'
+  await sync()
+  await frame.locator('video[data-current=true][src$="a-yang-idle-01.webm"]').waitFor()
+  await frame.getByRole('button', { name: '重新播报整段回答' }).click()
+  await page.waitForFunction(
+    ([first, second]) => {
+      const players = frames[0].document.querySelectorAll('.is-replaying video.guide-decoder')
+      const active = Array.from(players).find((v) => v.dataset.current === 'true')
+      const standby = Array.from(players).find((v) => v !== active)
+      return (
+        active?.src === first &&
+        !active.loop &&
+        standby?.src === second &&
+        standby.paused &&
+        standby.readyState >= 2
+      )
+    },
+    [first, second],
+    { timeout: 5000 }
+  )
+  assert.ok(registered, 'the next gesture needs its mouth calibration before the handoff')
+  const stage = frame.locator('.guide-motion-player')
+  const joins = await stage.evaluate((el) => {
+    const videos = Array.from(el.querySelectorAll('video'))
+    const current = () => videos.find((v) => v.dataset.current === 'true')
+    const events = []
+    let owner = current()
+    const seek = (event) => {
+      if (current() === event.target) events.push('visible seek')
+    }
+    el.addEventListener('seeking', seek, true)
+    return new Promise((resolve) => {
+      const observer = new MutationObserver(() => {
+        const next = current()
+        if (owner === next) return
+        owner = next
+        events.push([next?.src, next?.readyState >= 2, next?.seeking])
+        if (events.length >= 2) finish()
+      })
+      function finish() {
+        clearTimeout(timeout)
+        observer.disconnect()
+        el.removeEventListener('seeking', seek, true)
+        resolve(events)
+      }
+      const timeout = setTimeout(finish, 14000)
+      observer.observe(el, { subtree: true, attributes: true, attributeFilter: ['data-current'] })
+    })
+  })
+  assert.deepEqual(joins, [
+    [second, true, false],
+    [second, true, false]
+  ])
+  console.log('Verified recorded gesture preloading and a full loop without visible seeks.')
 }
 
 async function verifyGuideMotion(page, frame, state, sync) {
@@ -351,19 +617,11 @@ async function verifyGuideMotion(page, frame, state, sync) {
   state.guide.video = url('legacy')
   state.guide.motion = { idle: [broken] }
   await sync()
-  await decoded('legacy')
-  delete state.guide.motion
+  await frame.getByText(/动作视频加载失败/).waitFor()
+  assert.equal(await frame.locator('img.selected-portrait,video[data-current=true]').count(), 0)
+  state.guide.motion = {}
   await sync()
-  await decoded('legacy')
-  state.guide.video = ''
-  state.guide.motion = { idle: [broken] }
-  await sync()
-  await frame
-    .locator('.guide-motion-player video[data-current="false"]')
-    .first()
-    .waitFor({ state: 'attached' })
-  await frame.locator('.guide-motion-player .selected-portrait').waitFor()
-  console.log(
-    'Verified decoded idle, listening and speaking clips, ordered handoff, streaming continuity and portrait recovery.'
-  )
+  await frame.getByText(/请先在「动作」中添加视频/).waitFor()
+  assert.equal(await frame.locator('.guide-decoder,.selected-portrait,.mouth-overlay').count(), 0)
+  console.log('Verified ordered handoff, streaming continuity and video-only failure recovery.')
 }
