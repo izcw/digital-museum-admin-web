@@ -71,7 +71,6 @@
           uiText('新增设备')
         }}</ElButton>
       </template>
-      <ArtListSummary :items="overviewItems" />
       <ElAlert
         v-if="realtimeError"
         :title="realtimeError"
@@ -700,32 +699,6 @@
     )
   })
   const { page, pageSize, pagedRows: pagedDevices } = useListPagination(filteredDevices)
-  const overviewItems = computed(() => [
-    {
-      label: uiText('设备总数'),
-      value: devices.value.length,
-      icon: 'ri:device-line',
-      tone: 'primary'
-    },
-    {
-      label: uiText('在线设备'),
-      value: devices.value.filter((item) => item.onlineStatus === 'online').length,
-      icon: 'ri:wifi-line',
-      tone: 'success'
-    },
-    {
-      label: uiText('离线设备'),
-      value: devices.value.filter((item) => item.onlineStatus === 'offline').length,
-      icon: 'ri:wifi-off-line',
-      tone: 'danger'
-    },
-    {
-      label: uiText('未激活'),
-      value: devices.value.filter((item) => item.onlineStatus === 'unknown').length,
-      icon: 'ri:question-line',
-      tone: 'neutral'
-    }
-  ])
   const rules: FormRules = {
     deviceName: [{ required: true, message: uiText('请输入设备名称'), trigger: 'blur' }],
     deviceCode: [

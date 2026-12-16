@@ -1,4 +1,4 @@
-<!-- 统计不占用搜索栏。设备监控的统计项同时是状态筛选按钮。 -->
+<!-- 列表统计卡片，带 key 的统计项可用作筛选按钮。 -->
 <template>
   <div class="art-list-summary">
     <div class="summary-grid" :style="{ '--count': items.length }">

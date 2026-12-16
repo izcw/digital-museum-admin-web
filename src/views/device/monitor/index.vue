@@ -75,12 +75,6 @@
             <span class="muted">{{ refreshedAt || uiText('正在加载') }}</span>
           </template>
           <template #before>
-            <ArtListSummary
-              :aria-label="uiText('设备状态概览')"
-              :items="cards"
-              :active="activeState"
-              @select="selectState"
-            />
             <ElTabs
               v-model="activeState"
               class="art-list-tabs"
@@ -88,10 +82,10 @@
               @tab-change="page = 1"
             >
               <ElTabPane
-                v-for="card in cards"
-                :key="card.key"
-                :name="card.key"
-                :label="`${card.label} (${card.value})`"
+                v-for="tab in stateTabs"
+                :key="tab.key"
+                :name="tab.key"
+                :label="tab.label"
               />
             </ElTabs>
           </template>
@@ -322,49 +316,6 @@
           ])
         : h('span', { class: 'muted' }, '—')
   })
-  const cardDefinitions: {
-    key: StateFilter
-    label: string
-    hint: string
-    icon: string
-    tone: string
-  }[] = [
-    {
-      key: 'all',
-      label: uiText('全部设备'),
-      hint: uiText('已登记设备'),
-      icon: 'ri:device-line',
-      tone: 'primary'
-    },
-    {
-      key: 'online',
-      label: uiText('在线设备'),
-      hint: uiText('心跳连接正常'),
-      icon: 'ri:wifi-line',
-      tone: 'success'
-    },
-    {
-      key: 'offline',
-      label: uiText('离线设备'),
-      hint: uiText('超过 60 秒无上报'),
-      icon: 'ri:wifi-off-line',
-      tone: 'neutral'
-    },
-    {
-      key: 'attention',
-      label: uiText('资源异常'),
-      hint: uiText('需要关注运行指标'),
-      icon: 'ri:alert-line',
-      tone: 'warning'
-    },
-    {
-      key: 'unknown',
-      label: uiText('未激活'),
-      hint: uiText('等待首次连接'),
-      icon: 'ri:time-line',
-      tone: 'neutral'
-    }
-  ]
   function toMonitor(device: Device): MonitorDevice {
     const snapshot = device.telemetry
     const oneDecimal = (value: number | null) =>
@@ -419,19 +370,23 @@
     }
   }
   const monitorDevices = computed(() => devices.value.map(toMonitor))
-  const cards = computed(() =>
-    cardDefinitions.map((card) => ({
-      ...card,
-      unit: uiText('台'),
-      value: monitorDevices.value.filter(
-        (device) =>
-          card.key === 'all' ||
-          (card.key === 'attention'
-            ? device.state === 'online' && !!device.issue
-            : device.state === card.key)
-      ).length
-    }))
-  )
+  function matchesState(device: MonitorDevice, state: StateFilter) {
+    if (state === 'attention') return device.state === 'online' && !!device.issue
+    return state === 'all' || device.state === state
+  }
+  const stateTabs = computed(() => {
+    function tab(key: StateFilter, label: string) {
+      const count = monitorDevices.value.filter((device) => matchesState(device, key)).length
+      return { key, label: `${label} (${count})` }
+    }
+    return [
+      tab('all', uiText('全部设备')),
+      tab('online', uiText('在线设备')),
+      tab('offline', uiText('离线设备')),
+      tab('attention', uiText('资源异常')),
+      tab('unknown', uiText('未激活'))
+    ]
+  })
   const schools = computed(() => [...new Set(monitorDevices.value.map((device) => device.school))])
   const tags = computed(() => [...new Set(monitorDevices.value.flatMap((device) => device.tags))])
   const refreshedAt = ref(''),
@@ -556,10 +511,7 @@
   const filteredDevices = computed(() =>
     monitorDevices.value.filter(
       (device) =>
-        (activeState.value === 'all' ||
-          (activeState.value === 'attention'
-            ? device.state === 'online' && !!device.issue
-            : device.state === activeState.value)) &&
+        matchesState(device, activeState.value) &&
         (!applied.school || device.school === applied.school) &&
         (!applied.tag || device.tags.includes(applied.tag)) &&
         `${device.name} ${device.code} ${device.ip}`
@@ -576,10 +528,6 @@
     Object.assign(draft, { keyword: '', school: '', tag: '' })
     activeState.value = 'all'
     applySearch()
-  }
-  function selectState(state: StateFilter) {
-    activeState.value = state
-    page.value = 1
   }
   function openDetails(device: MonitorDevice) {
     void router.push({

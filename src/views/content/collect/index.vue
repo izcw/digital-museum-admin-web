@@ -3,6 +3,7 @@
     <ArtSearchBar
       :items="[
         { key: 'keyword', label: uiText('关键词') },
+        { key: 'category', label: uiText('分类') },
         { key: 'period', label: uiText('年代') },
         { key: 'museum', label: uiText('馆藏单位') },
         { key: 'model', label: uiText('资源') },
@@ -15,6 +16,21 @@
     >
       <template #keyword>
         <ElInput v-model="keyword" clearable :placeholder="uiText('搜索名称、编号、材质或描述')" />
+      </template>
+      <template #category>
+        <ElSelect
+          v-model="activeCategory"
+          :aria-label="uiText('藏品分类')"
+          :clearable="activeCategory !== '全部'"
+          value-on-clear="全部"
+        >
+          <ElOption
+            v-for="category in categories"
+            :key="category"
+            :label="category === '全部' ? uiText('全部分类') : uiText(category)"
+            :value="category"
+          />
+        </ElSelect>
       </template>
       <template #period>
         <ElSelect v-model="periodFilter" clearable :placeholder="uiText('全部年代')">
