@@ -64,6 +64,7 @@ declare namespace Api {
   namespace Auth {
     /** 登录参数 */
     interface LoginParams {
+      portal?: 'admin' | 'teacher'
       userName: string
       password: string
     }
@@ -96,6 +97,10 @@ declare namespace Api {
     /** 用户列表项 */
     interface UserListItem {
       id: number
+      schoolId: number | null
+      schoolName: string
+      realName: string
+      avatar?: string | null
       userName: string
       userGender: string
       nickName: string
@@ -110,7 +115,7 @@ declare namespace Api {
     /** 用户搜索参数 */
     type UserSearchParams = Partial<
       Pick<UserListItem, 'id' | 'userName' | 'userGender' | 'userPhone' | 'userEmail' | 'status'> &
-        Api.Common.CommonSearchParams
+        Api.Common.CommonSearchParams & { schoolId: number; roleCode: string }
     >
 
     /** 角色列表 */
@@ -118,6 +123,8 @@ declare namespace Api {
 
     /** 角色列表项 */
     interface RoleListItem {
+      builtIn: boolean
+      schoolScoped: boolean
       index: number
       roleId: number
       roleName: string

@@ -1,4 +1,5 @@
 import { recordStore } from '@/api/admin-data'
+import { apiServerRequest } from '@/api/auth'
 import { ref } from 'vue'
 
 export type NoticeType = 'system' | 'announcement' | 'warning' | 'update'
@@ -115,30 +116,50 @@ const catalog = recordStore<NoticeItem[]>('notices')
 const flags = recordStore<Record<string, boolean>>('readFlags')
 const initial = JSON.parse(JSON.stringify(notices.value))
 let account = ''
+let broadcasts: NoticeItem[] = []
 let readFlags: Record<string, boolean> = {}
 function applyFlags(rows: NoticeItem[]) {
-  notices.value = rows.map((n) => ({ ...n, unread: readFlags[n.id] ?? n.unread }))
+  notices.value = [...rows, ...broadcasts].map((n) => ({
+    ...n,
+    unread: readFlags[n.id] ?? n.unread
+  }))
 }
-export async function loadNotices(key: string, manage: boolean, refresh = false) {
+export async function loadNotices(
+  key: string,
+  manage: boolean,
+  refresh = false,
+  schoolScoped = false,
+  inbox = true
+) {
   if (account === key && !refresh) return
   if (account !== key) notices.value = []
-  const [rows, read] = await Promise.all([
+  const [rows, read, published] = await Promise.all([
     catalog.load(
-      manage ? initial : initial.filter((n: NoticeItem) => n.status === 'published'),
-      manage
+      schoolScoped
+        ? []
+        : manage
+          ? initial
+          : initial.filter((n: NoticeItem) => n.status === 'published'),
+      !schoolScoped && manage
     ),
-    flags.load({}, false)
+    flags.load({}, false),
+    schoolScoped && inbox
+      ? apiServerRequest.get<NoticeItem[]>('/admin-data/school-notices')
+      : undefined
   ])
+  broadcasts = published?.data ?? []
   readFlags = read
   applyFlags(rows)
   account = key
 }
 export async function saveNotices() {
   const previous = catalog.previous() ?? []
-  const rows = notices.value.map((n) => ({
-    ...n,
-    unread: previous.find((p) => p.id === n.id)?.unread
-  }))
+  const rows = notices.value
+    .filter((n) => n.id > 0)
+    .map((n) => ({
+      ...n,
+      unread: previous.find((p) => p.id === n.id)?.unread
+    }))
   try {
     await catalog.save(rows)
   } catch (error) {
@@ -157,7 +178,7 @@ export async function markNotices(items: NoticeItem[], unread: boolean) {
     await flags.save(readFlags)
   } catch (error) {
     readFlags = flags.previous() ?? {}
-    applyFlags(catalog.previous() ?? initial)
+    applyFlags(catalog.previous() ?? [])
     throw error
   }
 }

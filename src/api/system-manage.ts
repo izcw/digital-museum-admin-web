@@ -4,6 +4,10 @@ import { syncCurrentAccount } from './current-user'
 import type { AppRouteRecord } from '@/types/router'
 import { aiMenuEntries } from '@/router/core/ai-navigation'
 
+export async function fetchUserOptions() {
+  return (await apiServerRequest.get<Api.SystemManage.UserOptions>('/users/options')).data
+}
+
 export async function fetchGetUserList(params: Api.SystemManage.UserSearchParams) {
   const { data } = await apiServerRequest.get<Api.SystemManage.UserList>('/users', { params })
   return data
@@ -58,7 +62,12 @@ export async function fetchDeleteRole(roleId: number) {
 }
 
 export async function fetchGetRoleMenuIds(roleId: number) {
-  const { data } = await apiServerRequest.get<{ menuIds: number[] }>(`/roles/${roleId}/menu-ids`)
+  const { data } = await apiServerRequest.get<{
+    menuIds: number[]
+    allowedMenuIds: number[]
+    readOnly: boolean
+    tree: Api.SystemManage.MenuListItem[]
+  }>(`/roles/${roleId}/menu-ids`)
   return data
 }
 
@@ -74,6 +83,12 @@ export async function fetchUpdateRoleMenus(roleId: number, menuIds: number[]) {
 export async function fetchGetMenuList() {
   const { data } = await apiServerRequest.get<AppRouteRecord[]>('/menus/navigation')
   const ai = data.find((item) => item.path === '/ai')
+  if (useUserStore().info.schoolId) {
+    const collect = data
+      .find((item) => item.path === '/content')
+      ?.children?.find((item) => item.name === 'Collect')
+    if (collect) collect.meta.schoolReadOnly = true
+  }
   if (ai?.children) ai.children = aiMenuEntries(ai.children, !useUserStore().info.schoolId)
   return data
 }

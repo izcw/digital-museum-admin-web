@@ -4,11 +4,13 @@
       <div
         ><div class="title-line"
           ><h1>{{ uiText('告警与故障') }}</h1
-          ><ElTag type="info" effect="plain">{{ uiText('演示数据') }}</ElTag></div
+          ><ElTag v-if="!schoolScoped" type="info" effect="plain">{{
+            uiText('演示数据')
+          }}</ElTag></div
         ><p>{{ uiText('集中处理一体机屏幕、客户端、网络、3D 打印机和奖励出货机异常。') }}</p></div
       >
       <div class="header-actions"
-        ><ElTag type="info" effect="plain"
+        ><ElTag v-if="!schoolScoped" type="info" effect="plain"
           ><ArtSvgIcon icon="ri:time-line" />{{ uiText('示例快照 · 09-09 10:30') }}</ElTag
         ><ElButton @click="refresh"
           ><ArtSvgIcon icon="ri:refresh-line" />{{ uiText('刷新') }}</ElButton
@@ -29,6 +31,7 @@
     </ElRow>
 
     <ElAlert
+      v-if="!schoolScoped"
       :title="
         uiText(
           '紧急故障：文化长廊终端已离线 25 分钟。打印机本地门禁、温控及急停保护仍由设备端独立执行。'
@@ -40,7 +43,7 @@
       class="urgent-alert"
     />
 
-    <ElRow :gutter="10" class="charts-row">
+    <ElRow v-if="!schoolScoped" :gutter="10" class="charts-row">
       <ElCol :xs="24" :sm="24" :md="16" :lg="16" :xl="16"
         ><ElCard shadow="never" class="chart-card"
           ><div class="card-heading"
@@ -76,7 +79,7 @@
         ><div
           ><h2>{{ uiText('告警记录') }}</h2
           ><p>{{ uiText('离线、硬件安全与出货异常应优先处理。') }}</p></div
-        ><ElButton :disabled="!selectedIds.length" @click="batchAcknowledge">{{
+        ><ElButton v-if="!schoolScoped" :disabled="!selectedIds.length" @click="batchAcknowledge">{{
           uiText('批量确认（{0}）', selectedIds.length)
         }}</ElButton></div
       >
@@ -118,9 +121,9 @@
         row-key="id"
         @selection-change="(rows) => (selectedIds = rows.map((row: AlertRecord) => row.id))"
       >
-        <ElTableColumn type="selection" width="46" /><ElTableColumn
+        <ElTableColumn v-if="!schoolScoped" type="selection" width="46" /><ElTableColumn
           prop="time"
-          :label="uiText('发生时间（示例）')"
+          :label="schoolScoped ? uiText('发生时间') : uiText('发生时间（示例）')"
           width="170"
         />
         <ElTableColumn :label="uiText('级别')" width="90"
@@ -165,14 +168,18 @@
               uiText('查看详情')
             }}</ElButton
             ><ElButton
-              v-if="row.status === 'pending'"
+              v-if="!schoolScoped && row.status === 'pending'"
               link
               type="primary"
               @click="acknowledge(row)"
               >{{ uiText('确认') }}</ElButton
-            ><ElButton v-if="row.status !== 'resolved'" link type="success" @click="resolve(row)">{{
-              uiText('标记恢复')
-            }}</ElButton></template
+            ><ElButton
+              v-if="!schoolScoped && row.status !== 'resolved'"
+              link
+              type="success"
+              @click="resolve(row)"
+              >{{ uiText('标记恢复') }}</ElButton
+            ></template
           ></ElTableColumn
         >
       </ElTable>
@@ -251,12 +258,12 @@
       <template #footer
         ><ElButton @click="drawerVisible = false">{{ uiText('关闭') }}</ElButton
         ><ElButton
-          v-if="activeAlert?.status === 'pending'"
+          v-if="!schoolScoped && activeAlert?.status === 'pending'"
           type="primary"
           @click="acknowledge(activeAlert)"
           >{{ uiText('确认告警') }}</ElButton
         ><ElButton
-          v-if="activeAlert && activeAlert.status !== 'resolved'"
+          v-if="!schoolScoped && activeAlert && activeAlert.status !== 'resolved'"
           type="success"
           @click="resolve(activeAlert)"
           >{{ uiText('标记已恢复') }}</ElButton
@@ -268,6 +275,8 @@
 
 <script setup lang="ts">
   import { uiText } from '@/locales/labels'
+  import { useUserStore } from '@/store/modules/user'
+  const schoolScoped = Boolean(useUserStore().info.schoolId)
   import { computed, reactive, ref } from 'vue'
   import { ElMessage } from 'element-plus'
   import ArtStatsCard from '@/components/core/cards/art-stats-card/index.vue'
@@ -412,8 +421,8 @@
     Object.assign(filter, { keyword: '', severity: '', source: '', status: '' })
   }
   async function refresh() {
-    await loadAlerts()
-    ElMessage.success(uiText('演示数据已刷新'))
+    await loadAlerts(schoolScoped)
+    ElMessage.success(schoolScoped ? uiText('数据已刷新') : uiText('演示数据已刷新'))
   }
 </script>
 

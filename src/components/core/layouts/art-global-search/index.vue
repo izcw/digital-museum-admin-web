@@ -128,6 +128,7 @@
   })
 
   onUnmounted(() => {
+    mittBus.off('openSearchDialog', openSearchDialog)
     document.removeEventListener('keydown', handleKeydown)
   })
 
@@ -138,8 +139,7 @@
 
     if (isCommandKey && event.key.toLowerCase() === 'k') {
       event.preventDefault()
-      showSearchDialog.value = true
-      focusInput()
+      openSearchDialog()
     }
 
     // 当搜索对话框打开时，处理方向键和回车键
@@ -314,11 +314,18 @@
     }
   }
 
+  const historyKey = (item: AppRouteRecord) => item.path || String(item.meta.link || '')
+  const historyEntry = (item: AppRouteRecord) => {
+    const entry = { ...item, meta: { ...item.meta } }
+    delete entry.children
+    delete entry.meta.authList
+    return entry
+  }
+
   const addHistory = (item: AppRouteRecord) => {
-    const itemKey = item.path || String(item.meta.link || '')
+    const itemKey = historyKey(item)
     const hasItemIndex = historyResult.value.findIndex(
-      (historyItem: AppRouteRecord) =>
-        (historyItem.path || String(historyItem.meta.link || '')) === itemKey
+      (historyItem) => historyKey(historyItem) === itemKey
     )
 
     if (hasItemIndex !== -1) {
@@ -327,10 +334,7 @@
       historyResult.value.pop()
     }
 
-    const cleanedItem = { ...item }
-    delete cleanedItem.children
-    delete cleanedItem.meta.authList
-    historyResult.value.unshift(cleanedItem)
+    historyResult.value.unshift(historyEntry(item))
     updateHistory()
   }
 
@@ -341,6 +345,16 @@
 
   // 对话框控制
   const openSearchDialog = () => {
+    // 同一账号重新分配角色后，历史记录也只允许跳转到当前可见的菜单。
+    const visible = new Map(
+      flattenAndFilterMenuItems(menuList.value, '').map((item) => [historyKey(item), item])
+    )
+    userStore.setSearchHistory(
+      historyResult.value.flatMap((previous) => {
+        const item = visible.get(historyKey(previous))
+        return item ? [historyEntry(item)] : []
+      })
+    )
     showSearchDialog.value = true
     focusInput()
   }

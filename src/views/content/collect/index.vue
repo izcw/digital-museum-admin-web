@@ -6,7 +6,7 @@
           <h2>{{ uiText('小小博物馆') }}</h2>
           <p>{{ uiText('统一维护藏品资料、展示图片与三维模型') }}</p>
         </div>
-        <div class="toolbar-actions">
+        <div v-if="canEdit" class="toolbar-actions">
           <ContentIndexProgress kind="collections" />
           <ElButton :loading="vectorSubmitting" @click="vectorizePublished">{{
             uiText('一键向量')
@@ -70,7 +70,7 @@
             <ElOption :label="uiText('包含 3D')" value="3d" />
             <ElOption :label="uiText('仅图片')" value="image" />
           </ElSelect>
-          <VectorStatusFilter v-model="vectorFilter" />
+          <VectorStatusFilter v-if="canEdit" v-model="vectorFilter" />
           <ElSelect
             v-model="sortMode"
             :aria-label="uiText('藏品排序')"
@@ -86,7 +86,7 @@
 
     <div class="result-meta">
       <span>{{ uiText('共 {0} 件藏品', filteredCollections.length) }}</span>
-      <small>{{
+      <small v-if="canEdit">{{
         sortMode === 'custom'
           ? uiText('自定义排序：可拖动卡片右下角调整顺序，藏宝优先')
           : uiText('仅调整后台查看顺序，不改变客户端排序；切回自定义排序后可拖拽')
@@ -101,7 +101,7 @@
       v-model="displayCollections"
       target=".collection-grid"
       :class="{ 'is-sorting': collectionDragging }"
-      :disabled="sortMode !== 'custom' || sorting || loading"
+      :disabled="!canEdit || sortMode !== 'custom' || sorting || loading"
       handle=".collection-drag-handle"
       ghost-class="collection-drag-placeholder"
       chosen-class="collection-drag-chosen"
@@ -162,6 +162,7 @@
             <div class="title-row">
               <h3 :title="item.title">{{ item.title }}</h3>
               <ElDropdown
+                v-if="canEdit"
                 trigger="click"
                 @command="(command: string) => handleCommand(command, item)"
                 @click.stop
@@ -206,8 +207,9 @@
               ><ElTag v-if="item.printable" type="success" size="small"
                 ><ArtSvgIcon icon="ri:printer-line" />{{ uiText('可打印') }}</ElTag
               ><span>{{ item.level }}</span>
-              <VectorStateBadge :state="collectionState(item)" />
+              <VectorStateBadge v-if="canEdit" :state="collectionState(item)" />
               <button
+                v-if="canEdit"
                 class="collection-drag-handle"
                 type="button"
                 :disabled="sortMode !== 'custom' || sorting"
@@ -229,7 +231,7 @@
       <ElButton v-if="collections.length" type="primary" @click="resetFilters">{{
         uiText('清除筛选')
       }}</ElButton>
-      <ElButton v-else type="primary" @click="importVisible = true">{{
+      <ElButton v-else-if="canEdit" type="primary" @click="importVisible = true">{{
         uiText('导入第一件藏品')
       }}</ElButton>
     </ElEmpty>
@@ -249,7 +251,7 @@
           }}
         </ElTag>
 
-        <section class="detail-block">
+        <section v-if="canEdit" class="detail-block">
           <ElButton @click="verifySource(activeCollection.id)">{{
             uiText('验证问答来源')
           }}</ElButton>
@@ -371,9 +373,12 @@
       </template>
       <template #footer>
         <ElButton @click="detailVisible = false">{{ uiText('关闭') }}</ElButton>
-        <ElButton type="primary" @click="activeCollection && openEditor(activeCollection)">{{
-          uiText('编辑资料')
-        }}</ElButton>
+        <ElButton
+          v-if="canEdit"
+          type="primary"
+          @click="activeCollection && openEditor(activeCollection)"
+          >{{ uiText('编辑资料') }}</ElButton
+        >
       </template>
     </ElDrawer>
 
@@ -451,6 +456,7 @@
 <script setup lang="ts">
   import { uiText } from '@/locales/labels'
   import { apiServerRequest } from '@/api/auth'
+  import { useUserStore } from '@/store/modules/user'
   import VectorStateBadge from '../../ai/shared/VectorStateBadge.vue'
   import VectorStatusFilter from '../../ai/shared/VectorStatusFilter.vue'
   import { isAxiosError } from 'axios'
@@ -480,6 +486,7 @@
   const route = useRoute()
   const router = useRouter()
   const loading = ref(false)
+  const canEdit = !useUserStore().info.schoolId
   const sortMode = ref<'custom' | 'updated' | 'created'>('custom')
   const collectionDragging = ref(false)
   const sorting = ref(false)
@@ -652,6 +659,7 @@
     }
   }
   async function refreshProgress() {
+    if (!canEdit) return
     const version = ++request
     try {
       const { data } = await apiServerRequest.get<{ rows: VectorProgress[]; configured: boolean }>(
@@ -707,6 +715,7 @@
     return { status: 'pending' as const, label: uiText('等待向量化'), type: 'warning' as const }
   }
   function startProgress() {
+    if (!canEdit) return
     progressTimer ??= setInterval(() => {
       if (!document.hidden) void refreshProgress()
     }, 5000)
@@ -815,6 +824,7 @@
   }
 
   function showContextMenu(event: MouseEvent, item: CollectionItem) {
+    if (!canEdit) return
     contextCollectionId.value = item.id
     collectionMenuRef.value?.show(event)
   }

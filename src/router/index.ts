@@ -29,7 +29,9 @@ export function initRouter(app: App<Element>): void {
         await loadNotices(
           account,
           can('menu:notification-manage'),
-          to.path.startsWith('/notification/')
+          to.path.startsWith('/notification/'),
+          Boolean(user.schoolId),
+          can('menu:notification-inbox')
         )
       } catch {
         ElMessage.error('无法读取通知数据')
@@ -39,9 +41,10 @@ export function initRouter(app: App<Element>): void {
     try {
       if (to.path === '/device/alert') {
         const { loadAlerts } = await import('@/views/device/alert/records')
-        await loadAlerts()
+        await loadAlerts(Boolean(user.schoolId))
       }
       if (
+        !user.schoolId &&
         to.path.startsWith('/device/') &&
         ['menu:device-type', 'menu:device-list', 'menu:device-monitor', 'menu:device-version'].some(
           can

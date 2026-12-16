@@ -30,6 +30,7 @@
             @keyup.enter="handleSearch"
           />
           <ElSelect
+            v-if="!schoolScoped"
             v-model="searchForm.schoolId"
             clearable
             filterable
@@ -44,7 +45,12 @@
               :value="school.id"
             />
           </ElSelect>
-          <ElSelect v-model="searchForm.modelId" clearable :placeholder="uiText('全部型号')">
+          <ElSelect
+            v-if="!schoolScoped"
+            v-model="searchForm.modelId"
+            clearable
+            :placeholder="uiText('全部型号')"
+          >
             <ElOption
               v-for="item in deviceModels"
               :key="item.id"
@@ -53,6 +59,7 @@
             />
           </ElSelect>
           <ElSelect
+            v-if="!schoolScoped"
             v-model="searchForm.tagId"
             clearable
             filterable
@@ -73,7 +80,9 @@
         <div class="filter-actions">
           <ElButton type="primary" @click="handleSearch">{{ uiText('查询') }}</ElButton>
           <ElButton @click="handleReset">{{ uiText('重置') }}</ElButton>
-          <ElButton v-ripple @click="openDialog('add')">{{ uiText('新增设备') }}</ElButton>
+          <ElButton v-if="!schoolScoped" v-ripple @click="openDialog('add')">{{
+            uiText('新增设备')
+          }}</ElButton>
         </div>
       </div>
     </ElCard>
@@ -87,7 +96,10 @@
       >
         <div class="device-main">
           <div class="device-cover">
-            <ElImage :src="getModelImage(item.modelId)" fit="contain" lazy>
+            <div v-if="schoolScoped" class="image-placeholder"
+              ><ArtSvgIcon icon="ri:device-line"
+            /></div>
+            <ElImage v-else :src="getModelImage(item.modelId)" fit="contain" lazy>
               <template #error>
                 <div class="image-placeholder"><ArtSvgIcon icon="ri:device-line" /></div>
               </template>
@@ -105,6 +117,7 @@
                 <p>{{ item.deviceCode }}</p>
               </div>
               <ElDropdown
+                v-if="!schoolScoped"
                 trigger="click"
                 @command="(command: string) => handleCommand(command, item)"
               >
@@ -153,11 +166,11 @@
                   >{{ uiText('序列号：') }}{{ item.serialNumber || uiText('未录入') }}</span
                 >
               </div>
-              <div>
+              <div v-if="!schoolScoped">
                 <ArtSvgIcon icon="ri:cpu-line" />
                 <span>{{ getModelName(item.modelId) }}</span>
               </div>
-              <div>
+              <div v-if="!schoolScoped">
                 <ArtSvgIcon icon="ri:price-tag-3-line" />
                 <span>{{
                   item.tags?.map((tag) => tag.name).join('、') || uiText('未设置标签')
@@ -181,7 +194,7 @@
             </span>
           </div>
           <div class="device-actions">
-            <ElButton size="small" @click="openMonitor(item)">
+            <ElButton v-if="canMonitor" size="small" @click="openMonitor(item)">
               <ArtSvgIcon icon="ri:dashboard-3-line" class="mr-1" />{{ uiText('设备监控') }}
             </ElButton>
             <ElButton size="small" @click="handleCommand('detail', item)">
@@ -354,7 +367,12 @@
     <ElDrawer v-model="detailVisible" :title="uiText('设备详情')" size="min(1000px, 100%)">
       <template v-if="currentDevice">
         <div class="detail-title">
-          <ElAvatar shape="square" :size="64" :src="getModelImage(currentDevice.modelId)" />
+          <ElAvatar
+            v-if="!schoolScoped"
+            shape="square"
+            :size="64"
+            :src="getModelImage(currentDevice.modelId)"
+          />
           <div
             ><h3>{{ currentDevice.deviceName }}</h3
             ><p>{{ currentDevice.deviceCode }}</p></div
@@ -369,10 +387,10 @@
               <ElDescriptionsItem :label="uiText('所属学校')">{{
                 currentDevice.schoolName || uiText('未关联学校')
               }}</ElDescriptionsItem>
-              <ElDescriptionsItem :label="uiText('设备型号')">{{
+              <ElDescriptionsItem v-if="!schoolScoped" :label="uiText('设备型号')">{{
                 getModelName(currentDevice.modelId)
               }}</ElDescriptionsItem>
-              <ElDescriptionsItem :label="uiText('设备标签')">{{
+              <ElDescriptionsItem v-if="!schoolScoped" :label="uiText('设备标签')">{{
                 currentDevice.tags?.map((tag) => tag.name).join('、') || uiText('未设置标签')
               }}</ElDescriptionsItem>
               <ElDescriptionsItem :label="uiText('安装位置')">{{
@@ -405,8 +423,16 @@
                 currentDevice.remark || '-'
               }}</ElDescriptionsItem>
             </ElDescriptions>
-            <DeviceSchoolDetails v-if="detailVisible" :device-id="currentDevice.id" />
-            <div v-if="currentDevice.id >= 1_000_000_000" class="detail-actions-panel">
+            <DeviceSchoolDetails
+              v-if="
+                detailVisible && (!schoolScoped || user.info.buttons?.includes('menu:school-admin'))
+              "
+              :device-id="currentDevice.id"
+            />
+            <div
+              v-if="!schoolScoped && currentDevice.id >= 1_000_000_000"
+              class="detail-actions-panel"
+            >
               <ElButton type="warning" plain @click="handleResetConnection(currentDevice)">
                 <ArtSvgIcon icon="ri:key-2-line" class="mr-1" />{{ uiText('重置设备连接') }}
               </ElButton>
@@ -482,6 +508,10 @@
   defineOptions({ name: 'DeviceList' })
   const router = useRouter()
   const user = useUserStore()
+  const schoolScoped = computed(() => Boolean(user.info.schoolId))
+  const canMonitor = computed(() =>
+    user.info.buttons?.some((p) => p === '*' || p === 'menu:device-monitor')
+  )
   const detailTab = ref('device')
   const canViewMemory = computed(() => {
     const permissions = user.info.buttons ?? []
@@ -557,6 +587,7 @@
   }
   const refreshPage = () => {
     void refreshDevices()
+    if (schoolScoped.value) return
     void refreshSchools()
     void refreshTags()
   }
@@ -595,7 +626,7 @@
       } else if (event.type === 'realtime.disconnected')
         realtimeError.value = uiText('实时连接已断开，正在自动重连；当前保留最后一次设备状态')
       else queueRealtimeDevice(event.deviceId)
-    })
+    }, schoolScoped.value)
   }
   onMounted(() => {
     refreshPage()
@@ -862,6 +893,7 @@
     }
   ])
   const showDeviceMenu = async (event: MouseEvent, row: Device) => {
+    if (schoolScoped.value) return
     contextDeviceId.value = row.id
     await nextTick()
     deviceMenuRef.value?.show(event)

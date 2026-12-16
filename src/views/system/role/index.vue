@@ -56,6 +56,7 @@
   import RoleEditDialog from './components/role-edit-dialog.vue'
   import RolePermissionDialog from './components/role-permission-dialog.vue'
   import RoleSearch from './components/role-search.vue'
+  import { roleTitle } from '../user/accounts'
 
   defineOptions({ name: 'Role' })
 
@@ -95,8 +96,19 @@
       excludeParams: ['daterange'],
       columnsFactory: () => [
         { prop: 'index', label: uiText('序号'), width: 100 },
-        { prop: 'roleName', label: uiText('角色名称'), minWidth: 120 },
+        {
+          prop: 'roleName',
+          label: uiText('角色名称'),
+          minWidth: 132,
+          formatter: (row: RoleListItem) => roleTitle(row.roleCode, row.roleName)
+        },
         { prop: 'roleCode', label: uiText('角色编码'), minWidth: 120 },
+        {
+          prop: 'schoolScoped',
+          label: uiText('数据范围'),
+          minWidth: 128,
+          formatter: (row: RoleListItem) => (row.schoolScoped ? uiText('所属学校') : uiText('平台'))
+        },
         {
           prop: 'description',
           label: uiText('角色描述'),
@@ -136,12 +148,16 @@
               list: [
                 { key: 'permission', label: uiText('菜单权限'), icon: 'ri:user-3-line' },
                 { key: 'edit', label: uiText('编辑角色'), icon: 'ri:edit-2-line' },
-                {
-                  key: 'delete',
-                  label: uiText('删除角色'),
-                  icon: 'ri:delete-bin-4-line',
-                  color: '#f56c6c'
-                }
+                ...(!row.builtIn
+                  ? [
+                      {
+                        key: 'delete',
+                        label: uiText('删除角色'),
+                        icon: 'ri:delete-bin-4-line',
+                        color: '#f56c6c'
+                      }
+                    ]
+                  : [])
               ],
               onClick: (item: ButtonMoreItem) => buttonMoreClick(item, row)
             })

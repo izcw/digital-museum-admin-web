@@ -3,11 +3,16 @@
     <header
       ><div
         ><h1>{{ uiText('通知管理') }}</h1
-        ><p>{{ uiText('创建并向学校管理员发布系统、公告、预警和内容更新通知。') }}</p></div
+        ><p>{{
+          schoolScoped
+            ? uiText('创建和管理本校通知')
+            : uiText('创建并向学校管理员发布系统、公告、预警和内容更新通知。')
+        }}</p></div
       ><div
-        ><ElButton @click="router.push({ name: 'NotificationInbox' })">{{
-          uiText('我的收件箱')
-        }}</ElButton
+        ><ElButton
+          v-if="router.hasRoute('NotificationInbox')"
+          @click="router.push({ name: 'NotificationInbox' })"
+          >{{ uiText('我的收件箱') }}</ElButton
         ><ElButton type="primary" @click="openCreate">{{ uiText('新增通知') }}</ElButton></div
       ></header
     >
@@ -125,7 +130,8 @@
                   :value="key" /></ElSelect></ElFormItem></ElCol
           ><ElCol :span="12"
             ><ElFormItem :label="uiText('发送范围')"
-              ><ElSelect v-model="form.scope"
+              ><ElInput v-if="schoolScoped" :model-value="uiText('本校')" disabled />
+              <ElSelect v-else v-model="form.scope"
                 ><ElOption :label="uiText('全部学校')" value="全部学校" /><ElOption
                   :label="uiText('第一小学管理员')"
                   value="第一小学管理员" /><ElOption
@@ -161,10 +167,12 @@
   import { uiText } from '@/locales/labels'
   import { computed, reactive, ref } from 'vue'
   import { useRouter } from 'vue-router'
+  import { useUserStore } from '@/store/modules/user'
+  import { formatDateTime } from '@/utils/date'
   import { ElMessage } from 'element-plus'
   import ArtStatsCard from '@/components/core/cards/art-stats-card/index.vue'
   import {
-    notices,
+    notices as receivedNotices,
     saveNotices,
     typeMeta,
     statusMeta,
@@ -173,6 +181,9 @@
     type NoticeStatus
   } from '../shared/store'
   defineOptions({ name: 'NotificationManage' })
+  const userStore = useUserStore()
+  const schoolScoped = Boolean(userStore.info.schoolId)
+  const notices = computed(() => receivedNotices.value.filter((n) => n.id > 0))
   const router = useRouter()
   const keyword = ref(''),
     type = ref(''),
@@ -187,7 +198,7 @@
     summary: '',
     content: '',
     type: 'system' as NoticeType,
-    scope: '全部学校'
+    scope: schoolScoped ? '本校' : '全部学校'
   })
   const filtered = computed(() =>
     notices.value.filter(
@@ -227,7 +238,7 @@
       summary: '',
       content: '',
       type: 'system',
-      scope: '全部学校'
+      scope: schoolScoped ? '本校' : '全部学校'
     })
     dialog.value = true
   }
@@ -241,8 +252,8 @@
   }
   async function publish(n: NoticeItem) {
     n.status = 'published'
-    n.publishTime = '2026-09-09 10:35:00'
-    n.recipients = n.scope === '全部学校' ? 36 : 4
+    n.publishTime = formatDateTime(new Date().toISOString())
+    n.recipients = schoolScoped ? 0 : n.scope === '全部学校' ? 36 : 4
     await saveNotices()
     ElMessage.success(uiText('通知已发布（演示）'))
   }
@@ -264,15 +275,20 @@
     const data = {
       ...form,
       status: target,
-      recipients: target === 'published' ? (form.scope === '全部学校' ? 36 : 4) : 0,
+      recipients:
+        target === 'published' && !schoolScoped ? (form.scope === '全部学校' ? 36 : 4) : 0,
       readers: 0,
-      creator: '当前管理员',
-      publishTime: target === 'published' ? '2026-09-09 10:35:00' : '—',
-      updateTime: '2026-09-09 10:35:00',
+      creator: existing?.creator || userStore.info.userName || '',
+      publishTime: target === 'published' ? formatDateTime(new Date().toISOString()) : '—',
+      updateTime: formatDateTime(new Date().toISOString()),
       sender: '通知中心'
     }
     if (existing) Object.assign(existing, data)
-    else notices.value.unshift({ ...data, id: Math.max(...notices.value.map((n) => n.id)) + 1 })
+    else
+      receivedNotices.value.unshift({
+        ...data,
+        id: Math.max(0, ...notices.value.map((n) => n.id)) + 1
+      })
     await saveNotices()
     dialog.value = false
     ElMessage.success(target === 'published' ? uiText('通知已发布（演示）') : uiText('草稿已保存'))

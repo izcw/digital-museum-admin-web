@@ -9,7 +9,7 @@
           ><strong>{{ item.value || '—' }}</strong></div
         >
       </ElCol>
-      <ElCol :xs="24" :sm="12" :md="12" :lg="12">
+      <ElCol v-if="!user.info.schoolId" :xs="24" :sm="12" :md="12" :lg="12">
         <div class="info-cell">
           <span>{{ uiText('设备标签') }}</span>
           <div class="tags">
@@ -27,7 +27,9 @@
   import { computed } from 'vue'
   import { storeToRefs } from 'pinia'
   import { useDeviceMonitorStore } from '@/store/modules/device-monitor'
+  import { useUserStore } from '@/store/modules/user'
 
+  const user = useUserStore()
   const { currentDevice: device } = storeToRefs(useDeviceMonitorStore())
   const labels = { online: uiText('在线'), offline: uiText('离线'), unknown: uiText('未激活') }
   const items = computed(() =>

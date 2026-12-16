@@ -1,7 +1,12 @@
 <!-- 用户管理页面 -->
 <template>
   <div class="user-page art-full-height">
-    <UserSearch v-model="searchForm" @search="handleSearch" @reset="resetSearchParams" />
+    <UserSearch
+      v-model="searchForm"
+      :options="options"
+      @search="handleSearch"
+      @reset="resetSearchParams"
+    />
 
     <ElCard class="art-table-card">
       <ArtTableHeader v-model:columns="columnChecks" :loading="loading" @refresh="refreshData">
@@ -25,6 +30,8 @@
       :type="dialogType"
       :user-data="currentUserData"
       :loading="saving"
+      :options="options"
+      :options-loading="optionsLoading"
       @submit="handleDialogSubmit"
     />
   </div>
@@ -32,10 +39,13 @@
 
 <script setup lang="ts">
   import { uiText } from '@/locales/labels'
-  import { ElMessage, ElMessageBox, ElTag } from 'element-plus'
+  import { ElAvatar, ElMessage, ElMessageBox, ElTag } from 'element-plus'
+  import { useUserStore } from '@/store/modules/user'
+  import { roleTitle } from './accounts'
   import ArtButtonTable from '@/components/core/forms/art-button-table/index.vue'
   import { useTable } from '@/hooks/core/useTable'
   import {
+    fetchUserOptions,
     fetchCreateUser,
     fetchDeleteUser,
     fetchGetUserList,
@@ -54,9 +64,35 @@
   const dialogVisible = ref(false)
   const saving = ref(false)
   const currentUserData = ref<Partial<UserListItem>>({})
+  const userStore = useUserStore()
+  const options = ref<Api.SystemManage.UserOptions>({ roles: [], schools: [] })
+  const optionsLoading = ref(false)
+  async function loadOptions() {
+    if (optionsLoading.value) return
+    optionsLoading.value = true
+    try {
+      options.value = await fetchUserOptions()
+    } catch {
+      options.value = { roles: [], schools: [] }
+      ElMessage.error(uiText('角色列表加载失败'))
+    } finally {
+      optionsLoading.value = false
+    }
+  }
+  onMounted(loadOptions)
+  let activated = false
+  onActivated(() => {
+    if (activated) {
+      void loadOptions()
+      void refreshData()
+    }
+    activated = true
+  })
 
   const searchForm = ref<Api.SystemManage.UserSearchParams>({
     userName: undefined,
+    schoolId: undefined,
+    roleCode: undefined,
     userGender: undefined,
     userPhone: undefined,
     userEmail: undefined,
@@ -101,7 +137,31 @@
       apiParams: { current: 1, size: 20, ...searchForm.value },
       columnsFactory: () => [
         { type: 'index', width: 70, label: uiText('序号') },
-        { prop: 'userName', label: uiText('用户名'), minWidth: 140 },
+        {
+          prop: 'userName',
+          label: uiText('用户名'),
+          minWidth: 176,
+          formatter: (row: UserListItem) =>
+            h('div', { class: 'flex items-center gap-2' }, [
+              h(ElAvatar, { size: 32, src: row.avatar || undefined, class: 'shrink-0' }, () =>
+                row.userName.slice(0, 1).toUpperCase()
+              ),
+              h('span', { class: 'truncate', title: row.userName }, row.userName)
+            ])
+        },
+        {
+          prop: 'realName',
+          label: uiText('姓名'),
+          minWidth: 110,
+          formatter: (row: UserListItem) => row.realName || '—'
+        },
+        {
+          prop: 'schoolName',
+          label: uiText('所属学校'),
+          minWidth: 186,
+          showOverflowTooltip: true,
+          formatter: (row: UserListItem) => row.schoolName || '—'
+        },
         {
           prop: 'userGender',
           label: uiText('性别'),
@@ -129,7 +189,16 @@
               ? h(
                   'div',
                   { class: 'flex flex-wrap gap-1' },
-                  row.userRoles.map((role) => h(ElTag, { key: role, type: 'primary' }, () => role))
+                  row.userRoles.map((role) => {
+                    const item = options.value.roles.find((r) => r.code === role)
+                    return h(
+                      ElTag,
+                      { key: role, type: item?.status === 'disabled' ? 'info' : 'primary' },
+                      () =>
+                        roleTitle(role, item?.name) +
+                        (item?.status === 'disabled' ? uiText('（已停用）') : '')
+                    )
+                  })
                 )
               : h('span', { class: 'text-g-500' }, uiText('未分配'))
         },
@@ -155,7 +224,7 @@
           formatter: (row: UserListItem) =>
             h('div', { class: 'flex items-center' }, [
               h(ArtButtonTable, { type: 'edit', onClick: () => showDialog('edit', row) }),
-              row.status === 'enabled'
+              row.status === 'enabled' && row.id !== userStore.info.userId
                 ? h(ArtButtonTable, { type: 'delete', onClick: () => disableUser(row) })
                 : null
             ])
@@ -170,6 +239,7 @@
   }
 
   const showDialog = (type: DialogType, row?: UserListItem) => {
+    void loadOptions()
     dialogType.value = type
     currentUserData.value = row ? { ...row } : {}
     dialogVisible.value = true

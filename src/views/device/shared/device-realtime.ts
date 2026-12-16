@@ -69,7 +69,20 @@ function connect() {
   socket.addEventListener('error', () => socket?.close())
 }
 
-export function subscribeDeviceRealtime(listener: Listener) {
+export function subscribeDeviceRealtime(listener: Listener, schoolScoped = false) {
+  if (schoolScoped) {
+    // The platform WebSocket broadcasts device ids across schools. Refresh through scoped HTTP instead.
+    const refresh = () => {
+      if (!document.hidden)
+        listener({ type: 'realtime.ready', deviceId: 0, occurredAt: new Date().toISOString() })
+    }
+    const timer = setInterval(refresh, 15000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }
   listeners.add(listener)
   connect()
   return () => {

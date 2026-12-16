@@ -14,7 +14,9 @@
         </div>
         <span class="preview-note"
           ><ArtSvgIcon icon="ri:information-line" />{{
-            uiText('WebSocket 实时更新 · 客户端每 20 秒上报 ·')
+            schoolScoped
+              ? uiText('每 15 秒刷新 ·')
+              : uiText('WebSocket 实时更新 · 客户端每 20 秒上报 ·')
           }}
           {{ refreshError || uiText('显示最近一次设备上报') }}</span
         >
@@ -42,7 +44,11 @@
         <div class="section-heading"
           ><div
             ><h2>{{ uiText('运行状态') }}</h2
-            ><p>{{ uiText('按学校和标签查看设备，点击详情查看运行指标。') }}</p></div
+            ><p>{{
+              schoolScoped
+                ? uiText('查看本校设备，点击详情查看运行指标。')
+                : uiText('按学校和标签查看设备，点击详情查看运行指标。')
+            }}</p></div
           ><span class="muted">{{ refreshedAt || uiText('正在加载') }}</span></div
         >
         <ElForm class="filters" @submit.prevent="applySearch">
@@ -55,6 +61,7 @@
             ><template #prefix><ArtSvgIcon icon="ri:search-line" /></template
           ></ElInput>
           <ElSelect
+            v-if="!schoolScoped"
             v-model="draft.school"
             clearable
             :placeholder="uiText('全部学校')"
@@ -62,6 +69,7 @@
             ><ElOption v-for="school in schools" :key="school" :label="school" :value="school"
           /></ElSelect>
           <ElSelect
+            v-if="!schoolScoped"
             v-model="draft.tag"
             clearable
             :placeholder="uiText('全部标签')"
@@ -228,14 +236,20 @@
             <ElRow :gutter="10" class="detail-card-grid">
               <ElCol :span="24"><LiveTelemetry mode="resources" /></ElCol>
               <ElCol :span="24"><LiveTelemetry mode="trend" /></ElCol>
-              <ElCol :span="24"><DeviceDiagnosticLogs :device-id="currentDevice.id" /></ElCol>
+              <ElCol v-if="!schoolScoped" :span="24"
+                ><DeviceDiagnosticLogs :device-id="currentDevice.id"
+              /></ElCol>
             </ElRow>
           </template>
         </MuseumMonitorDetails>
       </div>
       <ElEmpty
         v-else
-        :description="uiText('设备参数无效或示例设备不存在，请返回设备监控重新选择')"
+        :description="
+          schoolScoped
+            ? uiText('设备不存在或无权查看，请返回设备监控重新选择')
+            : uiText('设备参数无效或示例设备不存在，请返回设备监控重新选择')
+        "
       />
     </template>
   </div>
@@ -260,6 +274,7 @@
   import { getHealth } from './health-score'
   import { devices, loadDevice, loadDevices, type Device } from '../shared/device-store'
   import { subscribeDeviceRealtime } from '../shared/device-realtime'
+  import { useUserStore } from '@/store/modules/user'
   import LiveTelemetry from './components/live-telemetry.vue'
   import DeviceDiagnosticLogs from './components/device-diagnostic-logs.vue'
   import { metricValue, usedPercent } from './telemetry-data'
@@ -267,6 +282,7 @@
   import MuseumMonitorDetails from './components/museum-monitor-details.vue'
 
   defineOptions({ name: 'DeviceMonitor' })
+  const schoolScoped = Boolean(useUserStore().info.schoolId)
   type StateFilter = 'all' | DeviceState | 'attention'
   const stateLabels: Record<DeviceState, string> = {
     online: uiText('在线'),
@@ -441,7 +457,7 @@
     else if (event.type === 'realtime.disconnected')
       refreshError.value = uiText('实时连接已断开，正在自动重连')
     else queueRealtimeDevice(event.deviceId)
-  })
+  }, schoolScoped)
   const pendingRealtimeIds = new Set<number>()
   let realtimeFlushTimer: ReturnType<typeof setTimeout> | undefined
   function queueRealtimeDevice(id: number) {
@@ -498,6 +514,10 @@
       const device = devices.value.find((item) => item.id === id)
       if (device) {
         monitorStore.setCurrentDevice(toMonitor(device))
+        return
+      }
+      if (schoolScoped) {
+        monitorStore.setCurrentDevice()
         return
       }
       monitorStore.setCurrentDevice({

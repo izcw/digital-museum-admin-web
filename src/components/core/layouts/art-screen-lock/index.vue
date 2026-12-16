@@ -23,7 +23,7 @@
         <div class="flex-c flex-col">
           <img
             class="w-16 h-16 rounded-full"
-            src="@imgs/user/avatar.webp"
+            :src="userInfo.avatar || defaultAvatar"
             :alt="uiText('用户头像')"
           />
           <div class="mt-7.5 mb-3.5 text-base font-medium">{{ userInfo.userName }}</div>
@@ -65,7 +65,7 @@
       <div class="flex-c flex-col w-80">
         <img
           class="w-16 h-16 mt-5 rounded-full"
-          src="@imgs/user/avatar.webp"
+          :src="userInfo.avatar || defaultAvatar"
           :alt="uiText('用户头像')"
         />
         <div class="mt-3 mb-3.5 text-base font-medium">
@@ -121,6 +121,8 @@
   import { useI18n } from 'vue-i18n'
   import CryptoJS from 'crypto-js'
   import { useUserStore } from '@/store/modules/user'
+  import defaultAvatar from '@imgs/user/avatar.webp'
+  import { signOutAccount } from '@/api/auth'
   import { mittBus } from '@/utils/sys'
 
   // 国际化
@@ -409,7 +411,7 @@
   }
 
   const toLogin = () => {
-    userStore.logOut()
+    void signOutAccount()
   }
 
   const openLockScreen = () => {

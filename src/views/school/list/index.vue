@@ -160,44 +160,45 @@
         {
           prop: 'operation',
           label: uiText('操作'),
-          width: 270,
+          width: canManage.value ? 270 : 116,
           fixed: 'right',
           formatter: (row) =>
             h('div', { class: 'flex items-center' }, [
               h(ElButton, { link: true, type: 'primary', onClick: () => showDetail(row) }, () =>
                 uiText('查看详情')
               ),
-              h(
-                ElButton,
-                {
-                  link: true,
-                  type: 'primary',
-                  disabled: !canManage.value,
-                  onClick: () => showDialog(row)
-                },
-                () => uiText('编辑')
-              ),
-              h(
-                ElButton,
-                {
-                  link: true,
-                  type: row.status === 'enabled' ? 'danger' : 'success',
-                  disabled: !canManage.value,
-                  onClick: () => toggleStatus(row)
-                },
-                () => (row.status === 'enabled' ? $t('common.disable') : $t('common.enable'))
-              ),
-              h(
-                ElButton,
-                {
-                  link: true,
-                  type: 'danger',
-                  disabled: !canManage.value || row.status === 'enabled',
-                  title: row.status === 'enabled' ? uiText('请先停用学校') : '',
-                  onClick: () => handleDelete(row)
-                },
-                () => uiText('删除')
-              )
+              canManage.value &&
+                h(
+                  ElButton,
+                  {
+                    link: true,
+                    type: 'primary',
+                    onClick: () => showDialog(row)
+                  },
+                  () => uiText('编辑')
+                ),
+              canManage.value &&
+                h(
+                  ElButton,
+                  {
+                    link: true,
+                    type: row.status === 'enabled' ? 'danger' : 'success',
+                    onClick: () => toggleStatus(row)
+                  },
+                  () => (row.status === 'enabled' ? $t('common.disable') : $t('common.enable'))
+                ),
+              canManage.value &&
+                h(
+                  ElButton,
+                  {
+                    link: true,
+                    type: 'danger',
+                    disabled: row.status === 'enabled',
+                    title: row.status === 'enabled' ? uiText('请先停用学校') : '',
+                    onClick: () => handleDelete(row)
+                  },
+                  () => uiText('删除')
+                )
             ])
         }
       ]

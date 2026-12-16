@@ -34,7 +34,7 @@
         }}</ElDescriptionsItem>
       </ElDescriptions>
 
-      <section class="mt-6">
+      <section v-if="canViewAdmins" class="mt-6">
         <div class="mb-4 flex items-center justify-between">
           <h3 class="text-base font-semibold">{{ uiText('关联学校管理员') }}</h3>
           <div class="flex items-center gap-3">
@@ -110,9 +110,11 @@
         <ElEmpty
           v-if="!relatedAdmins.length"
           :description="
-            school.status === 'disabled'
-              ? uiText('暂无关联管理员，请先启用学校再添加')
-              : uiText('暂无关联管理员，可点击上方新增管理员添加')
+            !canManageAdmins
+              ? uiText('暂无关联管理员')
+              : school.status === 'disabled'
+                ? uiText('暂无关联管理员，请先启用学校再添加')
+                : uiText('暂无关联管理员，可点击上方新增管理员添加')
           "
         />
       </section>
@@ -163,6 +165,9 @@
   const adminSize = 20
   const adminTotal = ref(0)
   const userStore = useUserStore()
+  const canViewAdmins = computed(
+    () => !userStore.info.schoolId || userStore.info.buttons?.includes('menu:school-admin')
+  )
   const canManageAdmins = computed(
     () =>
       !userStore.info.schoolId &&
@@ -177,7 +182,9 @@
     try {
       const [detail, page] = await Promise.all([
         getSchool(props.schoolId),
-        listSchoolAdmins(props.schoolId, adminPage.value, adminSize)
+        canViewAdmins.value
+          ? listSchoolAdmins(props.schoolId, adminPage.value, adminSize)
+          : { records: [], total: 0 }
       ])
       if (version !== requestVersion) return
       school.value = detail

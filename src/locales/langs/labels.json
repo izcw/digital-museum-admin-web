@@ -1,5 +1,44 @@
 {
   "小小博物馆": ["小小博物館", "Little Museum"],
+  "登录身份": ["登入身分", "Sign in as"],
+  "教师端": ["教師端", "Teacher"],
+  "每 15 秒刷新 ·": ["每 15 秒更新 ·", "Refreshes every 15 seconds ·"],
+  "查看本校设备，点击详情查看运行指标。": [
+    "查看本校裝置，按詳情睇運行指標。",
+    "Select a device at your school to view its operating metrics."
+  ],
+  "设备不存在或无权查看，请返回设备监控重新选择": [
+    "裝置唔存在或無權查看，請返去裝置監控重新選擇",
+    "Device unavailable. Go back to monitoring and select a device you can access."
+  ],
+  "管理员": ["管理員", "Administrator"],
+  "教师": ["教師", "Teacher"],
+  "平台管理员": ["平台管理員", "Platform administrator"],
+  "更换头像": ["更換頭像", "Change photo"],
+  "上传头像": ["上載頭像", "Upload photo"],
+  "移除头像": ["移除頭像", "Remove photo"],
+  "支持 JPG、PNG、WebP，最大 5 MB": [
+    "支援 JPG、PNG、WebP，最大 5 MB",
+    "JPG, PNG or WebP, up to 5 MB"
+  ],
+  "图片无法读取，请重新选择": [
+    "讀取唔到圖片，請重新選擇",
+    "Could not read this image. Choose another file."
+  ],
+  "退出登录失败，请重试": ["登出失敗，請再試", "Could not sign out. Try again."],
+  "创建和管理本校通知": ["建立同管理本校通知", "Create and manage notices for your school"],
+  "本校": ["本校", "This school"],
+  "平台管理员固定拥有全部权限": [
+    "平台管理員固定擁有全部權限",
+    "Platform administrators always have full access."
+  ],
+  "仅可分配下列菜单，学校和设备数据仅限所属学校": [
+    "只可以分配以下選單，學校同裝置資料只限所屬學校",
+    "Only the menus below are available. School and device data are limited to the assigned school."
+  ],
+  "数据范围": ["資料範圍", "Data access"],
+  "平台": ["平台", "Platform"],
+  "请输入正确的联系电话": ["請輸入正確嘅聯絡電話", "Enter a valid phone number"],
   "仪表盘": ["儀表板", "Dashboard"],
   "设备管理": ["裝置管理", "Devices"],
   "设备列表": ["裝置清單", "Device list"],
@@ -137,6 +176,7 @@
   "已发布藏品": ["已發佈藏品", "Published exhibits"],
   "未读通知": ["未讀通知", "Unread notices"],
   "学校管理员": ["學校管理員", "School admins"],
+  "暂无关联管理员": ["暫時未有關聯管理員", "No school administrators assigned"],
   "设备负载": ["裝置負載", "Device load"],
   "设备型号": ["裝置型號", "Device models"],
   "设备身份": ["裝置身份", "Device identities"],

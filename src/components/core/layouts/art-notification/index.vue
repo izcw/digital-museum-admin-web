@@ -39,7 +39,9 @@
       <ElEmpty v-if="!displayed.length" :description="uiText('暂无通知')" :image-size="64" />
     </ElScrollbar>
     <footer
-      ><ElButton @click="goManage">{{ uiText('通知管理') }}</ElButton
+      ><ElButton v-if="router.hasRoute('NotificationManage')" @click="goManage">{{
+        uiText('通知管理')
+      }}</ElButton
       ><ElButton type="primary" @click="goInbox">{{ uiText('查看全部通知') }}</ElButton></footer
     >
   </div>

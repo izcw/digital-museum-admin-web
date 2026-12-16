@@ -2,7 +2,15 @@
   <ElTabs v-model="activeTab" class="museum-tabs">
     <ElTabPane :label="uiText('运行总览')" name="overview">
       <ElRow :gutter="10" class="module-row">
-        <ElCol v-for="item in overview" :key="item.label" :xs="12" :sm="8" :md="8" :lg="4" :xl="4">
+        <ElCol
+          v-for="item in visibleOverview"
+          :key="item.label"
+          :xs="12"
+          :sm="8"
+          :md="8"
+          :lg="4"
+          :xl="4"
+        >
           <button class="module-card" @click="activeTab = item.tab">
             <ArtSvgIcon :icon="item.icon" /><span>{{ item.label }}</span>
             <strong :class="{ warning: (available || item.reported) && item.warning }">{{
@@ -64,7 +72,7 @@
         >
       </ElRow>
     </ElTabPane>
-    <ElTabPane :label="uiText('AI 数字人')" name="ai" lazy>
+    <ElTabPane v-if="!schoolScoped" :label="uiText('AI 数字人')" name="ai" lazy>
       <ElRow :gutter="10" class="panel-row">
         <ElCol
           v-for="service in services"
@@ -172,9 +180,10 @@
               ><ElSelect v-model="eventType" :aria-label="uiText('事件类型')" style="width: 170px"
                 ><ElOption :label="uiText('全部类型')" value="all" /><ElOption
                   :label="uiText('内容同步')"
-                  value="content" /><ElOption :label="uiText('AI 服务')" value="ai" /><ElOption
-                  :label="uiText('打印任务')"
-                  value="printing" /><ElOption
+                  value="content" /><ElOption
+                  v-if="!schoolScoped"
+                  :label="uiText('AI 服务')"
+                  value="ai" /><ElOption :label="uiText('打印任务')" value="printing" /><ElOption
                   :label="uiText('设备运行')"
                   value="system" /></ElSelect></div
             ><ElTable :data="filteredEvents" :empty-text="uiText('暂无事件上报')"
@@ -241,6 +250,7 @@
   import MonitorTelemetry from './monitor-telemetry.vue'
   import HardwarePeripherals from './hardware-peripherals.vue'
   import AiRequestMonitor from './ai-request-monitor.vue'
+  import { useUserStore } from '@/store/modules/user'
   const props = defineProps<{
     device: {
       id: number
@@ -252,6 +262,10 @@
     }
   }>()
   const activeTab = ref('overview')
+  const schoolScoped = Boolean(useUserStore().info.schoolId)
+  const visibleOverview = computed(() =>
+    unref(overview).filter((item) => !schoolScoped || item.tab !== 'ai')
+  )
   const eventType = ref('all')
   watch(
     () => props.device.id,

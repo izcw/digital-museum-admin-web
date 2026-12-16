@@ -145,15 +145,13 @@
     "rememberPwd": "記住密碼",
     "forgetPwd": "唔記得密碼？",
     "btnText": "登入",
-    "noAccount": "仲未有帳戶？",
-    "register": "註冊",
     "success": {
       "title": "登入成功",
       "message": "歡迎返嚟"
     },
     "legacyCredentials": "呢個瀏覽器有待轉移嘅模型憑證。請用原本嘅帳戶登入，進入模型管理後就會自動轉移。",
     "failed": "登入唔到，請稍後再試。",
-    "invalid": "帳戶名稱或密碼唔正確。",
+    "invalid": "登入唔成功，請核對登入身份、帳戶同密碼。",
     "expired": "登入已失效，請重新登入。"
   },
   "forgetPassword": {
@@ -162,27 +160,6 @@
     "placeholder": "請輸入您的電郵地址",
     "submitBtnText": "提交",
     "backBtnText": "返回"
-  },
-  "register": {
-    "title": "建立帳戶",
-    "subTitle": "請填妥以下資料完成註冊。",
-    "placeholder": {
-      "username": "請輸入帳戶",
-      "password": "請輸入密碼",
-      "confirmPassword": "請再次輸入密碼"
-    },
-    "rule": {
-      "confirmPasswordRequired": "請再次輸入密碼",
-      "passwordMismatch": "兩次輸入嘅密碼唔一致。",
-      "usernameLength": "長度在 3 到 20 個字符",
-      "passwordLength": "密碼長度不能小於6位",
-      "agreementRequired": "請同意隱私協議"
-    },
-    "agreeText": "我同意",
-    "privacyPolicy": "《隱私政策》",
-    "submitBtnText": "註冊",
-    "hasAccount": "已經有帳戶？",
-    "toLogin": "去登入"
   },
   "lockScreen": {
     "pwdError": "密碼唔正確。",
@@ -211,9 +188,6 @@
   "menus": {
     "login": {
       "title": "登入"
-    },
-    "register": {
-      "title": "註冊"
     },
     "forgetPassword": {
       "title": "忘記密碼"

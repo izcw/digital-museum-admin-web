@@ -132,7 +132,7 @@ export class RouteTransformer {
           )
         }
         // 新增/编辑藏品使用独立页面，并沿用藏品管理菜单的访问权限。
-        if (child.name === 'Collect') {
+        if (child.name === 'Collect' && !child.meta?.schoolReadOnly) {
           routes.push(
             this.transform(
               {

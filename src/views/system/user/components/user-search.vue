@@ -12,15 +12,17 @@
 
 <script setup lang="ts">
   import { uiText } from '@/locales/labels'
+  import { roleTitle } from '../accounts'
   interface Props {
     modelValue: Api.SystemManage.UserSearchParams
+    options?: Api.SystemManage.UserOptions
   }
   interface Emits {
     (e: 'update:modelValue', value: Api.SystemManage.UserSearchParams): void
     (e: 'search', params: Api.SystemManage.UserSearchParams): void
     (e: 'reset'): void
   }
-  const props = defineProps<Props>()
+  const props = withDefaults(defineProps<Props>(), { options: () => ({ roles: [], schools: [] }) })
   const emit = defineEmits<Emits>()
 
   // 表单数据双向绑定
@@ -49,10 +51,35 @@
       clearable: true
     },
     {
+      label: uiText('角色'),
+      key: 'roleCode',
+      type: 'select',
+      props: {
+        placeholder: uiText('请选择角色'),
+        clearable: true,
+        filterable: true,
+        options: props.options.roles.map((role) => ({
+          label: roleTitle(role.code, role.name),
+          value: role.code
+        }))
+      }
+    },
+    {
+      label: uiText('所属学校'),
+      key: 'schoolId',
+      type: 'select',
+      props: {
+        placeholder: uiText('请选择所属学校'),
+        clearable: true,
+        filterable: true,
+        options: props.options.schools.map((school) => ({ label: school.name, value: school.id }))
+      }
+    },
+    {
       label: uiText('手机号'),
       key: 'userPhone',
       type: 'input',
-      props: { placeholder: uiText('请输入手机号'), maxlength: '11' }
+      props: { placeholder: uiText('请输入手机号'), maxlength: '25' }
     },
     {
       label: uiText('邮箱'),
@@ -85,13 +112,11 @@
 
   // 事件
   function handleReset() {
-    console.log('重置表单')
     emit('reset')
   }
 
   async function handleSearch(params: Api.SystemManage.UserSearchParams) {
     await searchBarRef.value.validate()
     emit('search', params)
-    console.log('表单数据', params)
   }
 </script>

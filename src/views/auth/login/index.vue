@@ -10,6 +10,10 @@
         <div class="form">
           <h3 class="title">{{ $t('login.title') }}</h3>
           <p class="sub-title">{{ $t('login.subTitle') }}</p>
+          <ElTabs v-model="portal" stretch class="login-portals" :aria-label="uiText('登录身份')">
+            <ElTabPane :label="uiText('教师端')" name="teacher" :disabled="loading" />
+            <ElTabPane :label="uiText('管理员')" name="admin" :disabled="loading" />
+          </ElTabs>
           <ElAlert
             v-if="hasLegacyModelCredentials"
             type="info"
@@ -22,12 +26,13 @@
             :rules="rules"
             :key="formKey"
             @keyup.enter="handleSubmit"
-            style="margin-top: 25px"
+            @submit.prevent
           >
             <ElFormItem prop="username">
               <ElInput
                 class="custom-height"
                 :placeholder="$t('login.placeholder.username')"
+                autocomplete="username"
                 v-model.trim="formData.username"
               />
             </ElFormItem>
@@ -37,7 +42,7 @@
                 :placeholder="$t('login.placeholder.password')"
                 v-model.trim="formData.password"
                 type="password"
-                autocomplete="off"
+                autocomplete="current-password"
                 show-password
               />
             </ElFormItem>
@@ -62,13 +67,6 @@
                 {{ $t('login.btnText') }}
               </ElButton>
             </div>
-
-            <div class="mt-5 text-sm text-gray-600">
-              <span>{{ $t('login.noAccount') }}</span>
-              <RouterLink class="ml-1 text-theme" :to="{ name: 'Register' }">{{
-                $t('login.register')
-              }}</RouterLink>
-            </div>
           </ElForm>
         </div>
       </div>
@@ -82,7 +80,7 @@
   import { useUserStore } from '@/store/modules/user'
   import { useI18n } from 'vue-i18n'
   import { HttpError } from '@/utils/http/error'
-  import { fetchLogin } from '@/api/auth'
+  import { fetchLogin, notifyAccountChange } from '@/api/auth'
   import { ElMessage, ElNotification, type FormInstance, type FormRules } from 'element-plus'
 
   defineOptions({ name: 'Login' })
@@ -101,6 +99,7 @@
 
   const { t, locale } = useI18n()
   const formKey = ref(0)
+  const portal = ref<Api.Auth.LoginParams['portal']>('admin')
 
   // 监听语言切换，重置表单
   watch(locale, () => {
@@ -128,7 +127,7 @@
 
   // 登录
   const handleSubmit = async () => {
-    if (!formRef.value) return
+    if (loading.value || !formRef.value) return
 
     try {
       // 表单验证
@@ -141,25 +140,27 @@
       const { username, password } = formData
 
       await fetchLogin({
+        portal: portal.value,
         userName: username,
         password
       })
 
       // api-server 使用 HttpOnly Cookie 维护登录会话。
       userStore.setLoginStatus(true)
+      await nextTick()
+      notifyAccountChange()
 
       // 登录成功处理
       showLoginSuccessNotice()
 
       // 获取 redirect 参数，如果存在则跳转到指定页面，否则跳转到首页
       const redirect = route.query.redirect as string
-      router.push(redirect || '/')
+      await router.replace(portal.value === 'teacher' ? '/' : redirect || '/')
     } catch (error) {
       // 统一请求模块会自行处理 HttpError；api-server 登录失败则显示接口返回的消息。
       if (!(error instanceof HttpError)) {
         const message = error instanceof Error ? error.message : t('login.failed')
         ElMessage.error(message)
-        console.error('[Login] Unexpected error:', error)
       }
     } finally {
       loading.value = false
@@ -185,7 +186,20 @@
 </style>
 
 <style lang="scss" scoped>
-  :deep(.el-select__wrapper) {
-    height: 40px !important;
+  .login-portals {
+    margin: 16px 0 20px;
+
+    :deep(.el-tabs__header) {
+      margin: 0;
+    }
+
+    :deep(.el-tabs__item) {
+      height: 44px;
+      font-size: 15px;
+    }
+
+    :deep(.el-tabs__nav-wrap::after) {
+      height: 1px;
+    }
   }
 </style>

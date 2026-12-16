@@ -56,9 +56,11 @@
           ><ElButton @click="toggleUnread">{{
             active.unread ? uiText('标为已读') : uiText('标为未读')
           }}</ElButton
-          ><ElButton @click="router.push({ name: 'NotificationManage' })">{{
-            uiText('进入通知管理')
-          }}</ElButton></div
+          ><ElButton
+            v-if="router.hasRoute('NotificationManage')"
+            @click="router.push({ name: 'NotificationManage' })"
+            >{{ uiText('进入通知管理') }}</ElButton
+          ></div
         ></header
       ><ElRow :gutter="10" class="info-row"
         ><ElCol
@@ -86,7 +88,7 @@
       ><div class="article-actions"
         ><ElButton :disabled="activeIndex <= 0" @click="move(-1)">{{ uiText('上一条') }}</ElButton
         ><ElButton
-          v-if="active.relatedRoute"
+          v-if="active.relatedRoute && router.hasRoute(active.relatedRoute)"
           type="primary"
           @click="router.push({ name: active.relatedRoute })"
           >{{ uiText('查看相关业务') }}</ElButton

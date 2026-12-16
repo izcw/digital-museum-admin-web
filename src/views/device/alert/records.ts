@@ -220,8 +220,9 @@ export const alerts = ref<AlertRecord[]>([
 ])
 const records = recordStore<AlertRecord[]>('alerts')
 const seed = JSON.parse(JSON.stringify(alerts.value))
-export async function loadAlerts() {
-  alerts.value = await records.load(seed)
+export async function loadAlerts(schoolScoped = false) {
+  if (schoolScoped) alerts.value = []
+  alerts.value = await records.load(schoolScoped ? [] : seed, !schoolScoped)
 }
 export async function saveAlerts() {
   try {

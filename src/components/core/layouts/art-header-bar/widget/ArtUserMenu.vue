@@ -14,7 +14,7 @@
     <template #reference>
       <img
         class="size-8.5 mr-5 c-p rounded-full max-sm:w-6.5 max-sm:h-6.5 max-sm:mr-[16px]"
-        src="@imgs/user/avatar.webp"
+        :src="userInfo.avatar || defaultAvatar"
         alt="avatar"
       />
     </template>
@@ -23,7 +23,7 @@
         <div class="flex-c pb-1 px-0">
           <img
             class="w-10 h-10 mr-3 ml-0 overflow-hidden rounded-full float-left"
-            src="@imgs/user/avatar.webp"
+            :src="userInfo.avatar || defaultAvatar"
           />
           <div class="w-[calc(100%-60px)] h-full">
             <span class="block text-sm font-medium text-g-800 truncate" :title="userInfo.userName">
@@ -35,7 +35,14 @@
           </div>
         </div>
         <ul class="py-4 mt-3 border-t border-g-300/80">
-          <li class="btn-item" @click="goPage('/system/user-center')">
+          <li
+            v-if="
+              !userInfo.schoolId &&
+              (userInfo.buttons?.includes('*') || userInfo.buttons?.includes('menu:user-center'))
+            "
+            class="btn-item"
+            @click="goPage('/system/user-center')"
+          >
             <ArtSvgIcon icon="ri:user-3-line" />
             <span>{{ $t('topBar.user.userCenter') }}</span>
           </li>
@@ -55,6 +62,8 @@
 
 <script setup lang="ts">
   import { useI18n } from 'vue-i18n'
+  import defaultAvatar from '@imgs/user/avatar.webp'
+  import { signOutAccount } from '@/api/auth'
   import { useRouter } from 'vue-router'
   import { ElMessageBox } from 'element-plus'
   import { useUserStore } from '@/store/modules/user'
@@ -95,7 +104,7 @@
         cancelButtonText: t('common.cancel'),
         customClass: 'login-out-dialog'
       }).then(() => {
-        userStore.logOut()
+        void signOutAccount()
       })
     }, 200)
   }

@@ -12,7 +12,12 @@
         <ElInput v-model="form.roleName" maxlength="50" :placeholder="uiText('请输入角色名称')" />
       </ElFormItem>
       <ElFormItem :label="uiText('角色编码')" prop="roleCode">
-        <ElInput v-model="form.roleCode" maxlength="50" :placeholder="uiText('请输入角色编码')" />
+        <ElInput
+          v-model="form.roleCode"
+          :disabled="dialogType === 'edit' && roleData?.builtIn"
+          maxlength="50"
+          :placeholder="uiText('请输入角色编码')"
+        />
       </ElFormItem>
       <ElFormItem :label="uiText('描述')" prop="description">
         <ElInput
@@ -25,7 +30,10 @@
         />
       </ElFormItem>
       <ElFormItem :label="uiText('启用')">
-        <ElSwitch v-model="form.enabled" />
+        <ElSwitch
+          v-model="form.enabled"
+          :disabled="dialogType === 'edit' && roleData?.roleCode === 'admin'"
+        />
       </ElFormItem>
     </ElForm>
     <template #footer>
@@ -41,6 +49,7 @@
   import { uiText } from '@/locales/labels'
   import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
   import { fetchCreateRole, fetchUpdateRole } from '@/api/system-manage'
+  import { roleTitle } from '../../user/accounts'
 
   type RoleListItem = Api.SystemManage.RoleListItem
 
@@ -83,7 +92,7 @@
   const initForm = () => {
     const role = props.dialogType === 'edit' ? props.roleData : undefined
     Object.assign(form, {
-      roleName: role?.roleName ?? '',
+      roleName: role ? roleTitle(role.roleCode, role.roleName) : '',
       roleCode: role?.roleCode ?? '',
       description: role?.description ?? '',
       enabled: role?.enabled ?? true
@@ -96,11 +105,17 @@
   )
 
   const handleSubmit = async () => {
-    if (!formRef.value || !(await formRef.value.validate())) return
+    if (saving.value || !formRef.value || !(await formRef.value.validate().catch(() => false)))
+      return
     saving.value = true
     try {
       if (props.dialogType === 'add') await fetchCreateRole({ ...form })
-      else await fetchUpdateRole(props.roleData!.roleId, { ...form })
+      else {
+        const role = props.roleData!
+        const roleName =
+          form.roleName === roleTitle(role.roleCode, role.roleName) ? role.roleName : form.roleName
+        await fetchUpdateRole(role.roleId, { ...form, roleName })
+      }
       ElMessage.success(
         props.dialogType === 'add' ? uiText('角色新增成功') : uiText('角色修改成功')
       )

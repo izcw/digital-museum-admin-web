@@ -46,7 +46,11 @@
         />
 
         <!-- 快速入口 -->
-        <ArtFastEnter v-if="shouldShowFastEnter && width >= headerBarFastEnterMinWidth">
+        <ArtFastEnter
+          v-if="
+            !userStore.info.schoolId && shouldShowFastEnter && width >= headerBarFastEnterMinWidth
+          "
+        >
           <ArtIconButton icon="ri:function-line" class="ml-3" />
         </ArtFastEnter>
 
@@ -117,7 +121,11 @@
 
         <!-- 通知按钮 -->
         <ArtIconButton
-          v-if="shouldShowNotification"
+          v-if="
+            shouldShowNotification &&
+            (userStore.info.buttons?.includes('*') ||
+              userStore.info.buttons?.includes('menu:notification-inbox'))
+          "
           icon="ri:notification-2-line"
           class="notice-button relative"
           @click="visibleNotice"

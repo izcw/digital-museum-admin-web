@@ -206,13 +206,18 @@ function handleLoginStatus(
   userStore: ReturnType<typeof useUserStore>,
   next: NavigationGuardNext
 ): boolean {
+  // 切换身份须先注销当前会话，避免沿用上一个账号注册的菜单。
+  if (userStore.isLogin && to.name === 'Login') {
+    next({ path: '/', replace: true })
+    return false
+  }
   // 已登录或访问登录页或静态路由，直接放行
   if (userStore.isLogin || to.path === RoutesAlias.Login || isStaticRoute(to.path)) {
     return true
   }
 
   // 未登录且访问需要权限的页面，跳转到登录页并携带 redirect 参数
-  userStore.logOut()
+  userStore.logOut(false)
   next({
     name: 'Login',
     query: { redirect: to.fullPath }
