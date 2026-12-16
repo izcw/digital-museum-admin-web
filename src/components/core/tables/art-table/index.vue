@@ -3,11 +3,11 @@
 <!-- 扩展功能：分页组件、渲染自定义列、loading、表格全局边框、斑马纹、表格尺寸、表头背景配置 -->
 <!-- 获取 ref：默认暴露了 elTableRef 外部通过 ref.value.elTableRef 可以调用 el-table 方法 -->
 <template>
-  <div class="art-table" :class="{ 'is-empty': isEmpty }" :style="containerHeight">
+  <div ref="tableRoot" class="art-table" :class="{ 'is-empty': isEmpty }" :style="containerHeight">
     <ElTable ref="elTableRef" v-loading="!!loading" v-bind="mergedTableProps">
       <template v-for="col in columns" :key="col.prop || col.type">
         <!-- 渲染全局序号列 -->
-        <ElTableColumn v-if="col.type === 'globalIndex'" v-bind="{ ...col }">
+        <ElTableColumn v-if="col.type === 'globalIndex'" v-bind="cleanColumnProps(col)">
           <template #default="{ $index }">
             <span>{{ getGlobalIndex($index) }}</span>
           </template>
@@ -52,22 +52,17 @@
       </template>
     </ElTable>
 
-    <div
-      class="pagination custom-pagination"
-      v-if="showPagination"
-      :class="mergedPaginationOptions?.align"
+    <ArtPagination
+      v-if="pagination && !isEmpty"
       ref="paginationRef"
-    >
-      <ElPagination
-        v-bind="mergedPaginationOptions"
-        :total="pagination?.total"
-        :disabled="loading"
-        :page-size="pagination?.size"
-        :current-page="pagination?.current"
-        @size-change="handleSizeChange"
-        @current-change="handleCurrentChange"
-      />
-    </div>
+      :total="pagination.total"
+      :disabled="loading"
+      :size="pagination.size"
+      :current="pagination.current"
+      :options="paginationOptions"
+      @update:size="handleSizeChange"
+      @update:current="handleCurrentChange"
+    />
   </div>
 </template>
 
@@ -80,13 +75,14 @@
   import { useTableStore } from '@/store/modules/table'
   import { useCommon } from '@/hooks/core/useCommon'
   import { useTableHeight } from '@/hooks/core/useTableHeight'
-  import { useResizeObserver, useWindowSize } from '@vueuse/core'
+  import { useElementSize, useResizeObserver } from '@vueuse/core'
+  import ArtPagination, { type PaginationOptions } from '../art-pagination/index.vue'
+  import { fixedColumnLayout } from '@/utils/table/columnLayout'
 
   defineOptions({ name: 'ArtTable' })
 
-  const { width } = useWindowSize()
   const elTableRef = ref<InstanceType<typeof ElTable> | null>(null)
-  const paginationRef = ref<HTMLElement>()
+  const paginationRef = ref<InstanceType<typeof ArtPagination>>()
   const tableHeaderRef = ref<HTMLElement>()
   const tableStore = useTableStore()
   const { isBorder, isZebra, tableSize, isFullScreen, isHeaderBackground } = storeToRefs(tableStore)
@@ -99,24 +95,6 @@
     size: number
     /** 总条目数 */
     total: number
-  }
-
-  /** 分页器配置选项接口 */
-  interface PaginationOptions {
-    /** 每页显示个数选择器的选项列表 */
-    pageSizes?: number[]
-    /** 分页器的对齐方式 */
-    align?: 'left' | 'center' | 'right'
-    /** 分页器的布局 */
-    layout?: string
-    /** 是否显示分页器背景 */
-    background?: boolean
-    /** 只有一页时是否隐藏分页器 */
-    hideOnSinglePage?: boolean
-    /** 分页器的大小 */
-    size?: 'small' | 'default' | 'large'
-    /** 分页器的页码数量 */
-    pagerCount?: number
   }
 
   /** ArtTable 组件的 Props 接口 */
@@ -151,39 +129,6 @@
   const instance = getCurrentInstance()
   const attrs = useAttrs()
 
-  const LAYOUT = {
-    MOBILE: 'prev, pager, next, sizes, jumper, total',
-    IPAD: 'prev, pager, next, jumper, total',
-    DESKTOP: 'total, prev, pager, next, sizes, jumper'
-  }
-
-  const layout = computed(() => {
-    if (width.value < 768) {
-      return LAYOUT.MOBILE
-    } else if (width.value < 1024) {
-      return LAYOUT.IPAD
-    } else {
-      return LAYOUT.DESKTOP
-    }
-  })
-
-  // 默认分页常量
-  const DEFAULT_PAGINATION_OPTIONS: PaginationOptions = {
-    pageSizes: [10, 20, 30, 50, 100],
-    align: 'center',
-    background: true,
-    layout: layout.value,
-    hideOnSinglePage: false,
-    size: 'default',
-    pagerCount: width.value > 1200 ? 7 : 5
-  }
-
-  // 合并分页配置
-  const mergedPaginationOptions = computed(() => ({
-    ...DEFAULT_PAGINATION_OPTIONS,
-    ...props.paginationOptions
-  }))
-
   // 边框 (优先级：props > store)
   const border = computed(() => props.border ?? isBorder.value)
   // 斑马纹
@@ -193,19 +138,8 @@
   // 数据是否为空
   const isEmpty = computed(() => props.data?.length === 0)
 
-  const paginationHeight = ref(0)
+  const paginationHeight = computed(() => paginationRef.value?.height ?? 0)
   const tableHeaderHeight = ref(0)
-
-  // 使用 useResizeObserver 监听分页器高度变化
-  useResizeObserver(paginationRef, (entries) => {
-    const entry = entries[0]
-    if (entry) {
-      // 使用 requestAnimationFrame 避免 ResizeObserver loop 警告
-      requestAnimationFrame(() => {
-        paginationHeight.value = entry.contentRect.height
-      })
-    }
-  })
 
   // 使用 useResizeObserver 监听表格头部高度变化
   useResizeObserver(tableHeaderRef, (entries) => {
@@ -218,8 +152,8 @@
     }
   })
 
-  // 分页器与表格之间的间距常量（计算属性，响应 showTableHeader 变化）
-  const PAGINATION_SPACING = computed(() => (props.showTableHeader ? 6 : 15))
+  // 分页上方留 13px，表头预留的 12px 中已有 2px 超出实际的 10px 间隔。
+  const PAGINATION_SPACING = computed(() => (props.showTableHeader ? 11 : 13))
 
   // 使用表格高度计算 Hook
   const { containerHeight } = useTableHeight({
@@ -270,18 +204,23 @@
       : undefined
   }))
 
-  // 是否显示分页器
-  const showPagination = computed(() => props.pagination && !isEmpty.value)
-
   // Element Plus 在部分场景会先用 $index = -1 进行预渲染。
   // 这对普通展示无影响，但会让 ElForm 错误注册出 lineList.-1.xxx 这类字段。
   const shouldRenderSlotScope = (slotScope: { $index?: number }) => {
     return slotScope.$index === undefined || slotScope.$index >= 0
   }
 
+  const tableRoot = ref<HTMLElement>()
+  const { width: tableWidth } = useElementSize(tableRoot)
+  const fixedLayout = computed(() => fixedColumnLayout(props.columns, tableWidth.value))
+
   // 清理列属性，移除插槽相关的自定义属性，确保它们不会被 ElTableColumn 错误解释
   const cleanColumnProps = (col: ColumnOption) => {
     const columnProps = { ...col }
+    if (col.fixed && fixedLayout.value !== 'all') {
+      columnProps.fixed =
+        fixedLayout.value === 'operation' && col.prop === 'operation' ? 'right' : false
+    }
     // 删除自定义的插槽控制属性
     delete columnProps.useHeaderSlot
     delete columnProps.headerSlotName
@@ -330,13 +269,9 @@
       return
     }
 
-    const tableHeader = document.getElementById('art-table-header')
-    if (tableHeader) {
-      tableHeaderRef.value = tableHeader
-    } else {
-      // 如果找不到表格头部，设置为 undefined，useElementSize 会返回 0
-      tableHeaderRef.value = undefined
-    }
+    tableHeaderRef.value =
+      tableRoot.value?.parentElement?.querySelector<HTMLElement>(':scope > .art-table-header') ??
+      undefined
   }
 
   watchEffect(

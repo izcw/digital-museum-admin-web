@@ -35,7 +35,7 @@ pnpm exec tsx --test tests/collection-order.test.ts
 | ---------------------- | ------------------------------------------------------------ |
 | 登录失败/刷新后 401    | API、Redis、请求基础地址、Cookie、HTTPS 与 CORS              |
 | 菜单不可见             | 当前角色、服务端导航、VITE_ACCESS_MODE、路由组件映射         |
-| 身份接口返回 HTML/404  | vite.config.ts 未代理 /device-identities，见架构说明         |
+| 身份接口返回 HTML/404  | 检查 /device-identities 代理目标和服务端地址                 |
 | 设备监控不更新         | HTTP 查询与 /device-events 鉴权、代理 Upgrade、设备上报      |
 | 数字人另一浏览器不可见 | 当前只存 localStorage，无服务端同步                          |
 | 文件预览刷新失效       | 本地 object URL 不是持久资源地址                             |

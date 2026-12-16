@@ -1,18 +1,25 @@
 <template>
-  <div class="identity-page art-full-height">
-    <ElCard shadow="never">
+  <div class="art-full-height">
+    <ArtSearchBar
+      :items="[
+        {
+          key: 'serialNumber',
+          label: uiText('设备序列号'),
+          labelWidth: 88,
+          type: 'input',
+          props: { clearable: true, placeholder: uiText('设备序列号') }
+        }
+      ]"
+      @search="serialNumber = $event.serialNumber?.trim().toLowerCase() || ''"
+      @reset="serialNumber = ''"
+    />
+    <ElCard class="art-table-card" shadow="never">
       <template #header>
-        <div class="header">
-          <div>
-            <h2>{{ uiText('设备身份管理') }}</h2>
-            <p>{{ uiText('首次注册自动加入白名单；拉黑后设备不能重新注册。') }}</p>
-          </div>
-          <ElButton :loading="loading" @click="load">{{ uiText('刷新') }}</ElButton>
-        </div>
+        <p>{{ uiText('首次注册自动加入白名单；拉黑后设备不能重新注册。') }}</p>
       </template>
       <ElTabs v-model="activeTab">
         <ElTabPane :label="uiText('白名单（{0}）', data.allowlist.length)" name="allowlist">
-          <ElTable :data="data.allowlist" v-loading="loading" row-key="serialNumber">
+          <ArtListTable @refresh="load" :data="allowlist" :loading="loading" row-key="serialNumber">
             <ElTableColumn prop="serialNumber" :label="uiText('设备序列号')" min-width="260" />
             <ElTableColumn prop="deviceName" :label="uiText('设备名称')" min-width="150">
               <template #default="{ row }">{{
@@ -29,30 +36,55 @@
                 </ElTag>
               </template>
             </ElTableColumn>
-            <ElTableColumn prop="lastRegisteredAt" :label="uiText('最近注册')" min-width="180" />
-            <ElTableColumn :label="uiText('操作')" width="100" fixed="right">
+            <ElTableColumn
+              prop="lastRegisteredAt"
+              :label="uiText('最近注册')"
+              :width="TABLE_TIME_WIDTH"
+            >
+              <template #default="{ row }">{{ formatDateTime(row.lastRegisteredAt) }}</template>
+            </ElTableColumn>
+            <ElTableColumn
+              :label="uiText('操作')"
+              :width="actionColumnWidth(1)"
+              column-key="operation"
+              fixed="right"
+            >
               <template #default="{ row }">
-                <ElButton v-if="row.status === 'active'" link type="danger" @click="block(row)">{{
-                  uiText('拉黑')
-                }}</ElButton>
+                <ArtButtonTable
+                  v-if="row.status === 'active'"
+                  type="delete"
+                  icon="ri:forbid-line"
+                  :label="uiText('拉黑')"
+                  @click="block(row)"
+                />
               </template>
             </ElTableColumn>
-          </ElTable>
+          </ArtListTable>
         </ElTabPane>
         <ElTabPane :label="uiText('黑名单（{0}）', data.blocklist.length)" name="blocklist">
-          <ElTable :data="data.blocklist" v-loading="loading" row-key="serialNumber">
+          <ArtListTable @refresh="load" :data="blocklist" :loading="loading" row-key="serialNumber">
             <ElTableColumn prop="serialNumber" :label="uiText('设备序列号')" min-width="260" />
             <ElTableColumn prop="reason" :label="uiText('拉黑原因')" min-width="220" />
             <ElTableColumn prop="blockedByName" :label="uiText('操作人')" width="140" />
-            <ElTableColumn prop="blockedAt" :label="uiText('拉黑时间')" min-width="180" />
-            <ElTableColumn :label="uiText('操作')" width="110" fixed="right">
+            <ElTableColumn prop="blockedAt" :label="uiText('拉黑时间')" :width="TABLE_TIME_WIDTH">
+              <template #default="{ row }">{{ formatDateTime(row.blockedAt) }}</template>
+            </ElTableColumn>
+            <ElTableColumn
+              :label="uiText('操作')"
+              :width="actionColumnWidth(1)"
+              column-key="operation"
+              fixed="right"
+            >
               <template #default="{ row }">
-                <ElButton link type="primary" @click="unblock(row)">{{
-                  uiText('解除拉黑')
-                }}</ElButton>
+                <ArtButtonTable
+                  type="enable"
+                  icon="ri:lock-unlock-line"
+                  :label="uiText('解除拉黑')"
+                  @click="unblock(row)"
+                />
               </template>
             </ElTableColumn>
-          </ElTable>
+          </ArtListTable>
         </ElTabPane>
       </ElTabs>
     </ElCard>
@@ -60,7 +92,9 @@
 </template>
 
 <script setup lang="ts">
+  import { TABLE_TIME_WIDTH, actionColumnWidth } from '@/utils/table/columnLayout'
   import { uiText } from '@/locales/labels'
+  import { formatDateTime } from '@/utils/date'
   import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import { apiServerRequest } from '@/api/auth'
@@ -88,12 +122,22 @@
     allowlist: [],
     blocklist: []
   })
+  const serialNumber = ref('')
+  const matchesSerial = (item: Identity | BlockedIdentity) =>
+    item.serialNumber.toLowerCase().includes(serialNumber.value)
+  const allowlist = computed(() => data.allowlist.filter(matchesSerial))
+  const blocklist = computed(() => data.blocklist.filter(matchesSerial))
 
   async function load() {
     if (loading.value) return
     loading.value = true
     try {
-      Object.assign(data, (await apiServerRequest.get('/device-identities')).data)
+      const { data: result } = await apiServerRequest.get<typeof data>('/device-identities')
+      if (!Array.isArray(result?.allowlist) || !Array.isArray(result?.blocklist)) {
+        throw new Error('Invalid device identity list')
+      }
+      data.allowlist = result.allowlist
+      data.blocklist = result.blocklist
     } catch {
       ElMessage.error(uiText('加载设备身份失败'))
     } finally {
@@ -145,22 +189,6 @@
 </script>
 
 <style scoped lang="scss">
-  .identity-page {
-    padding: 16px;
-  }
-
-  .header {
-    display: flex;
-    gap: 16px;
-    align-items: flex-start;
-    justify-content: space-between;
-  }
-
-  h2 {
-    margin: 0 0 6px;
-    font-size: 20px;
-  }
-
   p {
     margin: 0;
     color: var(--el-text-color-secondary);

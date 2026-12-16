@@ -5,6 +5,7 @@ export interface CurrentUser {
   roles?: string[]
   permissions?: string[]
   schoolId?: number
+  schoolName?: string
   avatar?: string | null
 }
 
@@ -14,6 +15,7 @@ export function mapCurrentUser(user: CurrentUser): Api.Auth.UserInfo {
     buttons: user.permissions ?? [],
     roles: user.roles ?? [],
     schoolId: user.schoolId,
+    ...(user.schoolId && user.schoolName ? { schoolName: user.schoolName } : {}),
     ...(user.avatar ? { avatar: user.avatar } : {}),
     userId: Number(user.userid),
     userName: nickName,

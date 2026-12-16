@@ -1,67 +1,46 @@
 <template>
-  <div class="version-page page-content art-full-height">
-    <header class="page-heading">
-      <div>
-        <div class="title-line">
-          <h1>{{ uiText('版本与更新') }}</h1>
-        </div>
-        <p>{{ uiText('集中管理 Client 安装包，按关联学校执行灰度发布并跟踪升级进度。') }}</p>
-      </div>
-      <ElButton type="primary" @click="openCreateDialog">
-        <ArtSvgIcon icon="ri:upload-cloud-2-line" />
-        {{ uiText('上传新版本') }}
-      </ElButton>
-    </header>
-
-    <ElRow :gutter="16" class="stats-row">
-      <ElCol v-for="card in statsCards" :key="card.label" :xs="24" :sm="12" :xl="6">
-        <ArtStatsCard
-          :title="card.value"
-          :description="card.label"
-          :icon="card.icon"
-          :icon-style="card.iconStyle"
-          :show-arrow="false"
+  <div class="version-page art-full-height" :aria-label="uiText('版本与更新')">
+    <ArtSearchBar
+      :model-value="searchForm"
+      :items="[{ key: 'keyword', label: uiText('关键词') }]"
+      @search="applySearch"
+      @reset="resetSearch"
+    >
+      <template #keyword>
+        <ElInput
+          v-model="searchForm.keyword"
+          clearable
+          :placeholder="uiText('搜索版本号、文件名或更新说明')"
         />
-      </ElCol>
-    </ElRow>
-
-    <ElCard class="version-card art-table-card" shadow="never">
-      <div id="art-table-header" class="table-header">
-        <ElTabs v-model="activeStatusTab" class="status-tabs" @tab-change="handleStatusTabChange">
-          <ElTabPane
-            v-for="tab in statusTabs"
-            :key="tab.value"
-            :name="tab.value"
-            :label="`${tab.label} (${tab.count})`"
-          />
-        </ElTabs>
-
-        <div class="toolbar">
-          <div class="filters">
-            <ElInput
-              v-model="searchForm.keyword"
-              clearable
-              :placeholder="uiText('搜索版本号、文件名或更新说明')"
-              class="keyword-input"
-              @keyup.enter="applySearch"
-            >
-              <template #prefix><ArtSvgIcon icon="ri:search-line" /></template>
-            </ElInput>
-            <ElButton type="primary" @click="applySearch">{{ uiText('查询') }}</ElButton>
-            <ElButton @click="resetSearch">{{ uiText('重置') }}</ElButton>
-          </div>
-          <ElButton @click="refreshData()"
-            ><ArtSvgIcon icon="ri:refresh-line" />{{ uiText('刷新') }}</ElButton
+      </template>
+    </ArtSearchBar>
+    <ElCard class="art-table-card art-list-card">
+      <ArtTableHeader v-model:columns="columnChecks" :loading="loading" @refresh="refreshData">
+        <template #left>
+          <ElButton v-ripple @click="openCreateDialog">{{ uiText('上传新版本') }}</ElButton>
+        </template>
+        <template #bottom>
+          <ArtListSummary :items="statsCards" />
+          <ElTabs
+            v-model="activeStatusTab"
+            class="art-list-tabs"
+            @tab-change="handleStatusTabChange"
           >
-        </div>
-      </div>
+            <ElTabPane
+              v-for="tab in statusTabs"
+              :key="tab.value"
+              :name="tab.value"
+              :label="`${tab.label} (${tab.count})`"
+            />
+          </ElTabs>
+        </template>
+      </ArtTableHeader>
 
       <ArtTable
         :loading="loading"
         :data="pagedRecords"
         :columns="columns"
         :pagination="pagination"
-        :stripe="false"
         @pagination:size-change="handleSizeChange"
         @pagination:current-change="handleCurrentChange"
       />
@@ -352,7 +331,11 @@
               >{{ uiText('失败 {0}', taskFailedCount(currentDetailTask)) }}</span
             >
           </div>
-          <ElTable :data="currentDetailTask.deviceResults" size="small" class="device-result-table">
+          <ArtListTable
+            :data="currentDetailTask.deviceResults"
+            class="device-result-table"
+            @refresh="currentRecord && openDetail(currentRecord)"
+          >
             <ElTableColumn :label="uiText('设备')" min-width="180">
               <template #default="{ row }">
                 <div>{{
@@ -371,7 +354,7 @@
                 </ElTag>
               </template>
             </ElTableColumn>
-            <ElTableColumn :label="uiText('状态更新时间')" min-width="150">
+            <ElTableColumn :label="uiText('状态更新时间')" :width="TABLE_TIME_WIDTH">
               <template #default="{ row }">{{ formatDateTime(row.updatedAt) }}</template>
             </ElTableColumn>
             <ElTableColumn prop="errorMessage" :label="uiText('结果说明')" min-width="150">
@@ -380,23 +363,25 @@
                 (row.status === 'downloading' ? uiText('已上报开始下载，等待安装结果') : '-')
               }}</template>
             </ElTableColumn>
-            <ElTableColumn :label="uiText('操作')" width="70" fixed="right">
+            <ElTableColumn
+              :label="uiText('操作')"
+              :width="actionColumnWidth(1)"
+              column-key="operation"
+              fixed="right"
+            >
               <template #default="{ row }">
-                <ElButton
+                <ArtButtonTable
                   v-if="
                     row.status === 'failed' &&
                     currentRecord.status !== 'archived' &&
                     ['releasing', 'partial_failed'].includes(currentDetailTask.status)
                   "
-                  link
-                  type="primary"
+                  type="retry"
                   @click="handleRetryDevice(row.deviceId)"
-                >
-                  {{ uiText('重试') }}
-                </ElButton>
+                />
               </template>
             </ElTableColumn>
-          </ElTable>
+          </ArtListTable>
         </section>
 
         <section v-if="currentVersionTasks.length" class="detail-section">
@@ -419,11 +404,12 @@
 </template>
 
 <script setup lang="ts">
+  import { TABLE_TIME_WIDTH, actionColumnWidth } from '@/utils/table/columnLayout'
+  import ArtButtonTable from '@/components/core/forms/art-button-table/index.vue'
   import { uiText } from '@/locales/labels'
   import axios from 'axios'
   import { compareVersions, isValidInstallerSize } from './version-utils'
   import {
-    ElButton,
     ElMessage,
     ElMessageBox,
     ElTag,
@@ -680,25 +666,25 @@
       label: uiText('最新软件版本'),
       value: `v${latestSoftware.value?.version ?? '-'}`,
       icon: 'ri:windows-line',
-      iconStyle: 'bg-theme'
+      tone: 'primary'
     },
     {
       label: uiText('纳管设备'),
       value: `${publishTargets.value.length} 台`,
       icon: 'ri:computer-line',
-      iconStyle: 'bg-secondary'
+      tone: 'neutral'
     },
     {
       label: uiText('待更新设备'),
       value: `${pendingDevices.value} 台`,
       icon: 'ri:download-cloud-2-line',
-      iconStyle: 'bg-warning'
+      tone: 'warning'
     },
     {
       label: uiText('累计更新成功率'),
       value: `${successRate.value}%`,
       icon: 'ri:checkbox-circle-line',
-      iconStyle: 'bg-success'
+      tone: 'success'
     }
   ])
 
@@ -751,7 +737,7 @@
     },
     { immediate: true }
   )
-  const { columns } = useTableColumns<VersionRecord>(() => [
+  const { columns, columnChecks } = useTableColumns<VersionRecord>(() => [
     { type: 'globalIndex', label: uiText('序号'), width: 70, fixed: 'left' },
     {
       prop: 'version',
@@ -821,73 +807,72 @@
     {
       prop: 'createdAt',
       label: uiText('创建时间'),
-      width: 180,
+      width: TABLE_TIME_WIDTH,
       sortable: true,
       formatter: (row) => formatDateTime(row.createdAt)
     },
     {
       prop: 'operation',
       label: uiText('操作'),
-      width: 300,
+      width: actionColumnWidth(5),
       fixed: 'right',
       disabled: true,
       formatter: (row) =>
-        h('div', { class: 'table-actions' }, [
-          h(
-            ElButton,
-            {
-              tag: 'a',
-              link: true,
-              type: 'primary',
-              href: getVersionDownloadUrl(row.id),
-              target: '_blank',
-              rel: 'noopener'
-            },
-            () => uiText('下载')
-          ),
-          h(ElButton, { link: true, type: 'primary', onClick: () => openDetail(row) }, () =>
-            uiText('详情')
-          ),
+        h('div', { class: 'flex items-center' }, [
+          h(ArtButtonTable, {
+            icon: 'ri:download-line',
+            label: uiText('下载'),
+            href: getVersionDownloadUrl(row.id),
+            target: '_blank',
+            rel: 'noopener'
+          }),
+          h(ArtButtonTable, {
+            type: 'view',
+            label: uiText('详情'),
+            onClick: () => openDetail(row)
+          }),
           ['draft', 'published', 'partial_failed'].includes(row.status)
-            ? h(
-                ElButton,
-                { link: true, type: 'primary', onClick: () => openPublishDialog(row) },
-                () => (row.status === 'draft' ? uiText('发布') : uiText('新建任务'))
-              )
+            ? h(ArtButtonTable, {
+                type: 'publish',
+                label: row.status === 'draft' ? uiText('发布') : uiText('新建任务'),
+                onClick: () => openPublishDialog(row)
+              })
             : null,
           row.status === 'releasing'
-            ? h(ElButton, { link: true, type: 'warning', onClick: () => handlePause(row) }, () =>
-                uiText('暂停')
-              )
+            ? h(ArtButtonTable, {
+                type: 'disable',
+                label: uiText('暂停'),
+                onClick: () => handlePause(row)
+              })
             : null,
           row.status === 'paused'
-            ? h(ElButton, { link: true, type: 'primary', onClick: () => handleResume(row) }, () =>
-                uiText('继续')
-              )
+            ? h(ArtButtonTable, {
+                type: 'enable',
+                label: uiText('继续'),
+                onClick: () => handleResume(row)
+              })
             : null,
           ['scheduled', 'paused'].includes(row.status)
-            ? h(
-                ElButton,
-                { link: true, type: 'danger', onClick: () => handleCancelTask(row) },
-                () => uiText('取消任务')
-              )
+            ? h(ArtButtonTable, {
+                type: 'delete',
+                icon: 'ri:close-circle-line',
+                label: uiText('取消任务'),
+                onClick: () => handleCancelTask(row)
+              })
             : null,
           ['published', 'partial_failed'].includes(row.status)
-            ? h(ElButton, { link: true, type: 'danger', onClick: () => handleArchive(row) }, () =>
-                uiText('归档')
-              )
+            ? h(ArtButtonTable, {
+                type: 'delete',
+                icon: 'ri:archive-line',
+                label: uiText('归档'),
+                onClick: () => handleArchive(row)
+              })
             : null,
           row.status === 'draft'
-            ? h(ElButton, { link: true, type: 'primary', onClick: () => openEditDialog(row) }, () =>
-                uiText('编辑')
-              )
+            ? h(ArtButtonTable, { type: 'edit', onClick: () => openEditDialog(row) })
             : null,
           row.status === 'draft'
-            ? h(
-                ElButton,
-                { link: true, type: 'danger', onClick: () => handleDeleteDraft(row) },
-                () => uiText('删除')
-              )
+            ? h(ArtButtonTable, { type: 'delete', onClick: () => handleDeleteDraft(row) })
             : null
         ])
     }
@@ -1228,75 +1213,8 @@
 </script>
 
 <style scoped lang="scss">
-  .version-page {
-    box-sizing: border-box;
-    min-height: 0;
-    padding-bottom: 20px;
-  }
-
-  .page-heading {
-    display: flex;
-    gap: 24px;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 18px;
-  }
-
-  .title-line {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-  }
-
-  .page-heading h1 {
-    margin: 0;
-    font-size: 24px;
-    font-weight: 600;
-    color: var(--art-text-gray-900);
-  }
-
-  .page-heading p {
-    margin: 7px 0 0;
-    font-size: 14px;
-    color: var(--art-text-gray-600);
-  }
-
-  .stats-row {
-    margin-bottom: 16px;
-  }
-
-  .stats-row :deep(.el-col) {
-    margin-bottom: 12px;
-  }
-
-  .version-card :deep(.el-card__body) {
-    min-height: 0;
-    padding-top: 6px;
-  }
-
-  .toolbar,
-  .filters {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-  }
-
-  .toolbar {
-    justify-content: space-between;
-    margin-bottom: 18px;
-  }
-
-  .status-tabs :deep(.el-tabs__header) {
-    margin-bottom: 14px;
-  }
-
-  .keyword-input {
-    width: 320px;
-  }
-
   :deep(.version-cell),
-  :deep(.file-cell),
-  :deep(.table-actions) {
+  :deep(.file-cell) {
     display: flex;
     align-items: center;
   }
@@ -1313,10 +1231,6 @@
   :deep(.file-cell small) {
     margin-top: 3px;
     color: var(--art-text-gray-500);
-  }
-
-  :deep(.table-actions) {
-    gap: 2px;
   }
 
   :deep(.upgrade-progress-text) {
@@ -1567,26 +1481,5 @@
 
   .dot.failed {
     background: var(--art-error);
-  }
-
-  @media (width <= 900px) {
-    .page-heading,
-    .toolbar,
-    .filters {
-      align-items: stretch;
-    }
-
-    .page-heading,
-    .toolbar {
-      flex-direction: column;
-    }
-
-    .filters {
-      flex-wrap: wrap;
-    }
-
-    .keyword-input {
-      width: 100%;
-    }
   }
 </style>

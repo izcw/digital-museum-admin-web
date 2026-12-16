@@ -1,100 +1,100 @@
 <template>
   <div
-    class="monitor-page page-content art-full-height"
-    :class="{ 'monitor-detail-page': isDetailPage }"
+    class="monitor-page art-full-height"
+    :class="{ 'monitor-detail-page page-content': isDetailPage }"
+    :aria-label="isDetailPage ? uiText('设备监控详情') : uiText('设备监控')"
   >
     <template v-if="!isDetailPage">
-      <header class="page-heading">
-        <div>
-          <div class="title-line"
-            ><h1>{{ uiText('设备监控') }}</h1
-            ><ElTag type="info" effect="plain">{{ uiText('设备遥测') }}</ElTag></div
-          >
-          <p>{{ uiText('了解设备运行状态，及时发现资源异常与连接问题。') }}</p>
-        </div>
-        <span class="preview-note"
-          ><ArtSvgIcon icon="ri:information-line" />{{
-            schoolScoped
-              ? uiText('每 15 秒刷新 ·')
-              : uiText('WebSocket 实时更新 · 客户端每 20 秒上报 ·')
-          }}
-          {{ refreshError || uiText('显示最近一次设备上报') }}</span
-        >
-      </header>
-
-      <section class="summary-grid" :aria-label="uiText('设备状态概览')">
-        <button
-          v-for="card in cards"
-          :key="card.key"
-          class="summary-card"
-          :class="{ selected: activeState === card.key }"
-          @click="selectState(card.key)"
-        >
-          <span class="summary-icon" :class="card.tone"><ArtSvgIcon :icon="card.icon" /></span>
-          <span class="summary-copy"
-            ><span>{{ card.label }}</span
-            ><strong
-              >{{ card.count }}<small>{{ uiText('台') }}</small></strong
-            ><span class="summary-hint">{{ card.hint }}</span></span
-          >
-        </button>
-      </section>
-
-      <ElCard shadow="never" class="monitor-card">
-        <div class="section-heading"
-          ><div
-            ><h2>{{ uiText('运行状态') }}</h2
-            ><p>{{
-              schoolScoped
-                ? uiText('查看本校设备，点击详情查看运行指标。')
-                : uiText('按学校和标签查看设备，点击详情查看运行指标。')
-            }}</p></div
-          ><span class="muted">{{ refreshedAt || uiText('正在加载') }}</span></div
-        >
-        <ElForm class="filters" @submit.prevent="applySearch">
+      <ArtSearchBar
+        :model-value="draft"
+        :items="[
+          { key: 'keyword', label: uiText('关键词') },
+          { key: 'school', label: uiText('所属学校'), hidden: schoolScoped },
+          { key: 'tag', label: uiText('设备标签'), hidden: schoolScoped }
+        ]"
+        @search="applySearch"
+        @reset="resetSearch"
+      >
+        <template #keyword>
           <ElInput
             v-model="draft.keyword"
             clearable
             :placeholder="uiText('搜索设备名称、编号或 IP')"
             :aria-label="uiText('搜索设备')"
-            @keyup.enter="applySearch"
-            ><template #prefix><ArtSvgIcon icon="ri:search-line" /></template
-          ></ElInput>
+          />
+        </template>
+        <template #school>
           <ElSelect
-            v-if="!schoolScoped"
             v-model="draft.school"
             clearable
             :placeholder="uiText('全部学校')"
             :aria-label="uiText('学校筛选')"
-            ><ElOption v-for="school in schools" :key="school" :label="school" :value="school"
-          /></ElSelect>
+          >
+            <ElOption v-for="school in schools" :key="school" :label="school" :value="school" />
+          </ElSelect>
+        </template>
+        <template #tag>
           <ElSelect
-            v-if="!schoolScoped"
             v-model="draft.tag"
             clearable
             :placeholder="uiText('全部标签')"
             :aria-label="uiText('标签筛选')"
-            ><ElOption v-for="tag in tags" :key="tag" :label="tag" :value="tag"
-          /></ElSelect>
-          <div class="filter-actions"
-            ><ElButton type="primary" native-type="submit">{{ uiText('查询') }}</ElButton
-            ><ElButton @click="resetSearch">{{ uiText('重置') }}</ElButton></div
           >
-        </ElForm>
-        <ElTabs v-model="activeState" @tab-change="page = 1">
-          <ElTabPane
-            v-for="card in cards"
-            :key="card.key"
-            :name="card.key"
-            :label="`${card.label} (${card.count})`"
-          />
-        </ElTabs>
-        <ElTable
+            <ElOption v-for="tag in tags" :key="tag" :label="tag" :value="tag" />
+          </ElSelect>
+        </template>
+      </ArtSearchBar>
+      <ElCard class="art-table-card art-list-card">
+        <ArtListTable
           :data="pagedDevices"
+          :page="page"
           row-key="id"
           :empty-text="uiText('没有符合条件的设备，请调整筛选条件')"
-          :stripe="false"
+          @refresh="refresh"
         >
+          <template #left>
+            <ElTag
+              type="info"
+              effect="plain"
+              :title="
+                schoolScoped
+                  ? uiText('查看本校设备，点击详情查看运行指标。')
+                  : uiText('按学校和标签查看设备，点击详情查看运行指标。')
+              "
+            >
+              {{ uiText('设备遥测') }}
+            </ElTag>
+            <span class="preview-note"
+              ><ArtSvgIcon icon="ri:information-line" />{{
+                schoolScoped
+                  ? uiText('每 15 秒刷新 ·')
+                  : uiText('WebSocket 实时更新 · 客户端每 20 秒上报 ·')
+              }}
+              {{ refreshError || uiText('显示最近一次设备上报') }}</span
+            >
+            <span class="muted">{{ refreshedAt || uiText('正在加载') }}</span>
+          </template>
+          <template #before>
+            <ArtListSummary
+              :aria-label="uiText('设备状态概览')"
+              :items="cards"
+              :active="activeState"
+              @select="selectState"
+            />
+            <ElTabs
+              v-model="activeState"
+              class="art-list-tabs"
+              :aria-label="uiText('运行状态')"
+              @tab-change="page = 1"
+            >
+              <ElTabPane
+                v-for="card in cards"
+                :key="card.key"
+                :name="card.key"
+                :label="`${card.label} (${card.value})`"
+              />
+            </ElTabs>
+          </template>
           <ElTableColumn :label="uiText('设备 / 所属学校')" min-width="245"
             ><template #default="{ row }"
               ><div class="device-cell"
@@ -107,7 +107,7 @@
               ></template
             ></ElTableColumn
           >
-          <ElTableColumn :label="uiText('健康评分')" width="130"
+          <ElTableColumn :label="uiText('健康评分')" width="122"
             ><template #default="{ row }"
               ><ElTag :type="getHealth(row).type"
                 >{{ getHealth(row).score ?? '—' }} · {{ uiText(getHealth(row).label) }}</ElTag
@@ -121,23 +121,23 @@
               ></template
             ></ElTableColumn
           >
-          <ElTableColumn label="CPU" width="130"
+          <ElTableColumn label="CPU" min-width="100"
             ><template #default="{ row }"
               ><MetricBar :value="row.cpu" :available="row.state === 'online'" /></template
           ></ElTableColumn>
-          <ElTableColumn label="GPU" width="130"
+          <ElTableColumn label="GPU" min-width="100"
             ><template #default="{ row }"
               ><MetricBar :value="row.gpu" :available="row.state === 'online'" /></template
           ></ElTableColumn>
-          <ElTableColumn :label="uiText('内存')" width="130"
+          <ElTableColumn :label="uiText('内存')" min-width="100"
             ><template #default="{ row }"
               ><MetricBar :value="row.memory" :available="row.state === 'online'" /></template
           ></ElTableColumn>
-          <ElTableColumn :label="uiText('磁盘')" width="130"
+          <ElTableColumn :label="uiText('磁盘')" min-width="100"
             ><template #default="{ row }"
               ><MetricBar :value="row.disk" :available="row.state === 'online'" /></template
           ></ElTableColumn>
-          <ElTableColumn :label="uiText('运行情况')" min-width="155"
+          <ElTableColumn :label="uiText('运行情况')" min-width="145"
             ><template #default="{ row }"
               ><ElTag
                 :type="row.state !== 'online' ? 'info' : row.issue ? 'warning' : 'success'"
@@ -152,34 +152,39 @@
               ></template
             ></ElTableColumn
           >
-          <ElTableColumn :label="uiText('最后心跳')" min-width="155"
+          <ElTableColumn :label="uiText('最后心跳')" :width="TABLE_TIME_WIDTH"
             ><template #default="{ row }"
               ><span>{{ row.heartbeat }}</span
               ><p class="muted">{{ row.freshness }}</p></template
             ></ElTableColumn
           >
-          <ElTableColumn :label="uiText('操作')" width="100" fixed="right"
-            ><template #default="{ row }"
-              ><ElButton link type="primary" @click="openDetails(row)">{{
-                uiText('查看详情')
-              }}</ElButton></template
-            ></ElTableColumn
+          <ElTableColumn
+            :label="uiText('操作')"
+            :width="actionColumnWidth(1)"
+            column-key="operation"
+            fixed="right"
           >
-        </ElTable>
-        <div class="table-footer"
-          ><span class="muted">{{ uiText('离线设备的当前指标暂不可用') }}</span
-          ><ElPagination
-            v-model:current-page="page"
-            :page-size="6"
-            :total="filteredDevices.length"
-            layout="total, prev, pager, next"
-        /></div>
+            <template #default="{ row }">
+              <ArtButtonTable type="view" @click="openDetails(row)" />
+            </template>
+          </ElTableColumn>
+          <template #after>
+            <p class="muted monitor-note">{{ uiText('离线设备的当前指标暂不可用') }}</p>
+          </template>
+          <template #pagination>
+            <ArtPagination
+              v-if="filteredDevices.length"
+              v-model:current="page"
+              v-model:size="pageSize"
+              :total="filteredDevices.length"
+            />
+          </template>
+        </ArtListTable>
       </ElCard>
     </template>
     <template v-else>
       <header class="page-heading"
         ><div
-          ><h1>{{ uiText('设备监控详情') }}</h1
           ><p>{{ uiText('查看一体机运行健康、教学服务与硬件状态。') }}</p></div
         ><ElButton @click="router.push({ name: 'DeviceMonitor' })"
           ><ArtSvgIcon icon="ri:arrow-left-line" />{{ uiText('返回设备监控') }}</ElButton
@@ -214,7 +219,7 @@
           show-icon
           class="detail-alert"
         />
-        <MuseumMonitorDetails :device="currentDevice">
+        <MuseumMonitorDetails @refresh="refresh" :device="currentDevice">
           <template #default="{ navigate }">
             <ElRow :gutter="10" class="detail-card-grid">
               <ElCol :span="24"><MonitorAlertOverview @navigate="navigate" /></ElCol>
@@ -234,7 +239,7 @@
           </template>
           <template v-if="currentDevice.realDevice" #hardware>
             <ElRow :gutter="10" class="detail-card-grid">
-              <ElCol :span="24"><LiveTelemetry mode="resources" /></ElCol>
+              <ElCol :span="24"><LiveTelemetry @refresh="refresh" mode="resources" /></ElCol>
               <ElCol :span="24"><LiveTelemetry mode="trend" /></ElCol>
               <ElCol v-if="!schoolScoped" :span="24"
                 ><DeviceDiagnosticLogs :device-id="currentDevice.id"
@@ -256,6 +261,10 @@
 </template>
 
 <script setup lang="ts">
+  import ArtPagination from '@/components/core/tables/art-pagination/index.vue'
+  import { useListPagination } from '@/hooks/core/useListPagination'
+  import { TABLE_TIME_WIDTH, actionColumnWidth } from '@/utils/table/columnLayout'
+  import { formatDateTime } from '@/utils/date'
   import { uiText } from '@/locales/labels'
   import { computed, defineComponent, h, reactive, ref, watch, onMounted, onUnmounted } from 'vue'
   import { storeToRefs } from 'pinia'
@@ -316,7 +325,6 @@
   const cardDefinitions: {
     key: StateFilter
     label: string
-    count: number
     hint: string
     icon: string
     tone: string
@@ -324,7 +332,6 @@
     {
       key: 'all',
       label: uiText('全部设备'),
-      count: 6,
       hint: uiText('已登记设备'),
       icon: 'ri:device-line',
       tone: 'primary'
@@ -332,7 +339,6 @@
     {
       key: 'online',
       label: uiText('在线设备'),
-      count: 4,
       hint: uiText('心跳连接正常'),
       icon: 'ri:wifi-line',
       tone: 'success'
@@ -340,7 +346,6 @@
     {
       key: 'offline',
       label: uiText('离线设备'),
-      count: 1,
       hint: uiText('超过 60 秒无上报'),
       icon: 'ri:wifi-off-line',
       tone: 'neutral'
@@ -348,7 +353,6 @@
     {
       key: 'attention',
       label: uiText('资源异常'),
-      count: 2,
       hint: uiText('需要关注运行指标'),
       icon: 'ri:alert-line',
       tone: 'warning'
@@ -356,7 +360,6 @@
     {
       key: 'unknown',
       label: uiText('未激活'),
-      count: 1,
       hint: uiText('等待首次连接'),
       icon: 'ri:time-line',
       tone: 'neutral'
@@ -385,7 +388,7 @@
       memory,
       disk,
       gpuModel: snapshot?.report.info.gpuModel || '—',
-      heartbeat: snapshot ? new Date(snapshot.receivedAt).toLocaleString() : '—',
+      heartbeat: snapshot ? formatDateTime(snapshot.receivedAt) : '—',
       ip: device.ipAddress || '—',
       version: device.clientVersion,
       uptime:
@@ -419,7 +422,8 @@
   const cards = computed(() =>
     cardDefinitions.map((card) => ({
       ...card,
-      count: monitorDevices.value.filter(
+      unit: uiText('台'),
+      value: monitorDevices.value.filter(
         (device) =>
           card.key === 'all' ||
           (card.key === 'attention'
@@ -489,7 +493,6 @@
   const draft = reactive({ keyword: '', school: '', tag: '' })
   const applied = reactive({ ...draft })
   const activeState = ref<StateFilter>('all')
-  const page = ref(1)
   const monitorStore = useDeviceMonitorStore()
   const { currentDevice } = storeToRefs(monitorStore)
   watch(
@@ -564,9 +567,7 @@
           .includes(applied.keyword.toLowerCase())
     )
   )
-  const pagedDevices = computed(() =>
-    filteredDevices.value.slice((page.value - 1) * 6, page.value * 6)
-  )
+  const { page, pageSize, pagedRows: pagedDevices } = useListPagination(filteredDevices)
   function applySearch() {
     Object.assign(applied, draft, { keyword: draft.keyword.trim() })
     page.value = 1
@@ -591,6 +592,7 @@
 
 <style scoped lang="scss">
   .monitor-detail-page {
+    gap: 20px;
     height: var(--art-full-height);
     min-height: 0;
     overflow: hidden auto !important;
@@ -613,32 +615,12 @@
     margin-bottom: 10px;
   }
 
-  .monitor-page {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-  }
-
   .page-heading,
-  .title-line,
-  .section-heading,
-  .table-footer,
   .detail-heading {
     display: flex;
     gap: 16px;
     align-items: center;
     justify-content: space-between;
-  }
-
-  .title-line {
-    gap: 12px;
-    justify-content: flex-start;
-  }
-
-  h1 {
-    font-size: 22px;
-    font-weight: 600;
-    color: var(--el-text-color-primary);
   }
 
   h2 {
@@ -651,7 +633,6 @@
   }
 
   .page-heading p,
-  .section-heading p,
   .muted,
   .preview-note {
     font-size: 12px;
@@ -664,37 +645,6 @@
     align-items: center;
   }
 
-  .summary-grid {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 16px;
-  }
-
-  .summary-card {
-    display: flex;
-    gap: 14px;
-    align-items: flex-start;
-    padding: 20px;
-    color: var(--el-text-color-regular);
-    text-align: left;
-    cursor: pointer;
-    background: var(--el-bg-color);
-    border: 1px solid var(--el-border-color-light);
-    border-radius: 12px;
-    transition: border-color 0.2s;
-  }
-
-  .summary-card:hover,
-  .summary-card.selected {
-    border-color: var(--el-color-primary);
-  }
-
-  .summary-card:focus-visible {
-    outline: 2px solid var(--el-color-primary);
-    outline-offset: 3px;
-  }
-
-  .summary-icon,
   .device-icon,
   .detail-icon {
     display: grid;
@@ -706,66 +656,6 @@
     color: var(--el-text-color-secondary);
     background: var(--el-fill-color-light);
     border-radius: 12px;
-  }
-
-  .summary-icon.primary {
-    color: var(--el-color-primary);
-    background: var(--el-color-primary-light-9);
-  }
-
-  .summary-icon.success {
-    color: var(--el-color-success);
-    background: var(--el-color-success-light-9);
-  }
-
-  .summary-icon.warning {
-    color: var(--el-color-warning);
-    background: var(--el-color-warning-light-9);
-  }
-
-  .summary-copy {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    font-size: 13px;
-  }
-
-  .summary-copy strong {
-    font-size: 30px;
-    font-variant-numeric: tabular-nums;
-    line-height: 1;
-    color: var(--el-text-color-primary);
-  }
-
-  .summary-copy small {
-    margin-left: 8px;
-    font-size: 12px;
-    font-weight: 400;
-    color: var(--el-text-color-secondary);
-  }
-
-  .summary-hint {
-    font-size: 11px;
-    color: var(--el-text-color-secondary);
-  }
-
-  .monitor-card {
-    border-radius: 12px;
-  }
-
-  .section-heading {
-    margin-bottom: 22px;
-  }
-
-  .filters {
-    display: grid;
-    grid-template-columns: minmax(220px, 1.4fr) minmax(180px, 1fr) minmax(160px, 1fr) auto;
-    gap: 12px;
-    margin-bottom: 16px;
-  }
-
-  .filter-actions {
-    display: flex;
   }
 
   .device-cell {
@@ -826,9 +716,8 @@
     font-size: 12px;
   }
 
-  .table-footer {
-    flex-wrap: wrap;
-    margin-top: 22px;
+  .monitor-note {
+    margin-top: 10px;
   }
 
   .detail-heading {
@@ -1000,45 +889,10 @@
     border-radius: 8px;
   }
 
-  @media (width <= 1200px) {
-    .summary-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-
-    .filters {
-      grid-template-columns: 1fr 1fr;
-    }
-  }
-
   @media (width <= 640px) {
-    .page-heading,
-    .section-heading {
+    .page-heading {
       flex-direction: column;
       align-items: flex-start;
-    }
-
-    .summary-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
-    }
-
-    .summary-card {
-      gap: 10px;
-      padding: 14px;
-    }
-
-    .summary-icon {
-      width: 32px;
-      height: 32px;
-      font-size: 18px;
-    }
-
-    .summary-copy strong {
-      font-size: 26px;
-    }
-
-    .filters {
-      grid-template-columns: 1fr;
     }
 
     .detail-heading {

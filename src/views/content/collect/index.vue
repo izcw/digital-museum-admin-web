@@ -1,26 +1,78 @@
 <template>
-  <div class="collection-page" v-loading="loading">
-    <ElCard class="collection-toolbar" shadow="never">
-      <div class="toolbar-main">
-        <div>
-          <h2>{{ uiText('小小博物馆') }}</h2>
-          <p>{{ uiText('统一维护藏品资料、展示图片与三维模型') }}</p>
-        </div>
-        <div v-if="canEdit" class="toolbar-actions">
-          <ContentIndexProgress kind="collections" />
-          <ElButton :loading="vectorSubmitting" @click="vectorizePublished">{{
-            uiText('一键向量')
-          }}</ElButton>
-          <ElButton @click="importVisible = true">
-            <ArtSvgIcon icon="ri:upload-cloud-2-line" />{{ uiText('导入资料包') }}
-          </ElButton>
-          <ElButton type="primary" @click="openEditor()">
-            <ArtSvgIcon icon="ri:add-line" />{{ uiText('新增藏品') }}
-          </ElButton>
-        </div>
-      </div>
+  <div class="collection-page art-full-height" :aria-label="uiText('小小博物馆')">
+    <ArtSearchBar
+      :items="[
+        { key: 'keyword', label: uiText('关键词') },
+        { key: 'period', label: uiText('年代') },
+        { key: 'museum', label: uiText('馆藏单位') },
+        { key: 'model', label: uiText('资源') },
+        { key: 'vector', label: uiText('向量'), hidden: !canEdit },
+        { key: 'sort', label: uiText('排序') }
+      ]"
+      :disabled-search="sorting || collectionDragging || loading"
+      @search="loadCollections"
+      @reset="resetFilters"
+    >
+      <template #keyword>
+        <ElInput v-model="keyword" clearable :placeholder="uiText('搜索名称、编号、材质或描述')" />
+      </template>
+      <template #period>
+        <ElSelect v-model="periodFilter" clearable :placeholder="uiText('全部年代')">
+          <ElOption
+            v-for="period in availablePeriods"
+            :key="period"
+            :label="uiText(period)"
+            :value="period"
+          />
+        </ElSelect>
+      </template>
+      <template #museum>
+        <ElSelect v-model="museumFilter" clearable :placeholder="uiText('全部单位')">
+          <ElOption
+            v-for="museum in availableMuseums"
+            :key="museum"
+            :label="museum"
+            :value="museum"
+          />
+        </ElSelect>
+      </template>
+      <template #model>
+        <ElSelect v-model="modelFilter" :placeholder="uiText('全部资源')">
+          <ElOption :label="uiText('全部资源')" value="all" />
+          <ElOption :label="uiText('包含 3D')" value="3d" />
+          <ElOption :label="uiText('仅图片')" value="image" />
+        </ElSelect>
+      </template>
+      <template #vector>
+        <VectorStatusFilter v-model="vectorFilter" style="width: 100%" />
+      </template>
+      <template #sort>
+        <ElSelect
+          v-model="sortMode"
+          :aria-label="uiText('藏品排序')"
+          :disabled="sorting || collectionDragging"
+        >
+          <ElOption :label="uiText('自定义排序')" value="custom" />
+          <ElOption :label="uiText('更新排序')" value="updated" />
+          <ElOption :label="uiText('上传排序')" value="created" />
+        </ElSelect>
+      </template>
+    </ArtSearchBar>
 
-      <ElTabs v-model="publishStatusTab" class="status-tabs">
+    <ArtGalleryCard
+      v-loading="loading"
+      :loading="sorting || collectionDragging || loading"
+      @refresh="loadCollections"
+    >
+      <template v-if="canEdit" #actions>
+        <ElButton v-ripple @click="openEditor()">{{ uiText('新增藏品') }}</ElButton>
+        <ElButton v-ripple @click="importVisible = true">{{ uiText('导入资料包') }}</ElButton>
+        <ElButton v-ripple :loading="vectorSubmitting" @click="vectorizePublished">{{
+          uiText('一键向量')
+        }}</ElButton>
+        <ContentIndexProgress kind="collections" />
+      </template>
+      <ElTabs v-model="publishStatusTab" class="status-tabs art-list-tabs">
         <ElTabPane name="unpublished">
           <template #label
             >{{ uiText('未发布') }} <span class="tab-count">{{ unpublishedCount }}</span></template
@@ -33,208 +85,166 @@
         </ElTabPane>
       </ElTabs>
 
-      <div class="filter-row">
-        <div class="category-tabs" role="tablist" :aria-label="uiText('藏品分类')">
-          <button
-            v-for="category in categories"
-            :key="category"
-            :class="{ active: activeCategory === category }"
-            type="button"
-            @click="activeCategory = category"
-          >
-            {{ uiText(category) }} <span>{{ categoryCount(category) }}</span>
-          </button>
-        </div>
-        <div class="filters">
-          <ElInput v-model="keyword" clearable :placeholder="uiText('搜索名称、编号、材质或描述')">
-            <template #prefix><ArtSvgIcon icon="ri:search-line" /></template>
-          </ElInput>
-          <ElSelect v-model="periodFilter" clearable :placeholder="uiText('全部年代')">
-            <ElOption
-              v-for="period in availablePeriods"
-              :key="period"
-              :label="uiText(period)"
-              :value="period"
-            />
-          </ElSelect>
-          <ElSelect v-model="museumFilter" clearable :placeholder="uiText('全部单位')">
-            <ElOption
-              v-for="museum in availableMuseums"
-              :key="museum"
-              :label="museum"
-              :value="museum"
-            />
-          </ElSelect>
-          <ElSelect v-model="modelFilter" :placeholder="uiText('全部资源')">
-            <ElOption :label="uiText('全部资源')" value="all" />
-            <ElOption :label="uiText('包含 3D')" value="3d" />
-            <ElOption :label="uiText('仅图片')" value="image" />
-          </ElSelect>
-          <VectorStatusFilter v-if="canEdit" v-model="vectorFilter" />
-          <ElSelect
-            v-model="sortMode"
-            :aria-label="uiText('藏品排序')"
-            :disabled="sorting || collectionDragging"
-          >
-            <ElOption :label="uiText('自定义排序')" value="custom" />
-            <ElOption :label="uiText('更新排序')" value="updated" />
-            <ElOption :label="uiText('上传排序')" value="created" />
-          </ElSelect>
-        </div>
-      </div>
-    </ElCard>
-
-    <div class="result-meta">
-      <span>{{ uiText('共 {0} 件藏品', filteredCollections.length) }}</span>
-      <small v-if="canEdit">{{
-        sortMode === 'custom'
-          ? uiText('自定义排序：可拖动卡片右下角调整顺序，藏宝优先')
-          : uiText('仅调整后台查看顺序，不改变客户端排序；切回自定义排序后可拖拽')
-      }}</small>
-      <ElButton text :disabled="sorting || collectionDragging" @click="loadCollections"
-        ><ArtSvgIcon icon="ri:refresh-line" />{{ uiText('刷新') }}</ElButton
-      >
-    </div>
-
-    <VueDraggable
-      v-if="filteredCollections.length"
-      v-model="displayCollections"
-      target=".collection-grid"
-      :class="{ 'is-sorting': collectionDragging }"
-      :disabled="!canEdit || sortMode !== 'custom' || sorting || loading"
-      handle=".collection-drag-handle"
-      ghost-class="collection-drag-placeholder"
-      chosen-class="collection-drag-chosen"
-      drag-class="collection-dragging"
-      fallback-class="collection-drag-fallback"
-      :force-fallback="true"
-      :fallback-on-body="true"
-      :fallback-tolerance="4"
-      :animation="220"
-      easing="cubic-bezier(0.22, 1, 0.36, 1)"
-      :swap-threshold="0.55"
-      :invert-swap="true"
-      :inverted-swap-threshold="0.72"
-      :scroll="true"
-      :scroll-sensitivity="80"
-      :scroll-speed="10"
-      :bubble-scroll="true"
-      :on-move="canMoveCollection"
-      @start="startCollectionDrag"
-      @end="endCollectionDrag"
-      @unchoose="endCollectionDrag"
-    >
-      <TransitionGroup name="collection-order" tag="div" class="collection-grid">
-        <ElCard
-          v-for="item in displayCollections"
-          :key="item.id"
-          class="collection-card"
-          :data-collection-id="item.id"
-          shadow="hover"
-          @contextmenu.prevent="showContextMenu($event, item)"
+      <div class="category-tabs" role="tablist" :aria-label="uiText('藏品分类')">
+        <button
+          v-for="category in categories"
+          :key="category"
+          :class="{ active: activeCategory === category }"
+          type="button"
+          @click="activeCategory = category"
         >
-          <div
-            class="cover-wrap"
-            role="button"
-            tabindex="0"
-            :aria-label="uiText('查看{0}详情', item.title)"
-            @click="openDetail(item)"
-            @keydown.enter="openDetail(item)"
-            @keydown.space.prevent="openDetail(item)"
+          {{ uiText(category) }} <span>{{ categoryCount(category) }}</span>
+        </button>
+      </div>
+      <div class="result-meta">
+        <span>{{ uiText('共 {0} 件藏品', filteredCollections.length) }}</span>
+        <small v-if="canEdit">{{
+          sortMode === 'custom'
+            ? uiText('自定义排序：可拖动卡片右下角调整顺序，藏宝优先')
+            : uiText('仅调整后台查看顺序，不改变客户端排序；切回自定义排序后可拖拽')
+        }}</small>
+      </div>
+
+      <VueDraggable
+        v-if="filteredCollections.length"
+        v-model="displayCollections"
+        target=".collection-grid"
+        :class="{ 'is-sorting': collectionDragging }"
+        :disabled="!canEdit || sortMode !== 'custom' || sorting || loading"
+        handle=".collection-drag-handle"
+        ghost-class="collection-drag-placeholder"
+        chosen-class="collection-drag-chosen"
+        drag-class="collection-dragging"
+        fallback-class="collection-drag-fallback"
+        :force-fallback="true"
+        :fallback-on-body="true"
+        :fallback-tolerance="4"
+        :animation="220"
+        easing="cubic-bezier(0.22, 1, 0.36, 1)"
+        :swap-threshold="0.55"
+        :invert-swap="true"
+        :inverted-swap-threshold="0.72"
+        :scroll="true"
+        :scroll-sensitivity="80"
+        :scroll-speed="10"
+        :bubble-scroll="true"
+        :on-move="canMoveCollection"
+        @start="startCollectionDrag"
+        @end="endCollectionDrag"
+        @unchoose="endCollectionDrag"
+      >
+        <TransitionGroup name="collection-order" tag="div" class="collection-grid">
+          <ElCard
+            v-for="item in displayCollections"
+            :key="item.id"
+            class="collection-card"
+            :data-collection-id="item.id"
+            shadow="hover"
+            @contextmenu.prevent="showContextMenu($event, item)"
           >
-            <ElImage :src="item.cover" fit="contain" class="collection-cover" lazy>
-              <template #error
-                ><div class="image-state"><ArtSvgIcon icon="ri:image-line" /></div
-              ></template>
-            </ElImage>
-            <span class="category-badge">{{ uiText(item.category) }}</span>
-            <ElTag
-              v-if="item.treasured"
-              style="position: absolute; bottom: 12px; left: 12px"
-              type="warning"
-              >{{ uiText('藏宝 · 自动下载') }}</ElTag
+            <div
+              class="cover-wrap"
+              role="button"
+              tabindex="0"
+              :aria-label="uiText('查看{0}详情', item.title)"
+              @click="openDetail(item)"
+              @keydown.enter="openDetail(item)"
+              @keydown.space.prevent="openDetail(item)"
             >
-            <span v-if="item.hasModel" class="model-badge" :title="uiText('包含 3D 模型')">
-              <ArtSvgIcon icon="ri:box-3-line" />
-            </span>
-          </div>
-          <div class="card-content">
-            <div class="title-row">
-              <h3 :title="item.title">{{ item.title }}</h3>
-              <ElDropdown
-                v-if="canEdit"
-                trigger="click"
-                @command="(command: string) => handleCommand(command, item)"
-                @click.stop
+              <ElImage :src="item.cover" fit="contain" class="collection-cover" lazy>
+                <template #error
+                  ><div class="image-state"><ArtSvgIcon icon="ri:image-line" /></div
+                ></template>
+              </ElImage>
+              <span class="category-badge">{{ uiText(item.category) }}</span>
+              <ElTag
+                v-if="item.treasured"
+                style="position: absolute; bottom: 12px; left: 12px"
+                type="warning"
+                >{{ uiText('藏宝 · 自动下载') }}</ElTag
               >
-                <ElButton text circle :aria-label="uiText('藏品操作')"
-                  ><ArtSvgIcon icon="ri:more-2-fill"
-                /></ElButton>
-                <template #dropdown>
-                  <ElDropdownMenu>
-                    <ElDropdownItem command="detail">{{ uiText('查看详情') }}</ElDropdownItem>
-                    <ElDropdownItem command="edit">{{ uiText('编辑资料') }}</ElDropdownItem>
-                    <ElDropdownItem :command="item.published ? 'unpublish' : 'publish'">
-                      {{ item.published ? uiText('下架藏品') : uiText('发布藏品') }}
-                    </ElDropdownItem>
-                    <ElDropdownItem command="treasure">{{
-                      item.treasured ? uiText('取消藏宝') : uiText('设为藏宝')
-                    }}</ElDropdownItem>
-                    <ElDropdownItem divided command="delete"
-                      ><span class="danger-action">{{ uiText('删除') }}</span></ElDropdownItem
-                    >
-                  </ElDropdownMenu>
-                </template>
-              </ElDropdown>
+              <span v-if="item.hasModel" class="model-badge" :title="uiText('包含 3D 模型')">
+                <ArtSvgIcon icon="ri:box-3-line" />
+              </span>
             </div>
-            <div class="metadata">
-              <span
-                ><ArtSvgIcon icon="ri:time-line" />{{
-                  uiText(item.period) || uiText('年代未填写')
-                }}</span
-              >
-              <span
-                ><ArtSvgIcon icon="ri:government-line" />{{
-                  item.museum || uiText('单位未填写')
-                }}</span
-              >
+            <div class="card-content">
+              <div class="title-row">
+                <h3 :title="item.title">{{ item.title }}</h3>
+                <ElDropdown
+                  v-if="canEdit"
+                  trigger="click"
+                  @command="(command: string) => handleCommand(command, item)"
+                  @click.stop
+                >
+                  <ElButton text circle :aria-label="uiText('藏品操作')"
+                    ><ArtSvgIcon icon="ri:more-2-fill"
+                  /></ElButton>
+                  <template #dropdown>
+                    <ElDropdownMenu>
+                      <ElDropdownItem command="detail">{{ uiText('查看详情') }}</ElDropdownItem>
+                      <ElDropdownItem command="edit">{{ uiText('编辑资料') }}</ElDropdownItem>
+                      <ElDropdownItem :command="item.published ? 'unpublish' : 'publish'">
+                        {{ item.published ? uiText('下架藏品') : uiText('发布藏品') }}
+                      </ElDropdownItem>
+                      <ElDropdownItem command="treasure">{{
+                        item.treasured ? uiText('取消藏宝') : uiText('设为藏宝')
+                      }}</ElDropdownItem>
+                      <ElDropdownItem divided command="delete"
+                        ><span class="danger-action">{{ uiText('删除') }}</span></ElDropdownItem
+                      >
+                    </ElDropdownMenu>
+                  </template>
+                </ElDropdown>
+              </div>
+              <div class="metadata">
+                <span
+                  ><ArtSvgIcon icon="ri:time-line" />{{
+                    uiText(item.period) || uiText('年代未填写')
+                  }}</span
+                >
+                <span
+                  ><ArtSvgIcon icon="ri:government-line" />{{
+                    item.museum || uiText('单位未填写')
+                  }}</span
+                >
+              </div>
+              <p class="description" :title="plainDescription(item.description)">
+                {{ plainDescription(item.description) }}
+              </p>
+              <div class="card-footer"
+                ><span>{{ item.material }}</span
+                ><ElTag v-if="item.printable" type="success" size="small"
+                  ><ArtSvgIcon icon="ri:printer-line" />{{ uiText('可打印') }}</ElTag
+                ><span>{{ item.level }}</span>
+                <VectorStateBadge v-if="canEdit" :state="collectionState(item)" />
+                <button
+                  v-if="canEdit"
+                  class="collection-drag-handle"
+                  type="button"
+                  :disabled="sortMode !== 'custom' || sorting"
+                  :aria-label="uiText('拖拽调整{0}顺序', item.title)"
+                  :title="
+                    sortMode === 'custom'
+                      ? uiText('拖拽调整顺序')
+                      : uiText('切换到自定义排序后可拖拽')
+                  "
+                  @click.stop
+                  ><ArtSvgIcon icon="ri:drag-move-2-line"
+                /></button>
+              </div>
             </div>
-            <p class="description" :title="plainDescription(item.description)">
-              {{ plainDescription(item.description) }}
-            </p>
-            <div class="card-footer"
-              ><span>{{ item.material }}</span
-              ><ElTag v-if="item.printable" type="success" size="small"
-                ><ArtSvgIcon icon="ri:printer-line" />{{ uiText('可打印') }}</ElTag
-              ><span>{{ item.level }}</span>
-              <VectorStateBadge v-if="canEdit" :state="collectionState(item)" />
-              <button
-                v-if="canEdit"
-                class="collection-drag-handle"
-                type="button"
-                :disabled="sortMode !== 'custom' || sorting"
-                :aria-label="uiText('拖拽调整{0}顺序', item.title)"
-                :title="
-                  sortMode === 'custom'
-                    ? uiText('拖拽调整顺序')
-                    : uiText('切换到自定义排序后可拖拽')
-                "
-                @click.stop
-                ><ArtSvgIcon icon="ri:drag-move-2-line"
-              /></button>
-            </div>
-          </div>
-        </ElCard>
-      </TransitionGroup>
-    </VueDraggable>
-    <ElEmpty v-else-if="!loading" :description="uiText('没有找到符合条件的藏品')">
-      <ElButton v-if="collections.length" type="primary" @click="resetFilters">{{
-        uiText('清除筛选')
-      }}</ElButton>
-      <ElButton v-else-if="canEdit" type="primary" @click="importVisible = true">{{
-        uiText('导入第一件藏品')
-      }}</ElButton>
-    </ElEmpty>
+          </ElCard>
+        </TransitionGroup>
+      </VueDraggable>
+      <ElEmpty v-else-if="!loading" :description="uiText('没有找到符合条件的藏品')">
+        <ElButton v-if="collections.length" type="primary" @click="resetFilters">{{
+          uiText('清除筛选')
+        }}</ElButton>
+        <ElButton v-else-if="canEdit" type="primary" @click="importVisible = true">{{
+          uiText('导入第一件藏品')
+        }}</ElButton>
+      </ElEmpty>
+    </ArtGalleryCard>
 
     <ElDrawer
       v-model="detailVisible"
@@ -762,6 +772,7 @@
     museumFilter.value = ''
     modelFilter.value = 'all'
     vectorFilter.value = 'all'
+    sortMode.value = 'custom'
   }
 
   function openDetail(item: CollectionItem) {
@@ -955,20 +966,6 @@
 </script>
 
 <style scoped lang="scss">
-  .collection-page {
-    padding-bottom: 24px;
-  }
-
-  .collection-toolbar {
-    border: 0;
-
-    :deep(.el-card__body) {
-      padding: 24px;
-    }
-  }
-
-  .toolbar-main,
-  .filter-row,
   .result-meta,
   .title-row,
   .card-footer,
@@ -979,37 +976,11 @@
     justify-content: space-between;
   }
 
-  .toolbar-main h2 {
-    margin: 0;
-    font-size: 22px;
-  }
-
-  .toolbar-main p {
-    margin: 5px 0 0;
-    color: var(--el-text-color-secondary);
-  }
-
-  .toolbar-actions {
-    display: flex;
-    gap: 10px;
-  }
-
   .status-tabs {
-    margin-top: 22px;
-
     .tab-count {
       margin-left: 5px;
       color: var(--el-text-color-secondary);
     }
-
-    :deep(.el-tabs__header) {
-      margin-bottom: 16px;
-    }
-  }
-
-  .filter-row {
-    gap: 20px;
-    align-items: flex-start;
   }
 
   .category-tabs {
@@ -1038,15 +1009,11 @@
     }
   }
 
-  .filters {
-    display: grid;
-    grid-template-columns: minmax(180px, 1.5fr) repeat(5, minmax(110px, 1fr));
-    gap: 10px;
-    width: min(980px, 64vw);
-  }
-
   .result-meta {
-    padding: 18px 4px 12px;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    padding: 14px 0;
+    font-size: 13px;
     color: var(--el-text-color-secondary);
   }
 
@@ -1162,7 +1129,7 @@
     position: relative;
     height: 210px;
     cursor: pointer;
-    background: var(--el-fill-color-lighter);
+    background: #f0f2f5;
   }
 
   .collection-cover {
@@ -1385,14 +1352,6 @@
     .collection-grid {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
-
-    .filter-row {
-      flex-direction: column;
-    }
-
-    .filters {
-      width: 100%;
-    }
   }
 
   @media (width <= 1100px) {
@@ -1406,15 +1365,6 @@
   }
 
   @media (width <= 760px) {
-    .toolbar-main {
-      flex-direction: column;
-      align-items: flex-start;
-    }
-
-    .filters {
-      grid-template-columns: 1fr;
-    }
-
     .collection-grid {
       grid-template-columns: 1fr;
     }

@@ -9,7 +9,7 @@
       <div class="auth-right-wrap">
         <div class="form">
           <h3 class="title">{{ $t('login.title') }}</h3>
-          <p class="sub-title">{{ $t('login.subTitle') }}</p>
+          <p class="sub-title" aria-live="polite">{{ portalHint }}</p>
           <ElTabs v-model="portal" stretch class="login-portals" :aria-label="uiText('登录身份')">
             <ElTabPane :label="uiText('教师端')" name="teacher" :disabled="loading" />
             <ElTabPane :label="uiText('管理员')" name="admin" :disabled="loading" />
@@ -82,6 +82,7 @@
 <script setup lang="ts">
   import AppConfig from '@/config'
   import { uiText } from '@/locales'
+  import { displayLanguage } from '@/locales/languages'
   import { useUserStore } from '@/store/modules/user'
   import { useI18n } from 'vue-i18n'
   import { HttpError } from '@/utils/http/error'
@@ -104,7 +105,18 @@
 
   const { t, locale } = useI18n()
   const formKey = ref(0)
-  const portal = ref<Api.Auth.LoginParams['portal']>('teacher')
+  const portal = ref<NonNullable<Api.Auth.LoginParams['portal']>>('teacher')
+  const portalHint = computed(
+    () =>
+      ({
+        zh: { teacher: '教师和学校/组织管理员请在此登录', admin: '仅限平台管理员登录' },
+        'yue-HK': { teacher: '教師同學校／機構管理員請喺呢度登入', admin: '只限平台管理員登入' },
+        en: {
+          teacher: 'For teachers and school administrators',
+          admin: 'For platform administrators only'
+        }
+      })[displayLanguage.value][portal.value]
+  )
 
   // 监听语言切换，重置表单
   watch(locale, () => {

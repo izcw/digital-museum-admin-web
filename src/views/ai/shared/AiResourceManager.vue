@@ -13,56 +13,32 @@
         </ElCol>
       </ElRow>
       <ArtSearchBar
-        v-if="kind === 'digital'"
         v-model="search"
         :items="searchItems"
         @search="applySearch"
         @reset="resetSearch"
       />
-      <ElCard class="art-table-card" :class="{ 'dialogue-list': isDialogue }">
-        <div v-if="isDialogue" class="dialogue-toolbar">
-          <ElInput
-            v-model="search.keyword"
-            clearable
-            :prefix-icon="Search"
-            :placeholder="uiText('搜索名称、标签或正文')"
-            :aria-label="kind === 'prompt' ? uiText('搜索回答规则') : uiText('搜索场景话术')"
-          />
-          <ElSelect
-            v-model="search.status"
-            clearable
-            :placeholder="uiText('全部状态')"
-            :aria-label="uiText('筛选状态')"
-          >
-            <ElOption :label="uiText('启用')" value="enabled" />
-            <ElOption :label="uiText('停用')" value="disabled" />
-          </ElSelect>
-          <ElSelect
-            v-model="search.tag"
-            clearable
-            :placeholder="uiText('全部标签')"
-            :aria-label="uiText('筛选对话标签')"
-          >
-            <ElOption v-for="tag in dialogueTags" :key="tag" :label="uiText(tag)" :value="tag" />
-          </ElSelect>
-          <ElButton
-            v-if="policy.canImport.value"
-            :disabled="policy.busy.value"
-            @click="policy.importLegacy"
-            >{{ uiText('导入旧配置') }}</ElButton
-          >
-          <ElButton
-            type="primary"
-            :icon="Plus"
-            :disabled="!policy.revision.value || policy.busy.value"
-            @click="openEditor()"
-            >{{ labels.add }}</ElButton
-          >
-        </div>
-        <ArtTableHeader v-else v-model:columns="columnChecks" :loading="loading" @refresh="refresh">
+      <ElCard class="art-table-card">
+        <ArtTableHeader
+          v-model:columns="columnChecks"
+          :loading="loading || (isDialogue && policy.busy.value)"
+          @refresh="refresh"
+        >
           <template #left>
-            <ElButton type="primary" v-ripple @click="openEditor()">{{ labels.add }}</ElButton>
+            <ElButton
+              v-ripple
+              :disabled="isDialogue && (!policy.revision.value || policy.busy.value)"
+              @click="openEditor()"
+              >{{ labels.add }}</ElButton
+            >
+            <ElButton
+              v-if="isDialogue && policy.canImport.value"
+              :disabled="policy.busy.value"
+              @click="policy.importLegacy"
+              >{{ uiText('导入旧配置') }}</ElButton
+            >
           </template>
+          <template v-if="$slots.tabs" #bottom><slot name="tabs" /></template>
         </ArtTableHeader>
         <ElResult
           v-if="isDialogue && policy.error.value"
@@ -75,7 +51,6 @@
         </ElResult>
         <ArtTable
           v-else
-          :show-table-header="!isDialogue"
           :loading="loading || (isDialogue && policy.busy.value)"
           :data="pageRows"
           :columns="displayColumns"
@@ -364,7 +339,7 @@
                 detailRow.description ?? detailRow.remark
               }}</p>
             </div>
-            <div class="library-file-actions">
+            <div v-if="fileView !== 'list'" class="library-file-actions">
               <ElButton :icon="FolderAdd" @click="addDirectory(directoryTree[0])">{{
                 uiText('新建目录')
               }}</ElButton>
@@ -395,6 +370,9 @@
                 <ElIcon><List /></ElIcon>{{ uiText('列表') }}
               </button>
             </div>
+            <ElCheckbox v-if="fileView === 'list'" v-model="showResourceDetails">{{
+              uiText('详细列')
+            }}</ElCheckbox>
             <ElButton
               v-if="fileView === 'tree' && expandableRoots.length"
               text
@@ -526,33 +504,41 @@
               </ElTree>
             </div>
             <div v-else class="resource-main">
-              <div class="resource-toolbar">
-                <div class="resource-filters"
-                  ><ElTreeSelect
+              <ArtSearchBar
+                class="mb-3"
+                :items="[
+                  { key: 'directory', label: uiText('目录') },
+                  { key: 'keyword', label: uiText('关键词') },
+                  { key: 'sort', label: uiText('排序') }
+                ]"
+                @search="resourceKeyword = resourceKeyword.trim()"
+                @reset="resetResourceSearch"
+              >
+                <template #directory>
+                  <ElTreeSelect
                     v-model="selectedDirectory"
                     :data="directoryTree"
                     node-key="id"
                     :props="{ label: 'label', children: 'children' }"
                     check-strictly
                     :aria-label="uiText('筛选文件目录')"
-                    style="width: 160px"
                   />
+                </template>
+                <template #keyword>
                   <ElInput
                     v-model="resourceKeyword"
                     clearable
                     :placeholder="uiText('搜索文件名或标签')"
-                    class="resource-search"
-                  /><ElSelect v-model="resourceSort" style="width: 130px"
-                    ><ElOption :label="uiText('自定义排序')" value="custom" /><ElOption
-                      :label="uiText('名称排序')"
-                      value="name" /><ElOption
-                      :label="uiText('最近更新')"
-                      value="updated" /></ElSelect
-                  ><ElCheckbox v-model="showResourceDetails">{{
-                    uiText('详细列')
-                  }}</ElCheckbox></div
-                >
-              </div>
+                  />
+                </template>
+                <template #sort>
+                  <ElSelect v-model="resourceSort">
+                    <ElOption :label="uiText('自定义排序')" value="custom" />
+                    <ElOption :label="uiText('名称排序')" value="name" />
+                    <ElOption :label="uiText('最近更新')" value="updated" />
+                  </ElSelect>
+                </template>
+              </ArtSearchBar>
               <div v-if="selectedResources.length" class="resource-batch"
                 ><span>{{ uiText('已选 {0} 项', selectedResources.length) }}</span
                 ><ElButton @click="batchMoveVisible = true">{{ uiText('移动到') }}</ElButton
@@ -571,12 +557,24 @@
                 ghost-class="resource-drag-placeholder"
                 chosen-class="resource-drag-chosen"
               >
-                <ElTable
+                <ArtListTable
                   :data="displayedResources"
                   row-key="id"
-                  border
+                  :loading="loading"
+                  @refresh="refresh"
                   @selection-change="selectedResources = $event"
-                  ><ElTableColumn type="selection" width="44" />
+                >
+                  <template #left>
+                    <ElButton v-ripple :loading="importingFiles > 0" @click="chooseLocalFiles()">{{
+                      importingFiles
+                        ? uiText('处理文件（') + importingFiles + '）'
+                        : uiText('上传文件')
+                    }}</ElButton>
+                    <ElButton v-ripple @click="addDirectory(directoryTree[0])">{{
+                      uiText('新建目录')
+                    }}</ElButton>
+                  </template>
+                  <ElTableColumn type="selection" width="44" />
                   <ElTableColumn width="44"
                     ><template #default="{ row }"
                       ><span class="resource-drag-handle" :data-resource-id="row.id"
@@ -635,11 +633,11 @@
                     prop="chunks"
                     :label="uiText('分段数')"
                     width="85"
-                  /><ElTableColumn :label="uiText('上传时间')" width="168">
+                  /><ElTableColumn :label="uiText('上传时间')" :width="TABLE_TIME_WIDTH">
                     <template #default="{ row }">{{
                       formatDateTime(row.createdAt, uiText('未记录'))
                     }}</template> </ElTableColumn
-                  ><ElTableColumn :label="uiText('修改时间')" width="168">
+                  ><ElTableColumn :label="uiText('修改时间')" :width="TABLE_TIME_WIDTH">
                     <template #default="{ row }">{{
                       formatDateTime(row.updatedAt, uiText('未记录'))
                     }}</template> </ElTableColumn
@@ -647,21 +645,28 @@
                     v-if="showResourceDetails"
                     prop="parsedAt"
                     :label="uiText('最后解析')"
-                    width="155"
+                    :width="TABLE_TIME_WIDTH"
                   />
-                  <ElTableColumn :label="uiText('操作')" width="150" fixed="right"
-                    ><template #default="{ row }"
-                      ><ElButton link type="primary" @click="previewResource(row)">{{
-                        uiText('预览')
-                      }}</ElButton
-                      ><KnowledgeFileMenu
+                  <ElTableColumn
+                    :label="uiText('操作')"
+                    :width="actionColumnWidth(2)"
+                    column-key="operation"
+                    fixed="right"
+                  >
+                    <template #default="{ row }">
+                      <ArtButtonTable
+                        type="view"
+                        :label="uiText('预览')"
+                        @click="previewResource(row)" />
+                      <KnowledgeFileMenu
+                        table
                         :resource="row"
                         @edit="openResourceEditor(row)"
                         @process="showProcessing(row)"
                         @participation="toggleResource(row)"
                         @remove="removeResource(row)" /></template
                   ></ElTableColumn>
-                </ElTable>
+                </ArtListTable>
               </VueDraggable>
             </div>
           </div>
@@ -697,7 +702,12 @@
         <div class="detail-content">{{
           detailRow.content || detailRow.description || detailRow.remark || uiText('暂无说明')
         }}</div>
-        <PromptVersions v-if="kind === 'prompt'" :row="detailRow" :persist="savePolicyRow" />
+        <PromptVersions
+          v-if="kind === 'prompt'"
+          :row="detailRow"
+          :persist="savePolicyRow"
+          @refresh="refreshPromptVersions"
+        />
         <div v-if="isDialogue" class="detail-actions">
           <ElButton type="primary" @click="openEditor(detailRow)">{{ labels.edit }}</ElButton>
           <ElButton @click="openTest">{{
@@ -891,6 +901,7 @@
 </template>
 
 <script setup lang="ts">
+  import { TABLE_TIME_WIDTH, actionColumnWidth } from '@/utils/table/columnLayout'
   import { uiText } from '@/locales/labels'
   import { useRoute, useRouter } from 'vue-router'
   import { sceneState } from './scene-store'
@@ -941,9 +952,7 @@
     Notebook,
     Paperclip,
     Picture,
-    Plus,
     Rank,
-    Search,
     Tickets,
     Upload,
     VideoPlay
@@ -1296,12 +1305,20 @@
     prompt: [{ required: true, message: uiText('请选择提示词'), trigger: 'change' }],
     content: [{ required: true, message: uiText('请输入内容'), trigger: 'blur' }]
   }
-  const searchItems = [
+  const searchItems = computed(() => [
     {
       key: 'keyword',
       label: uiText('关键词'),
       type: 'input',
-      props: { clearable: true, placeholder: uiText('搜索名称或内容') }
+      props: {
+        clearable: true,
+        placeholder: isDialogue.value ? uiText('搜索名称、标签或正文') : uiText('搜索名称或内容'),
+        'aria-label': isDialogue.value
+          ? kind.value === 'prompt'
+            ? uiText('搜索回答规则')
+            : uiText('搜索场景话术')
+          : undefined
+      }
     },
     {
       key: 'status',
@@ -1310,13 +1327,28 @@
       props: {
         clearable: true,
         placeholder: uiText('全部状态'),
+        'aria-label': isDialogue.value ? uiText('筛选状态') : undefined,
         options: [
           { label: uiText('启用'), value: 'enabled' },
           { label: uiText('停用'), value: 'disabled' }
         ]
       }
+    },
+    {
+      key: 'tag',
+      label: uiText('标签'),
+      type: 'select',
+      hidden: !isDialogue.value,
+      props: {
+        clearable: true,
+        placeholder: uiText('全部标签'),
+        'aria-label': uiText('筛选对话标签'),
+        options: isDialogue.value
+          ? dialogueTags.value.map((value) => ({ label: uiText(value), value }))
+          : []
+      }
     }
-  ]
+  ])
   const activeSearch = computed(() => (isDialogue.value ? search.value : applied.value))
   function dialogueTag(row: Row) {
     if (kind.value === 'prompt')
@@ -1417,7 +1449,7 @@
   const opCol = {
     prop: 'operation',
     label: uiText('操作'),
-    width: 170,
+    width: actionColumnWidth(3),
     fixed: 'right' as const,
     disabled: true,
     formatter: (r: Row) =>
@@ -1527,7 +1559,7 @@
       {
         prop: 'updatedAt',
         label: uiText('更新时间'),
-        width: 180,
+        width: TABLE_TIME_WIDTH,
         formatter: (r: Row) => formatDateTime(r.updatedAt)
       },
       opCol
@@ -1541,7 +1573,7 @@
           .map((column: { prop: string }) => ({
             ...column,
             fixed: false,
-            ...(column.prop === 'operation' ? { width: 136 } : { minWidth: 120 })
+            ...(column.prop === 'operation' ? { width: actionColumnWidth(3) } : { minWidth: 120 })
           }))
       : columns.value
   )
@@ -1584,6 +1616,7 @@
     pagination.current = 1
   }
   async function refresh() {
+    if (isDialogue.value) return reloadPolicy()
     loading.value = true
     try {
       if (kind.value === 'knowledge') await refreshKnowledge()
@@ -1599,6 +1632,18 @@
     editorVisible.value = false
     detailVisible.value = false
     await policy.load()
+  }
+  async function refreshPromptVersions() {
+    const current = detailRow.value
+    if (!current || policy.busy.value) return
+    await policy.load()
+    if (detailRow.value !== current) return
+    if (policy.error.value) {
+      ElMessage.error(policy.error.value)
+      return
+    }
+    detailRow.value = rows.value.find((row) => row.id === current.id)
+    if (!detailRow.value) detailVisible.value = false
   }
   async function savePolicyRow(row: Row) {
     const next = rows.value.map((old) => (old.id === row.id ? row : old))
@@ -1800,15 +1845,18 @@
       /* 用户取消 */
     }
   }
+  function resetResourceSearch() {
+    selectedDirectory.value = 'all'
+    resourceKeyword.value = ''
+    resourceSort.value = 'custom'
+  }
   function showDetail(r: Row) {
     detailRow.value = r
     detailVisible.value = true
     if (kind.value === 'knowledge') {
-      selectedDirectory.value = 'all'
-      resourceKeyword.value = ''
+      resetResourceSearch()
       fileView.value = 'tree'
       expandedDirectoryIds.value = directoryIds(directoryTree.value)
-      resourceSort.value = 'custom'
     }
   }
   function notifyAvatarUpload() {
@@ -2590,43 +2638,6 @@
 </script>
 
 <style scoped lang="scss">
-  .dialogue-list {
-    min-height: 0;
-    margin-top: 0;
-  }
-
-  .dialogue-list > :deep(.el-card__body) {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .dialogue-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    align-items: center;
-    margin-bottom: 16px;
-  }
-
-  .dialogue-toolbar .el-input {
-    width: min(300px, 100%);
-  }
-
-  .dialogue-toolbar .el-select {
-    width: 126px;
-  }
-
-  .dialogue-toolbar .el-button {
-    margin-left: auto;
-  }
-
-  @media (width <= 640px) {
-    .dialogue-toolbar .el-input {
-      width: 100%;
-    }
-  }
-
   .summary-row {
     margin-bottom: 16px;
   }
@@ -2683,7 +2694,6 @@
   }
 
   .avatar-picker,
-  .resource-toolbar,
   .resource-name,
   .digital-profile {
     display: flex;
@@ -2713,21 +2723,6 @@
   .resource-main {
     flex: 1;
     min-width: 0;
-  }
-
-  .resource-toolbar {
-    justify-content: space-between;
-    margin-bottom: 16px;
-  }
-
-  .resource-toolbar > div:first-child {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-
-  .resource-search {
-    width: 240px;
   }
 
   .resource-name small {
@@ -2831,15 +2826,6 @@
   @media (width <= 900px) {
     .summary-row > div {
       margin-bottom: 12px;
-    }
-
-    .resource-toolbar {
-      flex-direction: column;
-      align-items: stretch;
-    }
-
-    .resource-search {
-      width: 100%;
     }
   }
 </style>
@@ -3206,23 +3192,15 @@
     }
   }
 
-  .resource-filters,
   .resource-batch {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     align-items: center;
-  }
-
-  .resource-batch {
     padding: 8px;
     margin: 10px 0;
     background: var(--el-fill-color-light);
     border-radius: 6px;
-  }
-
-  .resource-toolbar {
-    flex-wrap: wrap;
   }
 
   .resource-drag-handle {

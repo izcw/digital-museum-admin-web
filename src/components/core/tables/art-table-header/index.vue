@@ -1,22 +1,15 @@
 <!-- 表格头部，包含表格大小、刷新、全屏、列设置、其他设置 -->
 <template>
-  <div class="flex-cb max-md:!block" id="art-table-header">
-    <div class="flex-wrap">
-      <slot name="left"></slot>
-    </div>
-
-    <div class="flex-c md:justify-end max-md:mt-3 max-sm:!hidden">
-      <div
-        v-if="showSearchBar != null"
-        class="button"
-        @click="search"
-        :class="showSearchBar ? 'active !bg-theme hover:!bg-theme/80' : ''"
-      >
-        <ArtSvgIcon icon="ri:search-line" :class="showSearchBar ? 'text-white' : 'text-g-700'" />
-      </div>
-      <div
+  <div ref="toolbar" class="art-table-header">
+    <div class="table-actions"><slot name="left" /></div>
+    <div class="table-tools">
+      <button
         v-if="shouldShow('refresh')"
+        type="button"
         class="button"
+        :title="uiText('刷新')"
+        :aria-label="uiText('刷新')"
+        :disabled="loading"
         @click="refresh"
         :class="{ loading: loading && isManualRefresh }"
       >
@@ -24,12 +17,12 @@
           icon="ri:refresh-line"
           :class="loading && isManualRefresh ? 'animate-spin text-g-600' : ''"
         />
-      </div>
+      </button>
 
       <ElDropdown v-if="shouldShow('size')" @command="handleTableSizeChange">
-        <div class="button">
+        <button type="button" class="button" :title="tools.size" :aria-label="tools.size">
           <ArtSvgIcon icon="ri:arrow-up-down-fill" />
-        </div>
+        </button>
         <template #dropdown>
           <ElDropdownMenu>
             <div
@@ -49,16 +42,29 @@
         </template>
       </ElDropdown>
 
-      <div v-if="shouldShow('fullscreen')" class="button" @click="toggleFullScreen">
+      <button
+        v-if="shouldShow('fullscreen')"
+        type="button"
+        class="button"
+        :title="isFullScreen ? tools.exit : tools.full"
+        :aria-label="isFullScreen ? tools.exit : tools.full"
+        :aria-pressed="isFullScreen"
+        @click="toggleFullScreen"
+      >
         <ArtSvgIcon :icon="isFullScreen ? 'ri:fullscreen-exit-line' : 'ri:fullscreen-line'" />
-      </div>
+      </button>
 
       <!-- 列设置 -->
-      <ElPopover v-if="shouldShow('columns')" placement="bottom" trigger="click">
+      <ElPopover
+        v-if="shouldShow('columns') && columns.length"
+        :width="200"
+        placement="bottom"
+        trigger="click"
+      >
         <template #reference>
-          <div class="button">
+          <button type="button" class="button" :title="tools.columns" :aria-label="tools.columns">
             <ArtSvgIcon icon="ri:align-right" />
-          </div>
+          </button>
         </template>
         <div>
           <ElScrollbar max-height="380px">
@@ -101,11 +107,17 @@
       <!-- 其他设置 -->
       <ElPopover v-if="shouldShow('settings')" placement="bottom" trigger="click">
         <template #reference>
-          <div class="button">
+          <button type="button" class="button" :title="tools.settings" :aria-label="tools.settings">
             <ArtSvgIcon icon="ri:settings-line" />
-          </div>
+          </button>
         </template>
-        <div>
+        <div class="flex flex-col">
+          <ElCheckbox
+            v-if="showSearchBar != null && shouldShow('search')"
+            :model-value="showSearchBar"
+            @change="search"
+            >{{ tools.search }}</ElCheckbox
+          >
           <ElCheckbox v-if="showZebra" v-model="isZebra" :value="true">{{
             t('table.zebra')
           }}</ElCheckbox>
@@ -119,22 +131,56 @@
       </ElPopover>
       <slot name="right"></slot>
     </div>
+    <div v-if="$slots.bottom" class="table-extra"><slot name="bottom" /></div>
   </div>
 </template>
 
 <script lang="ts" setup>
-  import { computed, ref, onMounted, onUnmounted } from 'vue'
+  import { computed, ref, onMounted, onBeforeUnmount, onDeactivated } from 'vue'
+  import { displayLanguage } from '@/locales/languages'
+  import { uiText } from '@/locales/labels'
   import { storeToRefs } from 'pinia'
   import { TableSizeEnum } from '@/enums/formEnum'
   import { useTableStore } from '@/store/modules/table'
   import { VueDraggable } from 'vue-draggable-plus'
   import { useI18n } from 'vue-i18n'
   import type { ColumnOption } from '@/types/component'
-  import { ElScrollbar } from 'element-plus'
+  import { ElScrollbar, useZIndex } from 'element-plus'
 
   defineOptions({ name: 'ArtTableHeader' })
 
   const { t } = useI18n()
+  const toolbar = ref<HTMLElement>()
+  const { nextZIndex } = useZIndex()
+  const tools = computed(
+    () =>
+      ({
+        zh: {
+          size: '行高',
+          full: '全屏',
+          exit: '退出全屏',
+          columns: '列设置',
+          settings: '表格设置',
+          search: '显示筛选栏'
+        },
+        'yue-HK': {
+          size: '行高',
+          full: '全螢幕',
+          exit: '退出全螢幕',
+          columns: '欄位設定',
+          settings: '表格設定',
+          search: '顯示篩選列'
+        },
+        en: {
+          size: 'Row height',
+          full: 'Full screen',
+          exit: 'Exit full screen',
+          columns: 'Columns',
+          settings: 'Table settings',
+          search: 'Show filters'
+        }
+      })[displayLanguage.value]
+  )
 
   interface Props {
     /** 斑马纹 */
@@ -171,6 +217,7 @@
     (e: 'refresh'): void
     (e: 'search'): void
     (e: 'update:showSearchBar', value: boolean): void
+    (e: 'fullscreen', value: boolean): void
   }>()
 
   /**
@@ -189,17 +236,17 @@
    * 同时更新 checked 和 visible 字段以保持兼容性
    */
   const updateColumnVisibility = (col: ColumnOption, value: boolean | string | number): void => {
-    const boolValue = !!value
-    col.checked = boolValue
-    col.visible = boolValue
+    columns.value = columns.value.map((item) =>
+      item === col ? { ...item, checked: !!value, visible: !!value } : item
+    )
   }
 
   /** 表格大小选项配置 */
-  const tableSizeOptions = [
+  const tableSizeOptions = computed(() => [
     { value: TableSizeEnum.SMALL, label: t('table.sizeOptions.small') },
     { value: TableSizeEnum.DEFAULT, label: t('table.sizeOptions.default') },
     { value: TableSizeEnum.LARGE, label: t('table.sizeOptions.large') }
-  ]
+  ])
 
   const tableStore = useTableStore()
   const { tableSize, isZebra, isBorder, isHeaderBackground } = storeToRefs(tableStore)
@@ -257,34 +304,34 @@
   /** 是否手动点击刷新 */
   const isManualRefresh = ref(false)
 
-  /** 加载中 */
   const isFullScreen = ref(false)
+  let target: HTMLElement | null = null
+  let originalOverflow = ''
+  let originalZIndex = ''
 
-  /** 保存原始的 overflow 样式，用于退出全屏时恢复 */
-  const originalOverflow = ref('')
+  function exitFullScreen() {
+    if (!target) return
+    target.classList.remove('el-full-screen')
+    target.style.zIndex = originalZIndex
+    document.body.style.overflow = originalOverflow
+    target = null
+    isFullScreen.value = false
+    tableStore.setIsFullScreen(false)
+    emit('fullscreen', false)
+  }
 
-  /**
-   * 切换全屏状态
-   * 进入全屏时会隐藏页面滚动条，退出时恢复原状态
-   */
-  const toggleFullScreen = () => {
-    const el = document.querySelector(`.${props.fullClass}`)
-    if (!el) return
-
-    isFullScreen.value = !isFullScreen.value
-
-    if (isFullScreen.value) {
-      // 进入全屏：保存原始样式并隐藏滚动条
-      originalOverflow.value = document.body.style.overflow
-      document.body.style.overflow = 'hidden'
-      el.classList.add('el-full-screen')
-      tableStore.setIsFullScreen(true)
-    } else {
-      // 退出全屏：恢复原始样式
-      document.body.style.overflow = originalOverflow.value
-      el.classList.remove('el-full-screen')
-      tableStore.setIsFullScreen(false)
-    }
+  function toggleFullScreen() {
+    if (target) return exitFullScreen()
+    target = toolbar.value?.closest<HTMLElement>(`.${props.fullClass}`) ?? null
+    if (!target) return
+    originalOverflow = document.body.style.overflow
+    originalZIndex = target.style.zIndex
+    document.body.style.overflow = 'hidden'
+    target.style.zIndex = String(nextZIndex())
+    target.classList.add('el-full-screen')
+    isFullScreen.value = true
+    tableStore.setIsFullScreen(true)
+    emit('fullscreen', true)
   }
 
   /**
@@ -302,38 +349,71 @@
     document.addEventListener('keydown', handleEscapeKey)
   })
 
-  /** 组件卸载时清理资源 */
-  onUnmounted(() => {
-    // 移除事件监听器
+  onDeactivated(exitFullScreen)
+  onBeforeUnmount(() => {
     document.removeEventListener('keydown', handleEscapeKey)
-
-    // 如果组件在全屏状态下被卸载，恢复页面滚动状态
-    if (isFullScreen.value) {
-      document.body.style.overflow = originalOverflow.value
-      const el = document.querySelector(`.${props.fullClass}`)
-      if (el) {
-        el.classList.remove('el-full-screen')
-      }
-    }
+    exitFullScreen()
   })
 </script>
 
 <style scoped>
   @reference '@styles/core/tailwind.css';
 
+  .art-table-header,
+  .table-actions,
+  .table-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .art-table-header {
+    justify-content: space-between;
+    min-height: 36px;
+  }
+
+  .table-extra {
+    flex: 0 0 100%;
+    min-width: 0;
+  }
+
+  .table-actions {
+    min-width: 0;
+  }
+
+  .table-actions:empty {
+    display: none;
+  }
+
+  .table-actions :deep(.el-button + .el-button) {
+    margin-left: 0;
+  }
+
+  .table-tools {
+    flex-shrink: 0;
+    gap: 10px;
+    margin-right: 10px;
+    margin-left: auto;
+  }
+
   .button {
-    @apply ml-2 
-    size-8 
-    flex 
-    items-center 
-    justify-center 
-    cursor-pointer 
-    rounded-md 
-    bg-g-300/55
-    dark:bg-g-300/40
-    text-g-700  
-    hover:bg-g-300 
-    md:ml-0 
-    md:mr-2.5;
+    @apply size-8 flex items-center justify-center cursor-pointer rounded-md bg-g-300/55 dark:bg-g-300/40 text-g-700 hover:bg-g-300;
+  }
+
+  .button:disabled {
+    cursor: wait;
+  }
+
+  .button:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: 2px;
+  }
+
+  @media (width <= 640px) {
+    .table-tools {
+      max-width: 100%;
+      margin-right: 0;
+    }
   }
 </style>

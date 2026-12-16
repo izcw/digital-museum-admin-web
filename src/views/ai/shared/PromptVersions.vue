@@ -11,27 +11,36 @@
       maxlength="300"
       style="margin: 12px 0"
     />
-    <ElButton
-      type="primary"
-      :loading="saving"
-      :disabled="!note.trim() || !row.content?.trim()"
-      @click="publish"
-      >{{ uiText('发布规则版本') }}</ElButton
-    >
-    <ElTable :data="row.releases || []" style="margin-top: 16px"
-      ><ElTableColumn :label="uiText('版本')" width="80"
+    <ArtListTable @refresh="emit('refresh')" :data="row.releases || []">
+      <template #left>
+        <ElButton
+          v-ripple
+          :loading="saving"
+          :disabled="!note.trim() || !row.content?.trim()"
+          @click="publish"
+          >{{ uiText('发布规则版本') }}</ElButton
+        >
+      </template>
+      <ElTableColumn :label="uiText('版本')" width="80"
         ><template #default="{ row: r }">V{{ r.version }}</template></ElTableColumn
-      ><ElTableColumn prop="note" :label="uiText('说明')" /><ElTableColumn
+      ><ElTableColumn prop="note" :label="uiText('说明')" />
+      <ElTableColumn
         :label="uiText('操作')"
-        width="180"
-        ><template #default="{ row: r }"
-          ><ElButton link @click="compare = r">{{ uiText('对比') }}</ElButton
-          ><ElButton link type="primary" @click="restore(r)">{{
-            uiText('恢复草稿')
-          }}</ElButton></template
-        ></ElTableColumn
-      ></ElTable
-    >
+        :width="actionColumnWidth(2)"
+        column-key="operation"
+        fixed="right"
+      >
+        <template #default="{ row: r }">
+          <ArtButtonTable icon="ri:file-copy-2-line" :label="uiText('对比')" @click="compare = r" />
+          <ArtButtonTable
+            type="edit"
+            icon="ri:history-line"
+            :label="uiText('恢复草稿')"
+            @click="restore(r)"
+          />
+        </template>
+      </ElTableColumn>
+    </ArtListTable>
     <div v-if="compare" class="compare"
       ><section
         ><h4>V{{ compare.version }}</h4
@@ -44,9 +53,11 @@
   </div>
 </template>
 <script setup lang="ts">
+  import { actionColumnWidth } from '@/utils/table/columnLayout'
   import { uiText } from '@/locales/labels'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import { clone, type ConfigRow, type Release } from './ai-store'
+  const emit = defineEmits<{ refresh: [] }>()
   const props = defineProps<{ row: ConfigRow; persist: (row: ConfigRow) => Promise<boolean> }>()
   const saving = ref(false)
   const note = ref(''),

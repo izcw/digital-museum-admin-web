@@ -103,6 +103,7 @@
       current.nickName = fresh.nickName
       current.userName = fresh.userName
       current.email = fresh.email
+      if (current.schoolId === fresh.schoolId) current.schoolName = fresh.schoolName
     } catch {
       // 临时断网时保留已加载的资料。
     } finally {

@@ -9,7 +9,9 @@
     @dragstart.stop.prevent
   >
     <ElDropdown trigger="click" placement="bottom-end">
+      <ArtButtonTable v-if="table" type="more" :label="resource.name + uiText(' 文件操作')" />
       <button
+        v-else
         type="button"
         class="file-menu__trigger"
         :aria-label="resource.name + uiText(' 文件操作')"
@@ -50,7 +52,7 @@
   import { ChatDotRound, Delete, EditPen, MoreFilled, Refresh } from '@element-plus/icons-vue'
   import type { KnowledgeResource } from '../../shared/ai-store'
 
-  defineProps<{ resource: KnowledgeResource }>()
+  defineProps<{ resource: KnowledgeResource; table?: boolean }>()
   const emit = defineEmits<{ edit: []; process: []; participation: []; remove: [] }>()
 </script>
 

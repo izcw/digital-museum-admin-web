@@ -44,7 +44,10 @@
               ><ElTag type="info">{{
                 available ? uiText('示例资源包') : uiText('待上报')
               }}</ElTag></div
-            ><ElTable :data="available ? resources : []" :empty-text="uiText('暂无资源同步记录')"
+            ><ArtListTable
+              @refresh="emit('refresh')"
+              :data="available ? resources : []"
+              :empty-text="uiText('暂无资源同步记录')"
               ><ElTableColumn prop="name" :label="uiText('资源包')" min-width="200" /><ElTableColumn
                 prop="version"
                 :label="uiText('版本')"
@@ -64,7 +67,7 @@
                 width="120" /><ElTableColumn
                 prop="state"
                 :label="uiText('状态')"
-                min-width="130" /></ElTable
+                min-width="130" /></ArtListTable
             ><p class="note">{{
               uiText('资源未下载完成时，离线使用状态显示为不可用。')
             }}</p></section
@@ -104,7 +107,7 @@
           ></ElCol
         >
       </ElRow>
-      <AiRequestMonitor :device="device" />
+      <AiRequestMonitor @refresh="emit('refresh')" :device="device" />
     </ElTabPane>
     <ElTabPane :label="uiText('3D 打印')" name="printing">
       <ElAlert
@@ -149,7 +152,10 @@
         <ElCol :span="24"
           ><section class="panel"
             ><h3>{{ uiText('打印队列') }}</h3
-            ><ElTable :data="available ? printQueue : []" :empty-text="uiText('暂无打印队列数据')"
+            ><ArtListTable
+              @refresh="emit('refresh')"
+              :data="available ? printQueue : []"
+              :empty-text="uiText('暂无打印队列数据')"
               ><ElTableColumn
                 prop="name"
                 :label="uiText('作品 / 任务')"
@@ -162,32 +168,50 @@
                 width="140" /><ElTableColumn
                 prop="state"
                 :label="uiText('状态')"
-                min-width="140" /></ElTable></section
+                min-width="140" /></ArtListTable></section
         ></ElCol>
       </ElRow>
     </ElTabPane>
     <ElTabPane :label="uiText('硬件与网络')" name="hardware" lazy>
       <slot name="hardware" />
-      <HardwarePeripherals :device="device" />
+      <HardwarePeripherals @refresh="emit('refresh')" :device="device" />
       <MonitorTelemetry v-if="!device.realDevice" :device="device" />
     </ElTabPane>
     <ElTabPane :label="uiText('事件记录')" name="events">
       <ElRow :gutter="10" class="event-card-row">
-        <ElCol :span="24"
-          ><section class="panel"
-            ><div class="panel-heading"
-              ><h3>{{ uiText('设备事件') }}</h3
-              ><ElSelect v-model="eventType" :aria-label="uiText('事件类型')" style="width: 170px"
-                ><ElOption :label="uiText('全部类型')" value="all" /><ElOption
-                  :label="uiText('内容同步')"
-                  value="content" /><ElOption
-                  v-if="!schoolScoped"
-                  :label="uiText('AI 服务')"
-                  value="ai" /><ElOption :label="uiText('打印任务')" value="printing" /><ElOption
-                  :label="uiText('设备运行')"
-                  value="system" /></ElSelect></div
-            ><ElTable :data="filteredEvents" :empty-text="uiText('暂无事件上报')"
-              ><ElTableColumn prop="time" :label="uiText('时间')" width="180" /><ElTableColumn
+        <ElCol :span="24">
+          <ArtSearchBar
+            class="mb-3"
+            :items="[{ key: 'eventType', label: uiText('事件类型') }]"
+            @search="applyEventType"
+            @reset="resetEvents"
+          >
+            <template #eventType>
+              <ElSelect
+                v-model="eventType"
+                :aria-label="uiText('事件类型')"
+                @change="applyEventType"
+              >
+                <ElOption :label="uiText('全部类型')" value="all" />
+                <ElOption :label="uiText('内容同步')" value="content" />
+                <ElOption v-if="!schoolScoped" :label="uiText('AI 服务')" value="ai" />
+                <ElOption :label="uiText('打印任务')" value="printing" />
+                <ElOption :label="uiText('设备运行')" value="system" />
+              </ElSelect>
+            </template>
+          </ArtSearchBar>
+          <section class="panel">
+            <div class="panel-heading"
+              ><h3>{{ uiText('设备事件') }}</h3></div
+            >
+            <ArtListTable
+              @refresh="emit('refresh')"
+              :data="filteredEvents"
+              :empty-text="uiText('暂无事件上报')"
+              ><ElTableColumn
+                prop="time"
+                :label="uiText('时间')"
+                :width="TABLE_TIME_WIDTH" /><ElTableColumn
                 prop="category"
                 :label="uiText('类型')"
                 width="140" /><ElTableColumn :label="uiText('级别')" width="100"
@@ -199,7 +223,7 @@
               ><ElTableColumn
                 prop="message"
                 :label="uiText('事件内容')"
-                min-width="300" /></ElTable></section
+                min-width="300" /></ArtListTable></section
         ></ElCol>
         <ElCol :span="24"
           ><section class="panel operation-audit">
@@ -211,14 +235,15 @@
                 }}</p></div
               ><ElTag type="info">{{ uiText('演示记录') }}</ElTag></div
             >
-            <ElTable
+            <ArtListTable
+              @refresh="emit('refresh')"
               :data="available ? operationAudits : []"
               :empty-text="uiText('暂无远程操作记录')"
             >
               <ElTableColumn
                 prop="time"
                 :label="uiText('操作时间（示例）')"
-                width="180"
+                :width="TABLE_TIME_WIDTH"
               /><ElTableColumn
                 prop="operator"
                 :label="uiText('操作者')"
@@ -236,7 +261,7 @@
                 ></ElTableColumn
               >
               <ElTableColumn prop="detail" :label="uiText('执行详情')" min-width="220" />
-            </ElTable> </section
+            </ArtListTable> </section
         ></ElCol>
       </ElRow>
     </ElTabPane>
@@ -244,6 +269,7 @@
 </template>
 
 <script setup lang="ts">
+  import { TABLE_TIME_WIDTH } from '@/utils/table/columnLayout'
   import { uiText } from '@/locales/labels'
   import { computed, defineComponent, h, ref, watch, type PropType } from 'vue'
   import { ElDescriptions, ElDescriptionsItem } from 'element-plus'
@@ -251,6 +277,7 @@
   import HardwarePeripherals from './hardware-peripherals.vue'
   import AiRequestMonitor from './ai-request-monitor.vue'
   import { useUserStore } from '@/store/modules/user'
+  const emit = defineEmits<{ refresh: [] }>()
   const props = defineProps<{
     device: {
       id: number
@@ -267,11 +294,19 @@
     unref(overview).filter((item) => !schoolScoped || item.tab !== 'ai')
   )
   const eventType = ref('all')
+  const appliedType = ref('all')
+  function applyEventType() {
+    appliedType.value = eventType.value
+  }
+  function resetEvents() {
+    eventType.value = 'all'
+    applyEventType()
+  }
   watch(
     () => props.device.id,
     () => {
       activeTab.value = 'overview'
-      eventType.value = 'all'
+      resetEvents()
     }
   )
   const available = computed(() => !props.device.realDevice && props.device.state !== 'unknown')
@@ -510,7 +545,7 @@
   ]
   const filteredEvents = computed(() =>
     available.value
-      ? events.filter((item) => eventType.value === 'all' || item.type === eventType.value)
+      ? events.filter((item) => appliedType.value === 'all' || item.type === appliedType.value)
       : []
   )
 </script>

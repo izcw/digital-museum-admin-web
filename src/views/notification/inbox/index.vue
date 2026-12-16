@@ -1,8 +1,7 @@
 <template>
-  <div class="page-content inbox-page">
+  <div class="page-content inbox-page" :aria-label="uiText('通知收件箱')">
     <aside
       ><div class="aside-head"
-        ><h1>{{ uiText('通知收件箱') }}</h1
         ><p>{{ uiText('查看当前账号收到的系统消息与提醒。') }}</p
         ><ElInput v-model="keyword" clearable :placeholder="uiText('搜索标题或摘要')" /></div
       ><div class="counts"
@@ -186,10 +185,6 @@
 
   .aside-head {
     padding: 20px;
-  }
-
-  .aside-head h1 {
-    font-size: 19px;
   }
 
   .aside-head p,

@@ -1,75 +1,73 @@
 <template>
-  <section class="records-page" aria-labelledby="records-title">
-    <header class="records-header">
-      <h2 id="records-title">{{ uiText('对话记录') }}</h2>
-      <ElInput
-        v-if="canSearch"
-        v-model="keyword"
-        clearable
-        :maxlength="200"
-        :prefix-icon="Search"
-        :aria-label="uiText('搜索问题或回答')"
-        :placeholder="uiText('搜索问题或回答')"
-      />
-    </header>
-
-    <div class="records-card">
-      <div class="list-header">
-        <h3>{{ uiText('问答明细') }}</h3>
-        <ElTag v-if="preview && hasAccess" type="info" effect="plain" size="small">{{
-          uiText('示例预览')
-        }}</ElTag>
-        <small v-if="showCount" role="status">{{ uiText('共 {0} 条', visibleTotal) }}</small>
-        <ElButton
-          v-if="hasAccess && !preview"
-          text
-          :icon="Refresh"
-          :loading="loading"
-          @click="refreshTurn"
-          >{{ uiText('刷新') }}</ElButton
+  <section class="records-page art-full-height" :aria-label="uiText('对话记录')">
+    <ArtSearchBar
+      v-if="hasAccess"
+      :aria-label="uiText('筛选问答记录')"
+      :items="searchItems"
+      :disabled-search="needsKeyword"
+      @search="queryRecords"
+      @reset="resetFilters"
+    >
+      <template #keyword>
+        <ElInput
+          v-model="keyword"
+          clearable
+          :maxlength="200"
+          :aria-label="uiText('搜索问题或回答')"
+          :placeholder="uiText('搜索问题或回答')"
+        />
+      </template>
+      <template #pinned>
+        <ElTag closable @close="releaseDevice">{{ route.query.deviceCode || pinnedDevice }}</ElTag>
+      </template>
+      <template v-for="facet in visibleFacets" :key="facet.field" #[facet.field]>
+        <ElSelect
+          v-model="filters[facet.field]"
+          clearable
+          filterable
+          :disabled="needsKeyword"
+          :aria-label="uiText('筛选') + facet.label"
+          :placeholder="uiText('全部') + facet.label"
         >
-      </div>
-
-      <div v-if="hasAccess" class="filters" :aria-label="uiText('筛选问答记录')">
-        <span v-if="pinnedDevice" class="filter-field"
-          >{{ uiText('设备') }}
-          <ElTag closable @close="releaseDevice">{{
-            route.query.deviceCode || pinnedDevice
-          }}</ElTag></span
-        >
-        <label v-for="facet in visibleFacets" :key="facet.field" class="filter-field">
-          <span>{{ facet.label }}</span>
-          <ElSelect
-            v-model="filters[facet.field]"
-            clearable
-            filterable
-            :disabled="needsKeyword"
-            :aria-label="uiText('筛选') + facet.label"
-            :placeholder="uiText('全部') + facet.label"
-          >
-            <ElOption
-              v-for="value in visibleOptions[facet.options]"
-              :key="value"
-              :label="value"
-              :value="value"
-            />
-          </ElSelect>
-        </label>
-        <label v-if="pinnedDevice || filters.deviceCode" class="filter-field">
-          <span>{{ uiText('本机序号') }}</span>
-          <ElInputNumber
-            v-model="deviceNumber"
-            :controls="false"
-            :min="1"
-            :max="2147483647"
-            :precision="0"
-            :disabled="needsKeyword"
-            :placeholder="uiText('第几问')"
-            :aria-label="uiText('本机问答序号')"
+          <ElOption
+            v-for="value in visibleOptions[facet.options]"
+            :key="value"
+            :label="value"
+            :value="value"
           />
-        </label>
-        <ElButton v-if="hasFilter" text @click="resetFilters">{{ uiText('清除筛选') }}</ElButton>
-      </div>
+        </ElSelect>
+      </template>
+      <template #deviceNumber>
+        <ElInputNumber
+          v-model="deviceNumber"
+          :controls="false"
+          :min="1"
+          :max="2147483647"
+          :precision="0"
+          :disabled="needsKeyword"
+          :placeholder="uiText('第几问')"
+          :aria-label="uiText('本机问答序号')"
+        />
+      </template>
+    </ArtSearchBar>
+
+    <ElCard class="records-card art-table-card art-list-card">
+      <ArtTableHeader
+        v-if="hasAccess"
+        v-model:columns="columnChecks"
+        class="list-header"
+        :loading="loading"
+        :layout="preview ? 'size,fullscreen,columns,settings' : undefined"
+        @refresh="refreshTurn"
+      >
+        <template #left>
+          <h3>{{ uiText('问答明细') }}</h3>
+          <ElTag v-if="preview && hasAccess" type="info" effect="plain" size="small">{{
+            uiText('示例预览')
+          }}</ElTag>
+          <small v-if="showCount" role="status">{{ uiText('共 {0} 条', visibleTotal) }}</small>
+        </template>
+      </ArtTableHeader>
 
       <div v-if="preview && hasAccess" class="information">
         <p>{{ previewNote }}</p>
@@ -82,7 +80,7 @@
         <ElButton text size="small" @click="optionsAttempt++">{{ uiText('重试') }}</ElButton>
       </div>
 
-      <div class="records-body" :aria-busy="loading">
+      <div ref="recordsBody" class="records-body" :aria-busy="loading">
         <ElEmpty v-if="!hasAccess" :description="uiText('暂无查看权限')" />
         <ElSkeleton v-else-if="loading" :rows="4" animated />
         <div v-else-if="listError && !preview" class="error-state" role="alert">
@@ -103,102 +101,112 @@
             uiText('查看示例')
           }}</ElButton>
         </ElEmpty>
-        <table v-else class="records-table" :aria-label="uiText('问答记录')">
+        <table
+          v-else
+          class="records-table"
+          :aria-label="uiText('问答记录')"
+          :data-size="tableSettings.tableSize"
+          :class="{
+            'has-stripe': tableSettings.isZebra,
+            'has-border': tableSettings.isBorder,
+            'has-header-background': tableSettings.isHeaderBackground
+          }"
+        >
           <thead>
             <tr>
-              <th scope="col" class="dialogue-column">{{ uiText('问题与回答') }}</th>
-              <th scope="col">{{ uiText('数字人') }}</th>
-              <th scope="col">{{ uiText('学校 / 设备') }}</th>
-              <th scope="col">{{ uiText('本轮用量') }}</th>
-              <th scope="col" class="time-column">{{ uiText('时间') }}</th>
-              <th scope="col" class="action-column">{{ uiText('操作') }}</th>
+              <th
+                v-for="column in columns"
+                :key="column.prop"
+                scope="col"
+                :class="column.prop"
+                :style="{ width: column.width }"
+                >{{ column.label }}</th
+              >
             </tr>
           </thead>
           <tbody>
             <tr v-for="row in visibleRecords" :key="JSON.stringify([row.sessionId, row.id])">
-              <td class="dialogue-cell">
-                <p class="question"
-                  ><template v-for="(part, i) in excerpt(row.question)" :key="i">
-                    <mark v-if="part.hit">{{ part.text }}</mark
-                    ><template v-else>{{ part.text }}</template>
-                  </template></p
-                >
-                <p class="answer"
-                  ><span class="answer-label">{{ uiText('回答') }}</span
-                  ><template v-for="(part, i) in excerpt(row.answer)" :key="i">
-                    <mark v-if="part.hit">{{ part.text }}</mark
-                    ><template v-else>{{ part.text }}</template>
-                  </template></p
-                >
-              </td>
-              <td>
-                <span class="guide">
-                  <ElAvatar :size="34" :src="guideFace(row) || undefined" alt="">
-                    {{ row.guideName.slice(0, 1) || '—' }}
-                  </ElAvatar>
-                  <span>{{ row.guideName || uiText('未记录') }}</span>
-                </span>
-              </td>
-              <td class="location">
-                <span>{{ row.schoolName || uiText('学校未记录') }}</span>
-                <small>{{ row.deviceCode || uiText('设备未记录') }}</small>
-              </td>
-              <td class="turn-usage">
-                <span v-if="row.inputMode || row.status">
-                  <template v-if="row.inputMode">{{
-                    uiText(modeNames[row.inputMode] || row.inputMode)
-                  }}</template>
-                  <template v-if="row.inputMode && row.status"> · </template>
-                  <span v-if="row.status" :data-status="row.status">{{
-                    uiText(statusNames[row.status] || row.status)
-                  }}</span>
-                </span>
-                <small v-if="known(row.readyMs)">{{
-                  uiText('音频就绪 {0}', duration(row.readyMs))
-                }}</small>
-                <small v-if="known(row.totalTokens) || known(row.estimatedCost)">{{
-                  [
-                    known(row.totalTokens) ? count(row.totalTokens) + ' Token' : '',
-                    known(row.estimatedCost) ? money(row.estimatedCost) : ''
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')
-                }}</small>
-              </td>
-              <td class="time">
-                <time :datetime="row.askedAt || row.sessionStartedAt">
-                  {{ formatDateTime(row.askedAt || row.sessionStartedAt) }}
-                </time>
-                <small v-if="row.deviceNumber">{{
-                  uiText('本机第 {0} 问 · 本次第 {1} 轮', row.deviceNumber, row.number)
-                }}</small>
-                <small v-else
-                  >{{ row.askedAt ? uiText('提问时间') : uiText('会话开始时间') }}
-                  {{ uiText('· 第') }} {{ row.number }} {{ uiText('轮') }}</small
-                >
-              </td>
-              <td class="action">
-                <button
-                  type="button"
-                  :aria-label="uiText('查看问答详情：') + row.question"
+              <td v-for="column in columns" :key="column.prop" :class="column.prop">
+                <template v-if="column.prop === 'dialogue-cell'">
+                  <p class="question"
+                    ><template v-for="(part, i) in excerpt(row.question)" :key="i">
+                      <mark v-if="part.hit">{{ part.text }}</mark
+                      ><template v-else>{{ part.text }}</template>
+                    </template></p
+                  >
+                  <p class="answer"
+                    ><span class="answer-label">{{ uiText('回答') }}</span
+                    ><template v-for="(part, i) in excerpt(row.answer)" :key="i">
+                      <mark v-if="part.hit">{{ part.text }}</mark
+                      ><template v-else>{{ part.text }}</template>
+                    </template></p
+                  >
+                </template>
+                <template v-else-if="column.prop === 'participant'">
+                  <span class="guide">
+                    <ElAvatar :size="34" :src="guideFace(row) || undefined" alt="">
+                      {{ row.guideName.slice(0, 1) || '—' }}
+                    </ElAvatar>
+                    <span>{{ row.guideName || uiText('未记录') }}</span>
+                  </span>
+                </template>
+                <template v-else-if="column.prop === 'location'">
+                  <span>{{ row.schoolName || uiText('学校未记录') }}</span>
+                  <small>{{ row.deviceCode || uiText('设备未记录') }}</small>
+                </template>
+                <template v-else-if="column.prop === 'turn-usage'">
+                  <span v-if="row.inputMode || row.status">
+                    <template v-if="row.inputMode">{{
+                      uiText(modeNames[row.inputMode] || row.inputMode)
+                    }}</template>
+                    <template v-if="row.inputMode && row.status"> · </template>
+                    <span v-if="row.status" :data-status="row.status">{{
+                      uiText(statusNames[row.status] || row.status)
+                    }}</span>
+                  </span>
+                  <small v-if="known(row.readyMs)">{{
+                    uiText('音频就绪 {0}', duration(row.readyMs))
+                  }}</small>
+                  <small v-if="known(row.totalTokens) || known(row.estimatedCost)">{{
+                    [
+                      known(row.totalTokens) ? count(row.totalTokens) + ' Token' : '',
+                      known(row.estimatedCost) ? money(row.estimatedCost) : ''
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
+                  }}</small>
+                </template>
+                <template v-else-if="column.prop === 'time'">
+                  <time :datetime="row.askedAt || row.sessionStartedAt">
+                    {{ formatDateTime(row.askedAt || row.sessionStartedAt) }}
+                  </time>
+                  <small v-if="row.deviceNumber">{{
+                    uiText('本机第 {0} 问 · 本次第 {1} 轮', row.deviceNumber, row.number)
+                  }}</small>
+                  <small v-else
+                    >{{ row.askedAt ? uiText('提问时间') : uiText('会话开始时间') }}
+                    {{ uiText('· 第') }} {{ row.number }} {{ uiText('轮') }}</small
+                  >
+                </template>
+                <ArtButtonTable
+                  v-else-if="column.prop === 'action'"
+                  type="view"
+                  :label="uiText('查看问答详情：') + row.question"
+                  :title="uiText('查看详情')"
                   @click="openRecord(row)"
-                >
-                  {{ uiText('查看详情') }}<ElIcon aria-hidden="true"><ArrowRight /></ElIcon>
-                </button>
+                />
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <ElPagination
-        v-if="!loading && visibleTotal > pageSize"
-        v-model:current-page="page"
-        :page-size="pageSize"
+      <ArtPagination
+        v-if="!loading && visibleTotal"
+        v-model:current="page"
+        v-model:size="pageSize"
         :total="visibleTotal"
-        :pager-count="5"
-        layout="prev, pager, next"
       />
-    </div>
+    </ElCard>
 
     <ElDrawer
       v-model="drawerOpen"
@@ -247,12 +255,17 @@
 </template>
 
 <script setup lang="ts">
+  import ArtPagination from '@/components/core/tables/art-pagination/index.vue'
+  import { usePageState } from '@/hooks/core/useListPagination'
+  import { TABLE_TIME_WIDTH, actionColumnWidth } from '@/utils/table/columnLayout'
   import { uiText } from '@/locales/labels'
   import { debugVisits, debugVisitScope } from '../../digital/detail/debug-visit-directory'
   import { useUserStore } from '@/store/modules/user'
   import { computed, onDeactivated, reactive, ref, shallowRef, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
-  import { ArrowLeft, ArrowRight, Search, Refresh } from '@element-plus/icons-vue'
+  import { ArrowLeft } from '@element-plus/icons-vue'
+  import { useTableColumns } from '@/hooks/core/useTableColumns'
+  import { useTableStore } from '@/store/modules/table'
   import { count, known, money, duration, modeNames, statusNames } from './analytics'
   import {
     getTurnFilterOptions,
@@ -269,6 +282,16 @@
   import TurnDetail from './TurnDetail.vue'
 
   defineOptions({ name: 'AiConversationRecords' })
+
+  const tableSettings = useTableStore()
+  const { columns, columnChecks } = useTableColumns(() => [
+    { prop: 'dialogue-cell', label: uiText('问题与回答'), fixed: 'left', disabled: true },
+    { prop: 'participant', label: uiText('数字人') },
+    { prop: 'location', label: uiText('学校 / 设备') },
+    { prop: 'turn-usage', label: uiText('本轮用量') },
+    { prop: 'time', label: uiText('时间'), width: TABLE_TIME_WIDTH + 'px' },
+    { prop: 'action', label: uiText('操作'), fixed: 'right', width: actionColumnWidth(1) + 'px' }
+  ])
 
   const facets = [
     { field: 'schoolName', options: 'schoolNames', label: uiText('学校') },
@@ -295,6 +318,16 @@
   const keyword = ref('')
   const term = computed(() => (canSearch.value ? keyword.value.trim() : ''))
   const filters = reactive({ schoolName: '', deviceCode: '', guideName: '' })
+  const searchItems = computed(() => [
+    { key: 'keyword', label: uiText('关键词'), hidden: !canSearch.value },
+    { key: 'pinned', label: uiText('设备'), hidden: !pinnedDevice.value },
+    ...visibleFacets.value.map(({ field, label }) => ({ key: field, label })),
+    {
+      key: 'deviceNumber',
+      label: uiText('本机序号'),
+      hidden: !pinnedDevice.value && !filters.deviceCode
+    }
+  ])
   const query = computed(() => ({
     keyword: term.value,
     schoolName: filters.schoolName || '',
@@ -305,8 +338,9 @@
     guideName: filters.guideName || ''
   }))
   const hasFilter = computed(() => Object.values(query.value).some(Boolean))
-  const page = ref(1)
-  const pageSize = 20
+  const { page, pageSize } = usePageState()
+  const recordsBody = ref<HTMLElement>()
+  watch([page, pageSize], () => recordsBody.value?.scrollTo({ top: 0 }))
   const listAttempt = ref(0)
   const loading = ref(false)
   const listError = ref(false)
@@ -334,7 +368,7 @@
   })
   const visibleRecords = computed(() =>
     preview.value
-      ? filteredExamples.value.slice((page.value - 1) * pageSize, page.value * pageSize)
+      ? filteredExamples.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value)
       : archive.value
   )
   const visibleTotal = computed(() => (preview.value ? filteredExamples.value.length : total.value))
@@ -392,6 +426,11 @@
     return Array.from(debugVisits(scope)).find(([, id]) => id === record.sessionId)?.[0]
   })
 
+  function queryRecords() {
+    page.value = 1
+    listAttempt.value++
+    optionsAttempt.value++
+  }
   function clearFilters() {
     deviceNumber.value = undefined
     keyword.value = ''
@@ -464,8 +503,8 @@
   )
 
   watch(
-    [query, page, canBrowse, canSearch, listAttempt, preview],
-    ([params, current, browse, search, , demo], previous, onCleanup) => {
+    [query, page, canBrowse, canSearch, listAttempt, preview, pageSize],
+    ([params, current, browse, search, , demo, size], previous, onCleanup) => {
       let active = true
       let timer: ReturnType<typeof setTimeout> | undefined
       onCleanup(() => {
@@ -483,11 +522,11 @@
       if (!loading.value) return
       async function load() {
         try {
-          const result = await listTurnRecords(current, pageSize, params)
+          const result = await listTurnRecords(current, size, params)
           if (!active) return
           archive.value = result.records
           total.value = result.total
-          const last = Math.max(1, Math.ceil(result.total / pageSize))
+          const last = Math.max(1, Math.ceil(result.total / size))
           if (current > last) page.value = last
         } catch {
           if (active) listError.value = true
@@ -623,10 +662,7 @@
     color: var(--el-text-color-primary);
   }
 
-  .records-header,
-  .list-header,
   .drawer-heading,
-  .filters,
   .information {
     display: flex;
     flex-wrap: wrap;
@@ -634,12 +670,6 @@
     align-items: center;
   }
 
-  .records-header {
-    justify-content: space-between;
-    margin-bottom: 16px;
-  }
-
-  .records-header h2,
   .drawer-heading h2 {
     margin: 0;
     font-size: 20px;
@@ -661,16 +691,9 @@
     margin-top: 20px;
   }
 
-  .records-header .el-input {
-    width: min(100%, 320px);
-  }
-
-  .records-card {
-    min-width: 0;
-    padding: 18px;
-    background: var(--el-bg-color);
-    border: 1px solid var(--el-border-color-lighter);
-    border-radius: 12px;
+  .records-card :deep(> .el-card__body) {
+    display: flex;
+    flex-direction: column;
   }
 
   .list-header h3 {
@@ -687,25 +710,8 @@
     color: var(--el-text-color-secondary);
   }
 
-  .list-header small {
-    margin-left: auto;
-  }
-
-  .filters {
-    gap: 12px 16px;
-    margin: 18px 0;
-  }
-
-  .filter-field {
-    display: inline-flex;
-    gap: 8px;
-    align-items: center;
-    font-size: 14px;
-    color: var(--el-text-color-regular);
-  }
-
-  .filter-field .el-select {
-    width: 150px;
+  .list-header {
+    margin-bottom: 10px;
   }
 
   .information {
@@ -724,7 +730,9 @@
   }
 
   .records-body {
-    min-height: 220px;
+    flex: 1 1 auto;
+    min-height: 180px;
+    overflow: auto;
   }
 
   .records-table {
@@ -737,27 +745,46 @@
   }
 
   .records-table th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     padding: 10px 12px;
-    font-size: 13px;
-    font-weight: 500;
+    font-size: 14px;
+    font-weight: 600;
     color: var(--el-text-color-secondary);
-    background: var(--el-fill-color-light);
+    background-color: var(--default-box-color);
   }
 
-  .records-table .dialogue-column {
+  .records-table.has-header-background th {
+    background: var(--el-fill-color-lighter);
+  }
+
+  .records-table.has-stripe tbody tr:nth-child(even) {
+    background: var(--el-fill-color-lighter);
+  }
+
+  .records-table.has-border :is(td, th) {
+    border: 1px solid var(--el-border-color-lighter);
+  }
+
+  .records-table[data-size='small'] {
+    --row-padding: 8px;
+  }
+
+  .records-table[data-size='large'] {
+    --row-padding: 22px;
+  }
+
+  .records-table th.dialogue-cell {
     width: 42%;
   }
 
-  .records-table .time-column {
-    width: 182px;
-  }
-
-  .records-table .action-column {
-    width: 108px;
+  .time time {
+    white-space: nowrap;
   }
 
   .records-table td {
-    padding: 15px 12px;
+    padding: var(--row-padding, 15px) 12px;
     overflow-wrap: anywhere;
     border-bottom: 1px solid var(--el-border-color-lighter);
   }
@@ -820,29 +847,6 @@
     margin-top: 3px;
   }
 
-  .action button {
-    display: inline-flex;
-    gap: 2px;
-    align-items: center;
-    padding: 4px 0;
-    font: inherit;
-    color: var(--el-color-primary);
-    white-space: nowrap;
-    cursor: pointer;
-    background: none;
-    border: 0;
-  }
-
-  .action button:focus-visible {
-    outline: 2px solid var(--el-color-primary);
-    outline-offset: 2px;
-  }
-
-  .records-card .el-pagination {
-    justify-content: flex-end;
-    margin-top: 16px;
-  }
-
   .error-state {
     display: grid;
     gap: 8px;
@@ -851,21 +855,6 @@
   }
 
   @container (width <= 840px) {
-    .records-card {
-      padding: 14px;
-    }
-
-    .filter-field {
-      flex: 1 1 105px;
-      flex-direction: column;
-      gap: 4px;
-      align-items: flex-start;
-    }
-
-    .filter-field .el-select {
-      width: 100%;
-    }
-
     .records-table,
     .records-table tbody {
       display: block;
@@ -883,7 +872,7 @@
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
       gap: 6px 12px;
-      padding: 12px 0;
+      padding: var(--row-padding, 12px) 0;
       border-bottom: 1px solid var(--el-border-color-lighter);
     }
 
@@ -922,24 +911,10 @@
       margin-left: 6px;
     }
 
-    .action {
+    td.action {
       grid-row: 2;
       grid-column: 2;
       align-self: center;
-    }
-  }
-
-  @container (width <= 500px) {
-    .records-header {
-      align-items: stretch;
-    }
-
-    .records-header .el-input {
-      width: 100%;
-    }
-
-    .filters {
-      gap: 8px;
     }
   }
 </style>

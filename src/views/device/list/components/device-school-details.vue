@@ -29,7 +29,11 @@
         }}</ElDescriptionsItem>
       </ElDescriptions>
       <h4 class="mt-5 mb-3 font-medium">{{ uiText('联系人（学校管理员）') }}</h4>
-      <ElTable :data="details.contacts" border :empty-text="uiText('该学校暂无管理员联系人')">
+      <ArtListTable
+        @refresh="load"
+        :data="details.contacts"
+        :empty-text="uiText('该学校暂无管理员联系人')"
+      >
         <ElTableColumn prop="avatar" :label="uiText('头像')" width="84" align="center">
           <template #default="{ row }"><AccountAvatar :user="row" /></template>
         </ElTableColumn>
@@ -47,7 +51,7 @@
             </ElTag>
           </template>
         </ElTableColumn>
-      </ElTable>
+      </ArtListTable>
     </template>
     <ElEmpty v-else :description="uiText('设备尚未关联学校，可在编辑设备中选择学校')" />
   </section>

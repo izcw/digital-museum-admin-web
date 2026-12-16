@@ -5,16 +5,18 @@
       uiText('资料按片段处理。完成数 / 总数表示这份资料已有多少片段生成了检索向量。')
     }}</p>
     <p v-if="message" role="status">{{ message }}</p>
-    <ElTable :data="rows" v-loading="busy" :empty-text="uiText('暂无已同步片段')">
+    <ArtListTable
+      @refresh="open"
+      :data="rows"
+      :loading="busy"
+      :empty-text="uiText('暂无已同步片段')"
+    >
       <ElTableColumn prop="label" :label="uiText('来源')" />
       <ElTableColumn prop="title" :label="uiText('名称')" />
       <ElTableColumn :label="uiText('完成数 / 总数')"
         ><template #default="{ row }">{{ row.ready }} / {{ row.total }}</template></ElTableColumn
       >
-    </ElTable>
-    <template #footer
-      ><ElButton @click="open" :loading="busy">{{ uiText('刷新') }}</ElButton></template
-    >
+    </ArtListTable>
   </ElDialog>
 </template>
 <script setup lang="ts">

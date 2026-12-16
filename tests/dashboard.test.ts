@@ -7,6 +7,7 @@ import { availablePlans, dashboardGroups, resolveFilter } from '../src/views/das
 import {
   categories,
   format,
+  greetingInChina,
   latestLoad,
   percentage,
   ratio,
@@ -51,7 +52,42 @@ test('dashboard is a single first-level menu with three backwards compatible lin
   }
 })
 
+test('问候语与仪表盘更新时间使用相同的北京时间', () => {
+  for (const [time, greeting] of [
+    ['05:59', '晚上好'],
+    ['06:00', '早上好'],
+    ['09:00', '上午好'],
+    ['11:00', '中午好'],
+    ['13:00', '下午好'],
+    ['18:00', '晚上好']
+  ]) {
+    const stamp = `2026-12-16T${time}:00+08:00`
+    assert.equal(greetingInChina(Date.parse(stamp)), greeting)
+    assert.equal(timeInChina(stamp), `12-16 ${time}:00`)
+  }
+})
+
 const base: DashboardData = { asOf: '2026-12-15T16:00:00Z', days: 7, issues: [] }
+
+test('学校仪表盘只显示本校可用分组，不展示模型、通知或平台管理入口', () => {
+  const local = {
+    ...base,
+    schools: { total: 1, enabled: 1 },
+    load: { minutes: [], hours: [] },
+    devices: { total: 2, online: 1, offline: 1, unknown: 0 },
+    collections: { total: 4, published: 3, treasured: 0, models: 0, printable: 0, categories: [] }
+  }
+  const groups = dashboardGroups(local, true)
+  assert.deepEqual(
+    groups.map((group) => group.name),
+    ['devices', 'resources', 'schools']
+  )
+  assert.equal(groups.find((group) => group.name === 'resources')?.label, '内容管理')
+  assert.deepEqual(
+    summaryCards(local).map((card) => card.route),
+    ['SchoolList', 'DeviceList', 'Collect']
+  )
+})
 
 test('dashboard groups follow granted data and omit empty groups', () => {
   const visible = (data: Partial<DashboardData>, hasPlans = false) =>

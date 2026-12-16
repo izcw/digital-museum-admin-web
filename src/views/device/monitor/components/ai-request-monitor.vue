@@ -82,31 +82,47 @@
         </ElCard>
       </ElCol>
     </ElRow>
+    <ArtSearchBar
+      :items="[
+        { key: 'keyword', label: uiText('关键词') },
+        { key: 'status', label: uiText('请求状态') }
+      ]"
+      @search="expanded = []"
+      @reset="resetSearch"
+    >
+      <template #keyword>
+        <ElInput
+          v-model="keyword"
+          clearable
+          :placeholder="uiText('搜索请求 ID、问题、回答、知识库')"
+          :aria-label="uiText('搜索请求记录')"
+        />
+      </template>
+      <template #status>
+        <ElSelect v-model="status" :aria-label="uiText('请求状态')">
+          <ElOption :label="uiText('全部状态')" value="all" />
+          <ElOption :label="uiText('成功')" value="success" />
+          <ElOption :label="uiText('失败')" value="failed" />
+        </ElSelect>
+      </template>
+    </ArtSearchBar>
     <ElCard shadow="never">
-      <div class="toolbar"
-        ><h3
-          >{{ uiText('请求记录') }} <small>{{ uiText('{0} 条', filtered.length) }}</small></h3
-        ><div class="filters"
-          ><ElButton :disabled="!filtered.length" @click="exportRecords"
-            ><ArtSvgIcon icon="ri:download-line" />{{ uiText('导出调优记录') }}</ElButton
-          ><ElInput
-            v-model="keyword"
-            clearable
-            :placeholder="uiText('搜索请求 ID、问题、回答、知识库')"
-            :aria-label="uiText('搜索请求记录')" /><ElSelect
-            v-model="status"
-            :aria-label="uiText('请求状态')"
-            ><ElOption :label="uiText('全部状态')" value="all" /><ElOption
-              :label="uiText('成功')"
-              value="success" /><ElOption :label="uiText('失败')" value="failed" /></ElSelect></div
-      ></div>
-      <ElTable
+      <ArtListTable
+        @refresh="emit('refresh')"
         :data="filtered"
         row-key="id"
         :empty-text="uiText('暂无匹配的请求记录')"
         :expand-row-keys="expanded"
         @expand-change="onExpand"
       >
+        <template #left>
+          <ElButton v-ripple :disabled="!filtered.length" @click="exportRecords">{{
+            uiText('导出调优记录')
+          }}</ElButton>
+          <h3
+            >{{ uiText('请求记录') }} <small>{{ uiText('{0} 条', filtered.length) }}</small></h3
+          >
+        </template>
         <ElTableColumn type="expand"
           ><template #default="{ row }"
             ><div class="request-detail">
@@ -164,11 +180,11 @@
             </div></template
           ></ElTableColumn
         >
-        <ElTableColumn prop="time" :label="uiText('请求时间（示例）')" width="165" /><ElTableColumn
-          prop="id"
-          :label="uiText('请求 ID')"
-          width="155"
-        />
+        <ElTableColumn
+          prop="time"
+          :label="uiText('请求时间（示例）')"
+          :width="TABLE_TIME_WIDTH"
+        /><ElTableColumn prop="id" :label="uiText('请求 ID')" width="155" />
         <ElTableColumn
           prop="question"
           :label="uiText('问题')"
@@ -195,24 +211,32 @@
             }}</ElTag></template
           ></ElTableColumn
         >
-        <ElTableColumn :label="uiText('操作')" width="100" fixed="right"
-          ><template #default="{ row }"
-            ><ElButton
-              link
-              type="primary"
-              @click="expanded = expanded.includes(row.id) ? [] : [row.id]"
-              >{{ expanded.includes(row.id) ? uiText('收起') : uiText('查看详情') }}</ElButton
-            ></template
-          ></ElTableColumn
+        <ElTableColumn
+          :label="uiText('操作')"
+          :width="actionColumnWidth(1)"
+          column-key="operation"
+          fixed="right"
         >
-      </ElTable>
+          <template #default="{ row }">
+            <ArtButtonTable
+              type="view"
+              :icon="expanded.includes(row.id) ? 'ri:arrow-up-s-line' : undefined"
+              :label="expanded.includes(row.id) ? uiText('收起') : uiText('查看详情')"
+              :aria-expanded="expanded.includes(row.id)"
+              @click="expanded = expanded.includes(row.id) ? [] : [row.id]"
+            />
+          </template>
+        </ElTableColumn>
+      </ArtListTable>
     </ElCard>
   </section>
 </template>
 <script setup lang="ts">
+  import { TABLE_TIME_WIDTH, actionColumnWidth } from '@/utils/table/columnLayout'
   import { uiText } from '@/locales/labels'
   import { computed, ref, watch } from 'vue'
   import ArtLineChart from '@/components/core/charts/art-line-chart/index.vue'
+  const emit = defineEmits<{ refresh: [] }>()
   const props = defineProps<{ device: { id: number; realDevice?: boolean; state: string } }>()
   const available = computed(() => !props.device.realDevice && props.device.state !== 'unknown')
   type Source = {
@@ -386,14 +410,12 @@
   function onExpand(_row: Request, rows: Request[]) {
     expanded.value = rows.map((row) => row.id)
   }
-  watch(
-    () => props.device.id,
-    () => {
-      keyword.value = ''
-      status.value = 'all'
-      expanded.value = []
-    }
-  )
+  function resetSearch() {
+    keyword.value = ''
+    status.value = 'all'
+    expanded.value = []
+  }
+  watch(() => props.device.id, resetSearch)
 </script>
 <style scoped lang="scss">
   .ai-monitor {
@@ -497,21 +519,6 @@
 
   .toolbar h3 {
     margin: 0;
-  }
-
-  .filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-
-  .filters .el-input {
-    width: 280px;
-    max-width: 100%;
-  }
-
-  .filters .el-select {
-    width: 130px;
   }
 
   .request-detail {

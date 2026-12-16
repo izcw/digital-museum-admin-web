@@ -32,9 +32,11 @@
   </div>
 </template>
 <script setup lang="ts">
+  import { TABLE_TIME_WIDTH, actionColumnWidth } from '@/utils/table/columnLayout'
+  import ArtButtonTable from '@/components/core/forms/art-button-table/index.vue'
   import AccountAvatar from '@/components/business/account/AccountAvatar.vue'
-  import { $t, uiText } from '@/locales'
-  import { ElButton, ElMessage, ElMessageBox, ElTag } from 'element-plus'
+  import { uiText } from '@/locales'
+  import { ElMessage, ElMessageBox, ElTag } from 'element-plus'
   import { useUserStore } from '@/store/modules/user'
   import { useTable } from '@/hooks/core/useTable'
   import { formatDateTime } from '@/utils/date'
@@ -143,14 +145,14 @@
         {
           prop: 'createTime',
           label: uiText('创建时间'),
-          minWidth: 180,
+          width: TABLE_TIME_WIDTH,
           sortable: true,
           formatter: (row) => formatDateTime(row.createTime)
         },
         {
           prop: 'updateTime',
           label: uiText('更新时间'),
-          minWidth: 180,
+          width: TABLE_TIME_WIDTH,
           sortable: true,
           formatter: (row) => formatDateTime(row.updateTime)
         },
@@ -159,39 +161,18 @@
               {
                 prop: 'operation',
                 label: uiText('操作'),
-                width: 200,
+                width: actionColumnWidth(2),
                 fixed: 'right' as const,
                 formatter: (row: SchoolAdmin) =>
                   h('div', { class: 'flex items-center' }, [
-                    h(
-                      ElButton,
-                      {
-                        link: true,
-                        type: 'primary',
-                        onClick: () => showDialog(row)
-                      },
-                      () => uiText('编辑')
-                    ),
-                    h(
-                      ElButton,
-                      {
-                        link: true,
-                        type: row.status === 'enabled' ? 'danger' : 'success',
-                        onClick: () => toggleStatus(row)
-                      },
-                      () => (row.status === 'enabled' ? $t('common.disable') : $t('common.enable'))
-                    ),
-                    h(
-                      ElButton,
-                      {
-                        link: true,
-                        type: 'danger',
-                        disabled: row.status === 'enabled',
-                        title: row.status === 'enabled' ? uiText('请先停用学校管理员') : '',
-                        onClick: () => handleDelete(row)
-                      },
-                      () => uiText('删除')
-                    )
+                    h(ArtButtonTable, { type: 'edit', onClick: () => showDialog(row) }),
+                    h(ArtButtonTable, {
+                      type: 'delete',
+                      label: uiText('删除'),
+                      disabled: row.status === 'enabled',
+                      title: row.status === 'enabled' ? uiText('请先停用学校管理员') : '',
+                      onClick: () => handleDelete(row)
+                    })
                   ])
               }
             ]
@@ -220,34 +201,6 @@
       ElMessage.error(schoolError(error))
     } finally {
       saving.value = false
-    }
-  }
-  async function toggleStatus(row: SchoolAdmin) {
-    const action = row.status === 'enabled' ? $t('common.disable') : $t('common.enable')
-    try {
-      await ElMessageBox.confirm(
-        uiText(
-          '确定{0}“{1}”吗？{2}',
-          action,
-          row.email,
-          row.status === 'enabled' ? uiText('停用后无法登录，已有会话将失效。') : ''
-        ),
-        uiText('{0}学校管理员', action),
-        {
-          type: 'warning',
-          confirmButtonText: uiText('确定{0}', action),
-          cancelButtonText: uiText('取消')
-        }
-      )
-    } catch {
-      return
-    }
-    try {
-      await saveSchoolAdmin({ status: row.status === 'enabled' ? 'disabled' : 'enabled' }, row.id)
-      await refreshUpdate()
-      ElMessage.success(row.status === 'enabled' ? uiText('已停用') : uiText('已启用'))
-    } catch (error) {
-      ElMessage.error(schoolError(error))
     }
   }
   async function handleDelete(row: SchoolAdmin) {

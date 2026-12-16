@@ -48,6 +48,15 @@
   display: none;
 }
 
+// 登录左栏和登录后的深色侧边栏共享同一个渐变。
+.art-portal-background {
+  background-image: linear-gradient(163.85deg, var(--portal-gradient-start, #000), #2f2114);
+
+  &.is-teacher {
+    --portal-gradient-start: #770f5c;
+  }
+}
+
 // 英文查询条件按实际文字宽度排版，给输入框留出空间。
 html:lang(en) .art-search-bar .el-form-item:not(.el-form-item--label-top) .el-form-item__label {
   align-items: center;
@@ -196,6 +205,31 @@ html:lang(en) .art-search-bar .el-form-item:not(.el-form-item--label-top) .el-fo
   .el-card__body {
     height: 100%;
     overflow: hidden;
+  }
+}
+
+/* 带图片、统计或页签的列表复用表格卡片，内容过长时保留顶部筛选栏。 */
+.art-table-card.art-list-card {
+  min-height: 0;
+
+  > .el-card__body {
+    min-height: 0;
+    overflow: auto;
+  }
+}
+
+.art-list-tabs > .el-tabs__header {
+  margin-bottom: 12px;
+}
+
+.art-table-header .art-list-tabs > .el-tabs__header {
+  margin-bottom: 0;
+}
+
+@media (max-width: 640px) {
+  .art-table-card.art-list-card > .el-card__body {
+    height: auto;
+    padding: 14px;
   }
 }
 

@@ -35,12 +35,16 @@
       </ElDescriptions>
 
       <section v-if="canViewAdmins" class="mt-6">
-        <div class="mb-4 flex items-center justify-between">
-          <h3 class="text-base font-semibold">{{ uiText('关联学校管理员') }}</h3>
-          <div class="flex items-center gap-3">
-            <ElTag type="info">{{ uiText('共 {0} 人', adminTotal) }}</ElTag>
+        <ArtListTable
+          :page="adminPage"
+          :data="relatedAdmins"
+          :loading="loading"
+          @refresh="loadDetail"
+          row-key="id"
+        >
+          <template #left>
             <ElButton
-              type="primary"
+              v-ripple
               v-if="canManageAdmins"
               :disabled="school.status === 'disabled'"
               :title="
@@ -51,9 +55,20 @@
               @click="openAdmin()"
               >{{ uiText('新增管理员') }}</ElButton
             >
-          </div>
-        </div>
-        <ElTable v-if="relatedAdmins.length" :data="relatedAdmins" row-key="id" border>
+            <h3 class="text-base font-semibold">{{ uiText('关联学校管理员') }}</h3>
+            <ElTag type="info">{{ uiText('共 {0} 人', adminTotal) }}</ElTag>
+          </template>
+          <template #empty>
+            <ElEmpty
+              :description="
+                !canManageAdmins
+                  ? uiText('暂无关联管理员')
+                  : school.status === 'disabled'
+                    ? uiText('暂无关联管理员，请先启用学校再添加')
+                    : uiText('暂无关联管理员，可点击上方新增管理员添加')
+              "
+            />
+          </template>
           <ElTableColumn prop="avatar" :label="uiText('头像')" width="84" align="center">
             <template #default="{ row }"><AccountAvatar :user="row" /></template>
           </ElTableColumn>
@@ -82,32 +97,29 @@
             min-width="160"
             show-overflow-tooltip
           />
-          <ElTableColumn v-if="canManageAdmins" :label="uiText('操作')" width="80" fixed="right">
+          <ElTableColumn
+            v-if="canManageAdmins"
+            :label="uiText('操作')"
+            :width="actionColumnWidth(1)"
+            column-key="operation"
+            fixed="right"
+          >
             <template #default="{ row }">
-              <ElButton link type="primary" @click="openAdmin(row)">{{ uiText('编辑') }}</ElButton>
+              <ArtButtonTable type="edit" @click="openAdmin(row)" />
             </template>
           </ElTableColumn>
-        </ElTable>
-        <ElPagination
-          v-if="adminTotal > adminSize"
-          class="mt-4"
-          small
-          layout="prev, pager, next, total"
-          :total="adminTotal"
-          :page-size="adminSize"
-          :current-page="adminPage"
-          @current-change="changeAdminPage"
-        />
-        <ElEmpty
-          v-if="!relatedAdmins.length"
-          :description="
-            !canManageAdmins
-              ? uiText('暂无关联管理员')
-              : school.status === 'disabled'
-                ? uiText('暂无关联管理员，请先启用学校再添加')
-                : uiText('暂无关联管理员，可点击上方新增管理员添加')
-          "
-        />
+          <template #pagination>
+            <ArtPagination
+              v-if="adminTotal"
+              :total="adminTotal"
+              :size="adminSize"
+              :current="adminPage"
+              :disabled="loading"
+              @update:current="changeAdminPage"
+              @update:size="changeAdminSize"
+            />
+          </template>
+        </ArtListTable>
       </section>
     </template>
     <ElEmpty v-else :description="uiText('学校信息不存在')" />
@@ -125,6 +137,8 @@
 </template>
 
 <script setup lang="ts">
+  import ArtPagination from '@/components/core/tables/art-pagination/index.vue'
+  import { actionColumnWidth } from '@/utils/table/columnLayout'
   import AccountAvatar from '@/components/business/account/AccountAvatar.vue'
   import { uiText } from '@/locales/labels'
   import { useWindowSize } from '@vueuse/core'
@@ -154,7 +168,7 @@
   const saving = ref(false)
   const loadError = ref('')
   const adminPage = ref(1)
-  const adminSize = 20
+  const adminSize = ref(20)
   const adminTotal = ref(0)
   const userStore = useUserStore()
   const canViewAdmins = computed(
@@ -175,15 +189,16 @@
       const [detail, page] = await Promise.all([
         getSchool(props.schoolId),
         canViewAdmins.value
-          ? listSchoolAdmins(props.schoolId, adminPage.value, adminSize)
+          ? listSchoolAdmins(props.schoolId, adminPage.value, adminSize.value)
           : { records: [], total: 0 }
       ])
       if (version !== requestVersion) return
       school.value = detail
       relatedAdmins.value = page.records
       adminTotal.value = page.total
-      if (adminPage.value > 1 && !page.records.length) {
-        adminPage.value--
+      const lastPage = Math.max(1, Math.ceil(page.total / adminSize.value))
+      if (adminPage.value > lastPage) {
+        adminPage.value = lastPage
         await loadDetail()
       }
     } catch (error) {
@@ -192,6 +207,10 @@
     } finally {
       if (version === requestVersion) loading.value = false
     }
+  }
+  function changeAdminSize(size: number) {
+    adminSize.value = size
+    changeAdminPage(1)
   }
   function changeAdminPage(page: number) {
     adminPage.value = page

@@ -4,36 +4,48 @@
     :class="{ 'art-full-height': !embedded }"
     :aria-label="uiText('知识标签')"
   >
-    <div class="tag-toolbar">
-      <ElInput
-        v-model="keyword"
-        clearable
-        :prefix-icon="Search"
-        :aria-label="uiText('搜索标签')"
-        :placeholder="uiText('搜索标签')"
-      />
-      <ElButton type="primary" :icon="Plus" @click="edit()">{{ uiText('新增标签') }}</ElButton>
-    </div>
-    <div class="tag-groups" role="group" :aria-label="uiText('按标签分组筛选')">
-      <button type="button" :aria-pressed="!selectedGroup" @click="selectedGroup = ''">
-        {{ uiText('全部') }} <span>{{ aiState.tags.length }}</span>
-      </button>
-      <button
-        v-for="group in groupNames"
-        :key="group"
-        type="button"
-        :aria-pressed="selectedGroup === group"
-        @click="selectedGroup = group"
-      >
-        {{ group }} <span>{{ groupedTags.get(group)?.length || 0 }}</span>
-      </button>
-    </div>
-    <ElTable
+    <ArtSearchBar
+      class="mb-3"
+      :items="[{ key: 'keyword', label: uiText('标签') }]"
+      @search="keyword = keyword.trim()"
+      @reset="resetSearch"
+    >
+      <template #keyword>
+        <ElInput
+          v-model="keyword"
+          clearable
+          :aria-label="uiText('搜索标签')"
+          :placeholder="uiText('搜索标签')"
+        />
+      </template>
+    </ArtSearchBar>
+    <ArtListTable
       :data="filtered"
       row-key="id"
       :max-height="embedded ? '55vh' : undefined"
       :empty-text="uiText('没有匹配的标签')"
+      :loading="loading"
+      @refresh="refresh"
     >
+      <template #left>
+        <ElButton v-ripple @click="edit()">{{ uiText('新增标签') }}</ElButton>
+      </template>
+      <template #before>
+        <div class="tag-groups" role="group" :aria-label="uiText('按标签分组筛选')">
+          <button type="button" :aria-pressed="!selectedGroup" @click="selectedGroup = ''">
+            {{ uiText('全部') }} <span>{{ aiState.tags.length }}</span>
+          </button>
+          <button
+            v-for="group in groupNames"
+            :key="group"
+            type="button"
+            :aria-pressed="selectedGroup === group"
+            @click="selectedGroup = group"
+          >
+            {{ group }} <span>{{ groupedTags.get(group)?.length || 0 }}</span>
+          </button>
+        </div>
+      </template>
       <ElTableColumn :label="uiText('标签')" min-width="140">
         <template #default="{ row }">
           <ElTag :style="{ borderColor: row.color, color: row.color }">{{ row.name }}</ElTag>
@@ -46,13 +58,18 @@
         <template #default="{ row }">{{ count(row.name) }}</template>
       </ElTableColumn>
       <ElTableColumn prop="remark" :label="uiText('说明')" min-width="120" show-overflow-tooltip />
-      <ElTableColumn :label="uiText('操作')" width="112" fixed="right">
+      <ElTableColumn
+        :label="uiText('操作')"
+        :width="actionColumnWidth(2)"
+        column-key="operation"
+        fixed="right"
+      >
         <template #default="{ row }">
-          <ElButton link type="primary" @click="edit(row)">{{ uiText('编辑') }}</ElButton>
-          <ElButton link type="danger" @click="remove(row)">{{ uiText('删除') }}</ElButton>
+          <ArtButtonTable type="edit" @click="edit(row)" />
+          <ArtButtonTable type="delete" @click="remove(row)" />
         </template>
       </ElTableColumn>
-    </ElTable>
+    </ArtListTable>
     <ElDialog
       v-model="visible"
       :title="form.id ? uiText('编辑标签') : uiText('新增标签')"
@@ -82,10 +99,10 @@
   </section>
 </template>
 <script setup lang="ts">
+  import { actionColumnWidth } from '@/utils/table/columnLayout'
   import { uiText } from '@/locales/labels'
-  import { Plus, Search } from '@element-plus/icons-vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
-  import { aiState, clone, knowledgeTagGroups } from '../../shared/ai-store'
+  import { aiState, refreshKnowledge, clone, knowledgeTagGroups } from '../../shared/ai-store'
   import { curatedTagGroups } from '../data/knowledge-tags'
   defineOptions({ name: 'AiKnowledgeTag' })
   defineProps<{ embedded?: boolean }>()
@@ -100,6 +117,10 @@
   const keyword = ref(''),
     visible = ref(false),
     form = reactive<Partial<Tag>>({})
+  function resetSearch() {
+    keyword.value = ''
+    selectedGroup.value = ''
+  }
   const allResources = computed(() => Object.values(aiState.resourcesByBase).flat())
   const filtered = computed(() => {
     const tags = selectedGroup.value
@@ -110,6 +131,17 @@
   })
   const count = (name: string) =>
     allResources.value.filter((r) => r.tags?.split(',').includes(name)).length
+  const loading = ref(false)
+  async function refresh() {
+    loading.value = true
+    try {
+      await refreshKnowledge()
+    } catch {
+      ElMessage.error(uiText('刷新数据失败，请重试'))
+    } finally {
+      loading.value = false
+    }
+  }
   function edit(row?: Tag) {
     const group = groupLabel(row ? row.group : selectedGroup.value)
     const preset = Object.entries(curatedTagGroups).find(([label]) => label === group)?.[1]
@@ -162,19 +194,6 @@
 </script>
 <style scoped>
   .tag-manager {
-    min-width: 0;
-  }
-
-  .tag-toolbar {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 16px;
-  }
-
-  .tag-toolbar .el-input {
-    width: min(260px, 100%);
     min-width: 0;
   }
 

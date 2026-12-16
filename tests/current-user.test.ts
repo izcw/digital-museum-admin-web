@@ -10,6 +10,7 @@ const account = {
   nickname: '管理员',
   email: 'museum@example.com',
   schoolId: 12,
+  schoolName: '博物馆小学',
   roles: ['school_admin'],
   permissions: ['menu:school-list']
 }
@@ -21,9 +22,14 @@ test('显示账号昵称并忽略历史用户名与姓名，保留学校和权�
     nickName: '管理员',
     email: account.email,
     schoolId: 12,
+    schoolName: account.schoolName,
     roles: account.roles,
     buttons: account.permissions
   })
+})
+
+test('无学校关联时不沿用之前的校名', () => {
+  assert.equal(mapCurrentUser({ ...account, schoolId: undefined }).schoolName, undefined)
 })
 
 test('旧会话缺少昵称时仅使用邮箱', () => {

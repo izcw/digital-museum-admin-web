@@ -1,46 +1,38 @@
 <template>
   <div class="device-model-page art-full-height">
-    <ElCard class="search-card" shadow="never">
-      <ElForm :model="searchForm" inline @submit.prevent="handleSearch">
-        <ElFormItem :label="uiText('型号名称')">
-          <ElInput
-            v-model="searchForm.keyword"
-            clearable
-            :placeholder="uiText('请输入型号名称或编码')"
-          />
-        </ElFormItem>
-        <ElFormItem :label="uiText('生产厂商')">
-          <ElInput
-            v-model="searchForm.manufacturer"
-            clearable
-            :placeholder="uiText('请输入生产厂商')"
-          />
-        </ElFormItem>
-        <ElFormItem :label="uiText('状态')">
-          <ElSelect
-            v-model="searchForm.status"
-            clearable
-            :placeholder="uiText('全部状态')"
-            style="width: 140px"
-          >
-            <ElOption :label="uiText('启用')" value="enabled" />
-            <ElOption :label="uiText('停用')" value="disabled" />
-          </ElSelect>
-        </ElFormItem>
-        <ElFormItem>
-          <ElButton type="primary" @click="handleSearch">{{ uiText('查询') }}</ElButton>
-          <ElButton @click="handleReset">{{ uiText('重置') }}</ElButton>
-        </ElFormItem>
-      </ElForm>
-    </ElCard>
+    <ArtSearchBar
+      :items="[
+        { key: 'keyword', label: uiText('型号名称') },
+        { key: 'manufacturer', label: uiText('生产厂商') },
+        { key: 'status', label: uiText('状态') }
+      ]"
+      @search="handleSearch"
+      @reset="handleReset"
+    >
+      <template #keyword>
+        <ElInput
+          v-model="searchForm.keyword"
+          clearable
+          :placeholder="uiText('请输入型号名称或编码')"
+        />
+      </template>
+      <template #manufacturer>
+        <ElInput
+          v-model="searchForm.manufacturer"
+          clearable
+          :placeholder="uiText('请输入生产厂商')"
+        />
+      </template>
+      <template #status>
+        <ElSelect v-model="searchForm.status" clearable :placeholder="uiText('全部状态')">
+          <ElOption :label="uiText('启用')" value="enabled" />
+          <ElOption :label="uiText('停用')" value="disabled" />
+        </ElSelect>
+      </template>
+    </ArtSearchBar>
 
     <ElCard class="art-table-card">
-      <ArtTableHeader
-        v-model:columns="columnChecks"
-        :show-zebra="false"
-        layout="refresh,size,fullscreen,columns,settings"
-        @refresh="refreshData"
-      >
+      <ArtTableHeader v-model:columns="columnChecks" @refresh="refreshData">
         <template #left>
           <ElButton v-ripple @click="openDialog('add')">{{ uiText('新增型号') }}</ElButton>
         </template>
@@ -50,7 +42,6 @@
         :data="pagedModels"
         :columns="columns"
         :pagination="pagination"
-        :stripe="false"
         @pagination:size-change="handleSizeChange"
         @pagination:current-change="handleCurrentChange"
       />
@@ -196,6 +187,7 @@
 </template>
 
 <script setup lang="ts">
+  import { TABLE_TIME_WIDTH, actionColumnWidth } from '@/utils/table/columnLayout'
   import { uiText } from '@/locales/labels'
   import {
     ElImage,
@@ -376,21 +368,21 @@
     {
       prop: 'createdAt',
       label: uiText('创建时间'),
-      width: 180,
+      width: TABLE_TIME_WIDTH,
       sortable: true,
       formatter: (row) => formatDateTime(row.createdAt)
     },
     {
       prop: 'updatedAt',
       label: uiText('更新时间'),
-      width: 180,
+      width: TABLE_TIME_WIDTH,
       sortable: true,
       formatter: (row) => formatDateTime(row.updatedAt)
     },
     {
       prop: 'operation',
       label: uiText('操作'),
-      width: 120,
+      width: actionColumnWidth(2),
       fixed: 'right',
       disabled: true,
       formatter: (row) =>
@@ -549,17 +541,5 @@
     margin-top: 8px;
     font-size: 12px;
     color: var(--el-text-color-secondary);
-  }
-
-  .search-card {
-    margin-bottom: 12px;
-  }
-
-  .search-card :deep(.el-card__body) {
-    padding-bottom: 2px;
-  }
-
-  .search-card :deep(.el-form-item) {
-    margin-bottom: 16px;
   }
 </style>

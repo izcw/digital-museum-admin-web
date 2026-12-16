@@ -37,19 +37,19 @@
           </ElTooltip>
         </template>
         <template #operation>
-          <ElButton link type="primary" :disabled="busy" @click="edit">{{
-            uiText('编辑')
-          }}</ElButton>
-          <ElButton
-            link
+          <ArtButtonTable type="edit" :disabled="busy" @click="edit" />
+          <ArtButtonTable
+            type="test"
             :loading="pending === 'row'"
             :disabled="!configured || busy"
             @click="test(false)"
-            >{{ uiText('连接测试') }}</ElButton
-          >
-          <ElButton link :disabled="!configured || busy" @click="retry">{{
-            uiText('重试索引')
-          }}</ElButton>
+          />
+          <ArtButtonTable
+            type="retry"
+            :label="uiText('重试索引')"
+            :disabled="!configured || busy"
+            @click="retry"
+          />
         </template>
       </ArtTable>
     </ElCard>
@@ -112,6 +112,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import { actionColumnWidth } from '@/utils/table/columnLayout'
   import { uiText } from '@/locales/labels'
   import { isAxiosError } from 'axios'
   import { ElMessage } from 'element-plus'
@@ -235,7 +236,13 @@
         { prop: 'index', label: uiText('服务端索引'), minWidth: 160, useSlot: true }
       ]
     }),
-    { prop: 'operation', label: uiText('操作'), width: 230, fixed: 'right', useSlot: true }
+    {
+      prop: 'operation',
+      label: uiText('操作'),
+      width: actionColumnWidth(3),
+      fixed: 'right',
+      useSlot: true
+    }
   ])
   function errorText(e: unknown) {
     if (isAxiosError(e) && typeof e.response?.data?.message === 'string')

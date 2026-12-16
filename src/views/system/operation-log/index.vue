@@ -32,6 +32,7 @@
 </template>
 
 <script setup lang="ts">
+  import { TABLE_TIME_WIDTH, actionColumnWidth } from '@/utils/table/columnLayout'
   import { uiText } from '@/locales/labels'
   import { ElMessage, ElMessageBox, ElTag } from 'element-plus'
   import ArtButtonTable from '@/components/core/forms/art-button-table/index.vue'
@@ -99,7 +100,7 @@
         {
           prop: 'operationTime',
           label: uiText('操作日期'),
-          minWidth: 180,
+          width: TABLE_TIME_WIDTH,
           sortable: true,
           formatter: (row: LogItem) => formatDateTime(row.operationTime)
         },
@@ -112,29 +113,19 @@
         {
           prop: 'operation',
           label: uiText('操作'),
-          width: 110,
+          width: actionColumnWidth(2),
           fixed: 'right',
           formatter: (row: LogItem) =>
             h('div', { class: 'flex items-center' }, [
               h(ArtButtonTable, {
                 type: 'view',
-                role: 'button',
-                tabindex: 0,
-                'aria-label': uiText('查看'),
-                onClick: () => openDetail(row),
-                onKeydown: (event: KeyboardEvent) => {
-                  if (event.key === 'Enter') openDetail(row)
-                }
+                label: uiText('查看'),
+                onClick: () => openDetail(row)
               }),
               h(ArtButtonTable, {
                 type: 'delete',
-                role: 'button',
-                tabindex: 0,
-                'aria-label': uiText('删除日志'),
-                onClick: () => deleteOne(row),
-                onKeydown: (event: KeyboardEvent) => {
-                  if (event.key === 'Enter') deleteOne(row)
-                }
+                label: uiText('删除日志'),
+                onClick: () => deleteOne(row)
               })
             ])
         }

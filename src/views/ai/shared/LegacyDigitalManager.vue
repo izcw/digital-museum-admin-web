@@ -5,20 +5,28 @@
       type="info"
       :closable="false"
     />
-    <div class="digital-toolbar"
-      ><ElInput
-        v-model="keyword"
-        clearable
-        placeholder="搜索数字人"
-        style="width: 260px"
-      /><ElSelect v-model="listStatus" style="width: 140px"
-        ><ElOption label="使用中 / 草稿" value="active" /><ElOption
-          label="已归档"
-          value="archived" /></ElSelect
-      ><ElButton type="primary" @click="edit()">新建数字人</ElButton></div
+    <ArtSearchBar
+      class="my-3"
+      :items="[
+        { key: 'keyword', label: '数字人' },
+        { key: 'listStatus', label: '状态' }
+      ]"
+      @search="keyword = keyword.trim()"
+      @reset="resetSearch"
     >
+      <template #keyword>
+        <ElInput v-model="keyword" clearable placeholder="搜索数字人" />
+      </template>
+      <template #listStatus>
+        <ElSelect v-model="listStatus">
+          <ElOption label="使用中 / 草稿" value="active" />
+          <ElOption label="已归档" value="archived" />
+        </ElSelect>
+      </template>
+    </ArtSearchBar>
     <ElCard shadow="never">
-      <ElTable :data="filtered">
+      <ArtListTable :data="filtered">
+        <template #left><ElButton v-ripple @click="edit()">新建数字人</ElButton></template>
         <ElTableColumn label="数字人" min-width="220"
           ><template #default="{ row }"
             ><div class="identity"
@@ -52,23 +60,33 @@
               :disabled="!row.publishedVersion || row.archived"
               @change="row.status = $event ? 'enabled' : 'disabled'" /></template
         ></ElTableColumn>
-        <ElTableColumn prop="updatedAt" label="更新时间" width="170"
+        <ElTableColumn prop="updatedAt" label="更新时间" :width="TABLE_TIME_WIDTH"
           ><template #default="{ row }">{{
             formatDateTime(row.updatedAt)
           }}</template></ElTableColumn
         >
-        <ElTableColumn label="操作" width="250" fixed="right"
-          ><template #default="{ row }"
-            ><ElButton link type="primary" @click="edit(row)">编辑草稿</ElButton
-            ><ElButton link type="primary" @click="openRelease(row)">发布 / 版本</ElButton
-            ><ElButton v-if="row.archived" link type="primary" @click="row.archived = false"
-              >恢复</ElButton
-            ><ElButton v-else-if="row.publishedVersion" link type="warning" @click="archive(row)"
-              >归档</ElButton
-            ><ElButton v-else link type="danger" @click="remove(row)">删除</ElButton></template
-          ></ElTableColumn
-        >
-      </ElTable>
+        <ElTableColumn label="操作" :width="operationWidth" column-key="operation" fixed="right">
+          <template #default="{ row }">
+            <ArtButtonTable type="edit" label="编辑草稿" @click="edit(row)" />
+            <ArtButtonTable type="publish" label="发布 / 版本" @click="openRelease(row)" />
+            <ArtButtonTable
+              v-if="row.archived"
+              type="enable"
+              icon="ri:history-line"
+              label="恢复"
+              @click="row.archived = false"
+            />
+            <ArtButtonTable
+              v-else-if="row.publishedVersion"
+              type="disable"
+              icon="ri:archive-line"
+              label="归档"
+              @click="archive(row)"
+            />
+            <ArtButtonTable v-else type="delete" @click="remove(row)" />
+          </template>
+        </ElTableColumn>
+      </ArtListTable>
     </ElCard>
     <ElDialog
       v-model="editorVisible"
@@ -275,11 +293,11 @@
                 (selected.knowledgeIds || []).map(knowledgeName).join('、')
               }}</ElDescriptionsItem></ElDescriptions
             >
-            <ElTable :data="releaseDiff" style="margin: 16px 0"
+            <ArtListTable :data="releaseDiff" style="margin: 16px 0"
               ><ElTableColumn prop="field" label="配置项" width="140" /><ElTableColumn
                 prop="before"
                 label="已发布" /><ElTableColumn prop="after" label="待发布"
-            /></ElTable>
+            /></ArtListTable>
             <ElAlert
               v-for="issue in digitalIssues(selected)"
               :key="issue"
@@ -298,22 +316,29 @@
             /> </ElTabPane
           ><ElTabPane label="历史版本" name="history">
             <ElEmpty v-if="!selected.releases?.length" description="尚未发布" />
-            <ElTable v-else :data="selected.releases"
+            <ArtListTable v-else :data="selected.releases"
               ><ElTableColumn label="版本" width="100"
                 ><template #default="{ row }">V{{ row.version }}</template></ElTableColumn
               ><ElTableColumn prop="note" label="发布说明" /><ElTableColumn
                 label="发布时间"
-                width="180"
+                :width="TABLE_TIME_WIDTH"
                 ><template #default="{ row }">{{ formatDateTime(row.at) }}</template></ElTableColumn
-              ><ElTableColumn label="操作" width="230"
-                ><template #default="{ row }"
-                  ><ElButton link @click="snapshot = row">查看快照</ElButton
-                  ><ElButton link type="primary" @click="restore(row)"
-                    >恢复为草稿</ElButton
-                  ></template
-                ></ElTableColumn
-              ></ElTable
-            >
+              ><ElTableColumn
+                label="操作"
+                :width="actionColumnWidth(2)"
+                column-key="operation"
+                fixed="right"
+              >
+                <template #default="{ row }">
+                  <ArtButtonTable type="view" label="查看快照" @click="snapshot = row" />
+                  <ArtButtonTable
+                    type="edit"
+                    icon="ri:history-line"
+                    label="恢复为草稿"
+                    @click="restore(row)"
+                  />
+                </template> </ElTableColumn
+            ></ArtListTable>
             <div v-if="snapshot" class="test-output"
               ><h3>V{{ snapshot.version }} · {{ snapshot.config.name }}</h3
               ><p>模型：{{ snapshot.resolved.model?.name }}</p
@@ -340,6 +365,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import { TABLE_TIME_WIDTH, actionColumnWidth } from '@/utils/table/columnLayout'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import {
     aiState,
@@ -360,6 +386,7 @@
   import avatar3 from '@/assets/images/avatar/avatar3.webp'
   defineOptions({ name: 'AiDigitalList' })
   const avatars = [avatar1, avatar2, avatar3]
+  const operationWidth = actionColumnWidth(3)
   const listStatus = ref('active')
   const keyword = ref(''),
     editorVisible = ref(false),
@@ -372,6 +399,10 @@
     selected = ref<ConfigRow>(),
     snapshot = ref<Release>()
   let initialForm = ''
+  function resetSearch() {
+    keyword.value = ''
+    listStatus.value = 'active'
+  }
   const filtered = computed(() =>
     aiState.digital.filter(
       (d) =>
@@ -594,17 +625,11 @@
     flex-shrink: 0;
   }
 
-  .digital-toolbar,
   .identity,
   .avatar-options {
     display: flex;
     gap: 14px;
     align-items: center;
-  }
-
-  .digital-toolbar {
-    justify-content: space-between;
-    margin: 18px 0;
   }
 
   .identity small,
@@ -640,9 +665,5 @@
 
   :deep(.el-select) {
     width: 100%;
-  }
-
-  :global(.el-dialog .digital-toolbar) {
-    margin-top: 0;
   }
 </style>

@@ -1,8 +1,7 @@
 <template>
   <section class="usage-page" :aria-label="uiText('AI 使用统计')">
-    <form v-if="access.length" class="filters" @submit.prevent="applyFilters">
-      <label v-for="item in fields" :key="item.key"
-        >{{ item.label }}
+    <ArtSearchBar v-if="access.length" :items="fields" @search="applyFilters" @reset="reset">
+      <template v-for="item in fields" :key="item.key" #[item.key]>
         <ElInput
           v-model="draft[item.key]"
           clearable
@@ -10,20 +9,17 @@
           :placeholder="uiText('全部{0}', item.label)"
           :aria-label="uiText('筛选{0}', item.label)"
         />
-      </label>
-      <div class="filter-actions">
-        <ElButton type="primary" native-type="submit">{{ uiText('筛选') }}</ElButton>
-        <ElButton text native-type="button" @click="reset">{{ uiText('重置') }}</ElButton>
-      </div>
-      <ElButton
-        class="refresh"
-        native-type="button"
-        :icon="Refresh"
-        :loading="loading"
-        @click="attempt++"
-        >{{ uiText('刷新') }}</ElButton
-      >
-    </form>
+      </template>
+      <template #actions>
+        <ElButton
+          :icon="Refresh"
+          :loading="loading"
+          :aria-label="uiText('刷新')"
+          :title="uiText('刷新')"
+          @click="attempt++"
+        />
+      </template>
+    </ArtSearchBar>
     <ElEmpty v-if="!access.length" :description="uiText('暂无统计查看权限')" />
     <ElSkeleton v-else-if="loading" :rows="7" animated />
     <ElResult v-else-if="error" icon="warning" :title="uiText('使用统计加载失败')"
@@ -146,28 +142,38 @@
         <ElEmpty v-else :image-size="52" :description="uiText('最近这些轮次未记录该指标')" />
         <details class="turns"
           ><summary>{{ uiText('查看趋势数据') }}</summary>
-          <table
-            ><thead
-              ><tr
-                ><th>{{ uiText('轮次') }}</th
-                ><th>{{ uiText('时间') }}</th
-                ><th>{{ currentMetric?.label }}</th
-                ><th v-if="mayBrowse">{{ uiText('操作') }}</th></tr
-              ></thead
+          <ArtListTable @refresh="attempt++" :data="stats.recent">
+            <ElTableColumn type="index" :label="uiText('轮次')" width="80" />
+            <ElTableColumn :label="uiText('时间')" :width="TABLE_TIME_WIDTH">
+              <template #default="{ row }">{{ formatDateTime(row.askedAt) }}</template>
+            </ElTableColumn>
+            <ElTableColumn :label="currentMetric?.label" min-width="140">
+              <template #default="{ row }">{{ currentMetric?.format(row[selected]) }}</template>
+            </ElTableColumn>
+            <ElTableColumn
+              v-if="mayBrowse"
+              :label="uiText('操作')"
+              :width="actionColumnWidth(1)"
+              column-key="operation"
+              fixed="right"
             >
-            <tbody
-              ><tr v-for="(row, i) in stats.recent" :key="row.id || i"
-                ><td>{{ i + 1 }}</td
-                ><td>{{ formatDateTime(row.askedAt) }}</td
-                ><td>{{ currentMetric?.format(row[selected]) }}</td
-                ><td v-if="mayBrowse"
-                  ><RouterLink v-if="row.id && row.sessionId" :to="recordLink(row)">{{
-                    uiText('查看本轮记录')
-                  }}</RouterLink></td
-                ></tr
-              ></tbody
-            ></table
-          >
+              <template #default="{ row }">
+                <RouterLink
+                  v-if="row.id && row.sessionId"
+                  v-slot="{ href, navigate }"
+                  :to="recordLink(row)"
+                  custom
+                >
+                  <ArtButtonTable
+                    type="view"
+                    :href="href"
+                    :label="uiText('查看本轮记录')"
+                    @click="navigate"
+                  />
+                </RouterLink>
+              </template>
+            </ElTableColumn>
+          </ArtListTable>
         </details>
       </article>
       <article v-if="stats.days?.length && (can('calls') || can('latency'))" class="panel">
@@ -197,31 +203,43 @@
         ><div class="section-head"
           ><h3>{{ uiText('近期失败明细') }}</h3></div
         >
-        <div class="table-wrap" v-if="stats.failures.length"
-          ><table
-            ><thead
-              ><tr
-                ><th>{{ uiText('时间') }}</th
-                ><th>{{ uiText('设备') }}</th
-                ><th>{{ uiText('模型') }}</th
-                ><th>{{ uiText('原因') }}</th
-                ><th v-if="mayBrowse">{{ uiText('操作') }}</th></tr
-              ></thead
-            ><tbody
-              ><tr v-for="(row, i) in stats.failures" :key="row.id || i"
-                ><td>{{ formatDateTime(row.askedAt) }}</td
-                ><td>{{ row.deviceCode || '—' }}</td
-                ><td>{{ row.model || '—' }}</td
-                ><td>{{ row.reason || uiText('未归档原因') }}</td
-                ><td v-if="mayBrowse"
-                  ><RouterLink v-if="row.id && row.sessionId" :to="recordLink(row)">{{
-                    uiText('查看详情')
-                  }}</RouterLink></td
-                ></tr
-              ></tbody
-            ></table
-          ></div
-        >
+        <ArtListTable @refresh="attempt++" v-if="stats.failures.length" :data="stats.failures">
+          <ElTableColumn :label="uiText('时间')" :width="TABLE_TIME_WIDTH">
+            <template #default="{ row }">{{ formatDateTime(row.askedAt) }}</template>
+          </ElTableColumn>
+          <ElTableColumn :label="uiText('设备')" min-width="120">
+            <template #default="{ row }">{{ row.deviceCode || '—' }}</template>
+          </ElTableColumn>
+          <ElTableColumn :label="uiText('模型')" min-width="150">
+            <template #default="{ row }">{{ row.model || '—' }}</template>
+          </ElTableColumn>
+          <ElTableColumn :label="uiText('原因')" min-width="200">
+            <template #default="{ row }">{{ row.reason || uiText('未归档原因') }}</template>
+          </ElTableColumn>
+          <ElTableColumn
+            v-if="mayBrowse"
+            :label="uiText('操作')"
+            :width="actionColumnWidth(1)"
+            column-key="operation"
+            fixed="right"
+          >
+            <template #default="{ row }">
+              <RouterLink
+                v-if="row.id && row.sessionId"
+                v-slot="{ href, navigate }"
+                :to="recordLink(row)"
+                custom
+              >
+                <ArtButtonTable
+                  type="view"
+                  :href="href"
+                  :label="uiText('查看详情')"
+                  @click="navigate"
+                />
+              </RouterLink>
+            </template>
+          </ElTableColumn>
+        </ArtListTable>
         <p v-else class="muted">{{ uiText('当前范围暂无失败记录') }}</p>
       </article>
       <details class="method panel"
@@ -241,6 +259,7 @@
   </section>
 </template>
 <script setup lang="ts">
+  import { TABLE_TIME_WIDTH, actionColumnWidth } from '@/utils/table/columnLayout'
   import { $t, uiText } from '@/locales'
   import { computed, reactive, ref, shallowRef, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
@@ -460,7 +479,6 @@
     font-size: 16px;
   }
 
-  .filters,
   .panel {
     padding: 18px;
     background: var(--el-bg-color);
@@ -468,15 +486,11 @@
     border-radius: 12px;
   }
 
-  .section-head,
-  .filters {
+  .section-head {
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
     align-items: center;
-  }
-
-  .section-head {
     justify-content: space-between;
     margin-bottom: 14px;
   }
@@ -492,31 +506,6 @@
   .method p {
     margin-top: 6px;
     line-height: 1.7;
-  }
-
-  .filters label {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    font-size: 13px;
-    white-space: nowrap;
-  }
-
-  .filters .el-input {
-    max-width: 170px;
-  }
-
-  .filter-actions {
-    display: flex;
-    gap: 6px;
-  }
-
-  .filters .refresh {
-    margin-inline-start: auto;
-  }
-
-  .filters .el-button + .el-button {
-    margin: 0;
   }
 
   .overview,
@@ -597,44 +586,7 @@
     cursor: pointer;
   }
 
-  .table-wrap,
-  .turns {
-    overflow-x: auto;
-  }
-
-  table {
-    width: 100%;
-    margin-top: 8px;
-    font-size: 13px;
-    text-align: left;
-    border-spacing: 0;
-  }
-
-  th,
-  td {
-    padding: 8px;
-    border-bottom: 1px solid var(--el-border-color-lighter);
-  }
-
-  th {
-    color: var(--el-text-color-regular);
-  }
-
-  a {
-    color: var(--el-color-primary);
-  }
-
   @media (width <= 640px) {
-    .filters label {
-      display: grid;
-      flex: 1 1 100%;
-      grid-template-columns: 3em minmax(0, 1fr);
-    }
-
-    .filters .el-input {
-      max-width: 100%;
-    }
-
     .overview {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -647,7 +599,6 @@
       font-size: 17px;
     }
 
-    .filters,
     .panel {
       padding: 12px;
     }

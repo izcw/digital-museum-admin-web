@@ -1,11 +1,26 @@
 <template>
   <div class="museum-dashboard" :aria-busy="loading">
-    <header class="board-toolbar">
-      <div class="board-name">
-        <h1>{{ uiText('运营概览') }}</h1>
-        <span v-if="data">{{ uiText('{0} 更新', timeInChina(data.asOf)) }}</span>
+    <header class="art-card board-toolbar">
+      <div class="board-welcome">
+        <AccountAvatar :user="account" :size="56" />
+        <div class="board-identity">
+          <h1
+            >{{ welcome }}<strong>{{ account.nickName || roleName }}</strong></h1
+          >
+          <div class="board-account">
+            <span class="board-role">
+              <ArtSvgIcon :icon="teacher ? 'ri:presentation-line' : 'ri:user-star-line'" />
+              {{ roleName }}
+            </span>
+            <span v-if="account.schoolId && account.schoolName" class="board-school">
+              <ArtSvgIcon icon="ri:school-line" />
+              {{ account.schoolName }}
+            </span>
+          </div>
+        </div>
       </div>
-      <div class="board-actions">
+      <div class="board-landscape"><WelcomeLandscape /></div>
+      <div class="board-controls">
         <ElRadioGroup
           v-if="!data || data.activity || data.operations || data.logins || data.personal"
           v-model="days"
@@ -16,10 +31,15 @@
             uiText('近 {0} 天', n)
           }}</ElRadioButton>
         </ElRadioGroup>
-        <ElButton :loading="loading" @click="load">
-          <ArtSvgIcon v-if="!loading" icon="ri:refresh-line" />
-          {{ uiText('刷新') }}
-        </ElButton>
+        <div class="board-actions">
+          <time v-if="data" :datetime="data.asOf">{{
+            uiText('{0} 更新', timeInChina(data.asOf))
+          }}</time>
+          <ElButton :loading="loading" @click="load">
+            <ArtSvgIcon v-if="!loading" icon="ri:refresh-line" />
+            {{ uiText('刷新') }}
+          </ElButton>
+        </div>
       </div>
     </header>
 
@@ -86,7 +106,7 @@
       />
     </template>
     <div v-else-if="loading" class="art-card board-loading"><ElSkeleton :rows="9" animated /></div>
-    <ElEmpty v-else :description="uiText('未能加载运营概览')"
+    <ElEmpty v-else :description="uiText('暂时无法读取仪表盘，请刷新重试。')"
       ><ElButton type="primary" @click="load">{{ uiText('重新加载') }}</ElButton></ElEmpty
     >
   </div>
@@ -94,11 +114,15 @@
 
 <script setup lang="ts">
   import { uiText } from '@/locales/labels'
-  import { useMediaQuery } from '@vueuse/core'
+  import { displayLanguage } from '@/locales/languages'
+  import { useUserStore } from '@/store/modules/user'
+  import AccountAvatar from '@/components/business/account/AccountAvatar.vue'
+  import { useMediaQuery, useTimestamp } from '@vueuse/core'
   import { fetchDashboard, type DashboardData, type PeriodDays } from '@/api/dashboard'
   import { availablePlans, dashboardGroups, resolveFilter, type DashboardFilter } from './groups'
-  import { issueText, summaryCards, timeInChina } from './metrics'
+  import { greetingInChina, issueText, summaryCards, timeInChina } from './metrics'
   import DashboardLink from './components/DashboardLink.vue'
+  import WelcomeLandscape from './components/WelcomeLandscape.vue'
   import OverviewPanels from './components/OverviewPanels.vue'
   import AiPanels from './components/AiPanels.vue'
   import ResourcePanels from './components/ResourcePanels.vue'
@@ -107,6 +131,20 @@
   import ServicePanels from './components/ServicePanels.vue'
 
   defineOptions({ name: 'Dashboard' })
+
+  const { info: account } = storeToRefs(useUserStore())
+  const now = useTimestamp({ interval: 30_000 })
+  const teacher = computed(() => account.value.roles?.includes('teacher'))
+  const roleName = computed(() => {
+    if (teacher.value) return uiText('教师')
+    if (!account.value.schoolId) return uiText('平台管理员')
+    return displayLanguage.value === 'en' ? 'School administrator' : uiText('学校管理员')
+  })
+  const welcome = computed(() => {
+    const greeting = greetingInChina(now.value)
+    if (displayLanguage.value === 'en') return `${greeting}, `
+    return greeting + (displayLanguage.value === 'yue-HK' ? '，歡迎你，' : '，欢迎你，')
+  })
 
   const periods = [7, 14, 30] as const
   const days = ref<PeriodDays>(14)

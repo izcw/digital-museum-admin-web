@@ -81,6 +81,7 @@ declare namespace Api {
       roles: string[]
       userId: number
       schoolId?: number
+      schoolName?: string
       /** 兼容使用显示名的通用组件，值与 nickName 一致 */
       userName: string
       nickName: string

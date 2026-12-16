@@ -46,6 +46,7 @@ export function availablePlans(hasRoute: (name: string) => boolean) {
 // The API already applies school and menu permissions. Only offer groups with visible panels.
 export function dashboardGroups(d: DashboardData, hasPlans: boolean) {
   const { activity } = d
+  const hasAiResources = d.knowledge || d.rules || d.scripts || d.index || d.models?.length
   const groups = [
     {
       name: 'ai',
@@ -63,9 +64,9 @@ export function dashboardGroups(d: DashboardData, hasPlans: boolean) {
     },
     {
       name: 'resources',
-      label: '内容与模型',
+      label: hasAiResources ? '内容与模型' : '内容管理',
       brief: '资源',
-      visible: d.collections || d.knowledge || d.rules || d.scripts || d.index || d.models?.length
+      visible: d.collections || hasAiResources
     },
     {
       name: 'schools',

@@ -1,6 +1,6 @@
 <!-- 登录、注册、忘记密码左侧背景 -->
 <template>
-  <div class="login-left-view" :class="{ 'is-teacher': teacher }">
+  <div class="login-left-view art-portal-background" :class="{ 'is-teacher': teacher }">
     <div class="logo">
       <ArtLogo class="icon" size="46" />
       <h1 class="title">{{ uiText(AppConfig.systemInfo.name.trim()) }}</h1>
@@ -108,12 +108,6 @@
     height: 100%;
     padding: 15px;
     overflow: hidden;
-    // background-color: $bg-mix-light-9;
-    background: linear-gradient(163.85deg, #000, #2f2114);
-
-    &.is-teacher {
-      background: linear-gradient(163.85deg, #770f5c, #2f2114);
-    }
 
     .logo {
       position: relative;

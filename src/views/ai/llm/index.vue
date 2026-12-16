@@ -51,9 +51,11 @@
 </template>
 
 <script setup lang="ts">
+  import { actionColumnWidth } from '@/utils/table/columnLayout'
+  import ArtButtonTable from '@/components/core/forms/art-button-table/index.vue'
   import { uiText } from '@/locales/labels'
   import '../shared/scene-store'
-  import { ElMessage, ElMessageBox, ElButton } from 'element-plus'
+  import { ElMessage, ElMessageBox } from 'element-plus'
   import {
     aiState,
     changeModel,
@@ -209,35 +211,30 @@
     {
       prop: 'operation',
       label: uiText('操作'),
-      width: props.tts ? 290 : 230,
+      width: actionColumnWidth(props.tts ? 4 : 3),
       fixed: 'right',
       formatter: (r) =>
-        h('div', [
-          h(ElButton, { link: true, type: 'primary', onClick: () => showDialog('edit', r) }, () =>
-            uiText('编辑')
-          ),
-          h(
-            ElButton,
-            {
-              link: true,
-              loading: probes.get(r.id) === 'pending',
-              disabled: batchRunning.value,
-              title:
-                r.baseUrl === modelEndpoints.tts[0].value
-                  ? uiText('发送一字合成请求并测量耗时')
-                  : uiText('测试模型连接并测量耗时'),
-              onClick: () => testRow(r)
-            },
-            () => uiText('连接测试')
-          ),
+        h('div', { class: 'flex items-center' }, [
+          h(ArtButtonTable, { type: 'edit', onClick: () => showDialog('edit', r) }),
+          h(ArtButtonTable, {
+            type: 'test',
+            label: uiText('连接测试'),
+            loading: probes.get(r.id) === 'pending',
+            disabled: batchRunning.value,
+            title:
+              r.baseUrl === modelEndpoints.tts[0].value
+                ? uiText('发送一字合成请求并测量耗时')
+                : uiText('测试模型连接并测量耗时'),
+            onClick: () => testRow(r)
+          }),
           props.tts
-            ? h(ElButton, { link: true, type: 'primary', onClick: () => openVoices(r) }, () =>
-                uiText('音色列表')
-              )
+            ? h(ArtButtonTable, {
+                icon: 'ri:voiceprint-line',
+                label: uiText('音色列表'),
+                onClick: () => openVoices(r)
+              })
             : null,
-          h(ElButton, { link: true, type: 'danger', onClick: () => handleDelete(r) }, () =>
-            uiText('删除')
-          )
+          h(ArtButtonTable, { type: 'delete', onClick: () => handleDelete(r) })
         ])
     }
   ])

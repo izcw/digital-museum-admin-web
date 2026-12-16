@@ -1,12 +1,15 @@
 <template>
-  <div class="collection-editor-page art-full-height" v-loading="loading">
+  <div
+    :aria-label="isEditing ? uiText('编辑藏品') : uiText('新增藏品')"
+    class="collection-editor-page art-full-height"
+    v-loading="loading"
+  >
     <ElCard class="editor-page-header" shadow="never">
       <div class="editor-heading">
         <ElButton class="back-button" circle :aria-label="uiText('返回小小博物馆')" @click="goBack">
           <ArtSvgIcon icon="ri:arrow-left-line" />
         </ElButton>
         <div>
-          <h2>{{ isEditing ? uiText('编辑藏品') : uiText('新增藏品') }}</h2>
           <p>{{
             isEditing
               ? uiText('正在维护“{0}”的资料', originalTitle)
@@ -611,12 +614,6 @@
 
   .editor-heading {
     gap: 14px;
-
-    h2 {
-      margin: 0 0 5px;
-      font-size: 21px;
-      color: var(--art-text-gray-900);
-    }
 
     p {
       margin: 0;

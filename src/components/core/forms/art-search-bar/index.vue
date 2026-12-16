@@ -7,7 +7,8 @@
       ref="formRef"
       :model="modelValue"
       :label-position="labelPosition"
-      v-bind="{ ...$attrs }"
+      v-bind="{ ...$attrs, class: undefined, style: undefined }"
+      @submit.prevent="handleSearch"
     >
       <ElRow :gutter="gutter">
         <ElCol
@@ -72,6 +73,7 @@
         <ElCol :xs="24" :sm="24" :md="span" :lg="span" :xl="span" class="action-column">
           <div class="action-buttons-wrapper" :style="actionButtonsStyle">
             <div class="form-buttons">
+              <slot name="actions" />
               <ElButton v-if="showReset" class="reset-button" @click="handleReset" v-ripple>
                 {{ t('table.searchBar.reset') }}
               </ElButton>
@@ -79,22 +81,28 @@
                 v-if="showSearch"
                 type="primary"
                 class="search-button"
-                @click="handleSearch"
+                native-type="submit"
                 v-ripple
                 :disabled="disabledSearch"
               >
                 {{ t('table.searchBar.search') }}
               </ElButton>
             </div>
-            <div v-if="shouldShowExpandToggle" class="filter-toggle" @click="toggleExpand">
+            <button
+              v-if="shouldShowExpandToggle"
+              type="button"
+              class="filter-toggle"
+              :aria-expanded="isExpanded"
+              @click="toggleExpand"
+            >
               <span>{{ expandToggleText }}</span>
-              <div class="icon-wrapper">
+              <span class="icon-wrapper">
                 <ElIcon>
                   <ArrowUpBold v-if="isExpanded" />
                   <ArrowDownBold v-else />
                 </ElIcon>
-              </div>
-            </div>
+              </span>
+            </button>
           </div>
         </ElCol>
       </ElRow>
@@ -186,7 +194,7 @@
   // 表单配置
   interface SearchBarProps {
     /** 表单数据 */
-    items: SearchFormItem[]
+    items: readonly SearchFormItem[]
     /** 每列的宽度（基于 24 格布局） */
     span?: number
     /** 表单控件间隙 */
@@ -237,7 +245,7 @@
     labelWidth: '70px',
     showExpand: true,
     defaultExpanded: false,
-    buttonLeftLimit: 2,
+    buttonLeftLimit: 0,
     showReset: true,
     showSearch: true,
     disabledSearch: false,
@@ -251,7 +259,7 @@
 
   const emit = defineEmits<SearchBarEmits>()
 
-  const modelValue = defineModel<Record<string, any>>({ default: {} })
+  const modelValue = defineModel<Record<string, any>>({ default: () => ({}) })
   const initialModelValue = ref<Record<string, any>>({})
 
   // 保存组件初始化时的表单快照，用于 reset 时恢复默认筛选条件。
@@ -425,7 +433,7 @@
    */
   const visibleFormItems = computed(() => {
     const filteredItems = props.items.filter((item) => !item.hidden)
-    const shouldShowLess = !props.isExpand && !isExpanded.value
+    const shouldShowLess = props.showExpand && !props.isExpand && !isExpanded.value
     if (shouldShowLess) {
       const maxItemsPerRow = Math.floor(24 / props.span) - 1
       return filteredItems.slice(0, maxItemsPerRow)
@@ -489,6 +497,7 @@
    * 处理搜索事件
    */
   const handleSearch = () => {
+    if (props.disabledSearch || !props.showSearch) return
     // 对外只抛出清洗后的查询参数，避免接口收到空数组/空字符串。
     emit('search', getSanitizedOutput())
   }
@@ -507,6 +516,7 @@
 
 <style lang="scss" scoped>
   .art-search-bar {
+    flex: none;
     padding: 15px 20px 0;
 
     .action-column {

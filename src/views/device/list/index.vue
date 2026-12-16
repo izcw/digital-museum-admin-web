@@ -1,229 +1,225 @@
 <template>
-  <div v-loading="devicesLoading" class="device-list-page page-content art-full-height">
-    <section class="overview-grid">
-      <div v-for="item in overviewItems" :key="item.label" class="overview-card">
-        <div class="overview-icon" :class="item.className"><ArtSvgIcon :icon="item.icon" /></div>
-        <div
-          ><div class="overview-value">{{ item.value }}</div
-          ><div class="overview-label">{{ item.label }}</div></div
+  <div class="device-list-page art-full-height">
+    <ArtSearchBar
+      :model-value="searchForm"
+      :items="[
+        { key: 'keyword', label: uiText('关键词') },
+        { key: 'schoolId', label: uiText('所属学校'), hidden: schoolScoped },
+        { key: 'modelId', label: uiText('设备型号'), hidden: schoolScoped },
+        { key: 'tagId', label: uiText('设备标签'), hidden: schoolScoped },
+        { key: 'onlineStatus', label: uiText('设备状态') }
+      ]"
+      @search="handleSearch"
+      @reset="handleReset"
+    >
+      <template #keyword>
+        <ElInput
+          v-model="searchForm.keyword"
+          clearable
+          :placeholder="uiText('搜索设备名称、编号或序列号')"
+        />
+      </template>
+      <template #schoolId>
+        <ElSelect
+          v-model="searchForm.schoolId"
+          clearable
+          filterable
+          :placeholder="uiText('全部学校')"
+          :loading="schoolsLoading"
         >
-      </div>
-    </section>
-
-    <ElAlert
-      v-if="realtimeError"
-      :title="realtimeError"
-      type="warning"
-      :closable="false"
-      show-icon
-      class="realtime-alert"
-    />
-
-    <ElCard class="filter-card" shadow="never">
-      <div class="filter-row">
-        <div class="filter-fields">
-          <ElInput
-            v-model="searchForm.keyword"
-            clearable
-            :prefix-icon="Search"
-            :placeholder="uiText('搜索设备名称、编号或序列号')"
-            @keyup.enter="handleSearch"
+          <ElOption :label="uiText('未关联学校')" :value="0" />
+          <ElOption
+            v-for="school in deviceSchools"
+            :key="school.id"
+            :label="school.name"
+            :value="school.id"
           />
-          <ElSelect
-            v-if="!schoolScoped"
-            v-model="searchForm.schoolId"
-            clearable
-            filterable
-            :placeholder="uiText('全部学校')"
-            :loading="schoolsLoading"
-          >
-            <ElOption :label="uiText('未关联学校')" :value="0" />
-            <ElOption
-              v-for="school in deviceSchools"
-              :key="school.id"
-              :label="school.name"
-              :value="school.id"
-            />
-          </ElSelect>
-          <ElSelect
-            v-if="!schoolScoped"
-            v-model="searchForm.modelId"
-            clearable
-            :placeholder="uiText('全部型号')"
-          >
-            <ElOption
-              v-for="item in deviceModels"
-              :key="item.id"
-              :label="item.modelName"
-              :value="item.id"
-            />
-          </ElSelect>
-          <ElSelect
-            v-if="!schoolScoped"
-            v-model="searchForm.tagId"
-            clearable
-            filterable
-            :placeholder="uiText('全部标签')"
-          >
-            <ElOption v-for="tag in deviceTags" :key="tag.id" :label="tag.name" :value="tag.id" />
-          </ElSelect>
-          <ElSelect
-            v-model="searchForm.onlineStatus"
-            clearable
-            :placeholder="uiText('全部在线状态')"
-          >
-            <ElOption :label="uiText('在线')" value="online" />
-            <ElOption :label="uiText('离线')" value="offline" />
-            <ElOption :label="uiText('未激活')" value="unknown" />
-          </ElSelect>
-        </div>
-        <div class="filter-actions">
-          <ElButton type="primary" @click="handleSearch">{{ uiText('查询') }}</ElButton>
-          <ElButton @click="handleReset">{{ uiText('重置') }}</ElButton>
-          <ElButton v-if="!schoolScoped" v-ripple @click="openDialog('add')">{{
-            uiText('新增设备')
-          }}</ElButton>
-        </div>
-      </div>
-    </ElCard>
+        </ElSelect>
+      </template>
+      <template #modelId>
+        <ElSelect v-model="searchForm.modelId" clearable :placeholder="uiText('全部型号')">
+          <ElOption
+            v-for="item in deviceModels"
+            :key="item.id"
+            :label="item.modelName"
+            :value="item.id"
+          />
+        </ElSelect>
+      </template>
+      <template #tagId>
+        <ElSelect v-model="searchForm.tagId" clearable filterable :placeholder="uiText('全部标签')">
+          <ElOption v-for="tag in deviceTags" :key="tag.id" :label="tag.name" :value="tag.id" />
+        </ElSelect>
+      </template>
+      <template #onlineStatus>
+        <ElSelect v-model="searchForm.onlineStatus" clearable :placeholder="uiText('全部在线状态')">
+          <ElOption :label="uiText('在线')" value="online" />
+          <ElOption :label="uiText('离线')" value="offline" />
+          <ElOption :label="uiText('未激活')" value="unknown" />
+        </ElSelect>
+      </template>
+    </ArtSearchBar>
 
-    <div v-if="pagedDevices.length" class="device-grid">
-      <article
-        v-for="item in pagedDevices"
-        :key="item.id"
-        class="device-card"
-        @contextmenu.prevent.stop="showDeviceMenu($event, item)"
-      >
-        <div class="device-main">
-          <div class="device-cover">
-            <div v-if="schoolScoped" class="image-placeholder"
-              ><ArtSvgIcon icon="ri:device-line"
-            /></div>
-            <ElImage v-else :src="getModelImage(item.modelId)" fit="contain" lazy>
-              <template #error>
-                <div class="image-placeholder"><ArtSvgIcon icon="ri:device-line" /></div>
-              </template>
-            </ElImage>
+    <ArtGalleryCard
+      v-loading="devicesLoading"
+      :loading="devicesLoading"
+      :page="page"
+      @refresh="refreshPage"
+    >
+      <template #actions>
+        <ElButton v-if="!schoolScoped" v-ripple @click="openDialog('add')">{{
+          uiText('新增设备')
+        }}</ElButton>
+      </template>
+      <ArtListSummary :items="overviewItems" />
+      <ElAlert
+        v-if="realtimeError"
+        :title="realtimeError"
+        type="warning"
+        :closable="false"
+        show-icon
+        class="realtime-alert"
+      />
 
-            <span v-if="item.status === 'disabled'" class="disabled-mask">{{
-              uiText('停用')
-            }}</span>
-          </div>
-
-          <div class="device-content">
-            <div class="device-heading">
-              <div class="min-w-0">
-                <h3 :title="item.deviceName">{{ item.deviceName }}</h3>
-                <p>{{ item.deviceCode }}</p>
-              </div>
-              <ElDropdown
-                v-if="!schoolScoped"
-                trigger="click"
-                @command="(command: string) => handleCommand(command, item)"
-              >
-                <button class="more-button" :aria-label="uiText('更多操作')">
-                  <ArtSvgIcon icon="ri:more-2-fill" />
-                </button>
-                <template #dropdown>
-                  <ElDropdownMenu>
-                    <ElDropdownItem command="monitor">
-                      <ArtSvgIcon icon="ri:dashboard-3-line" class="mr-2" />{{ uiText('设备监控') }}
-                    </ElDropdownItem>
-                    <ElDropdownItem command="detail">
-                      <ArtSvgIcon icon="ri:eye-line" class="mr-2" />{{ uiText('查看详情') }}
-                    </ElDropdownItem>
-                    <ElDropdownItem command="edit">
-                      <ArtSvgIcon icon="ri:edit-2-line" class="mr-2" />{{ uiText('编辑设备') }}
-                    </ElDropdownItem>
-                    <ElDropdownItem
-                      v-if="item.id >= 1_000_000_000"
-                      command="reset-connection"
-                      divided
-                    >
-                      <ArtSvgIcon icon="ri:key-2-line" class="mr-2" />{{ uiText('重置设备连接') }}
-                    </ElDropdownItem>
-                    <ElDropdownItem command="delete" divided>
-                      <span class="text-danger">
-                        <ArtSvgIcon icon="ri:delete-bin-4-line" class="mr-2" />{{
-                          uiText('删除设备')
-                        }}
-                      </span>
-                    </ElDropdownItem>
-                  </ElDropdownMenu>
+      <div v-if="pagedDevices.length" class="device-grid">
+        <article
+          v-for="item in pagedDevices"
+          :key="item.id"
+          class="device-card"
+          @contextmenu.prevent.stop="showDeviceMenu($event, item)"
+        >
+          <div class="device-main">
+            <div class="device-cover">
+              <div v-if="schoolScoped" class="image-placeholder"
+                ><ArtSvgIcon icon="ri:device-line"
+              /></div>
+              <ElImage v-else :src="getModelImage(item.modelId)" fit="contain" lazy>
+                <template #error>
+                  <div class="image-placeholder"><ArtSvgIcon icon="ri:device-line" /></div>
                 </template>
-              </ElDropdown>
+              </ElImage>
+
+              <span v-if="item.status === 'disabled'" class="disabled-mask">{{
+                uiText('停用')
+              }}</span>
             </div>
 
-            <div class="device-meta">
-              <div
-                ><ArtSvgIcon icon="ri:school-line" /><span :title="item.schoolName">{{
-                  item.schoolName || uiText('未关联学校')
-                }}</span></div
-              >
-              <div>
-                <ArtSvgIcon icon="ri:barcode-line" />
-                <span :title="item.serialNumber"
-                  >{{ uiText('序列号：') }}{{ item.serialNumber || uiText('未录入') }}</span
+            <div class="device-content">
+              <div class="device-heading">
+                <div class="min-w-0">
+                  <h3 :title="item.deviceName">{{ item.deviceName }}</h3>
+                  <p>{{ item.deviceCode }}</p>
+                </div>
+                <ElDropdown
+                  v-if="!schoolScoped"
+                  trigger="click"
+                  @command="(command: string) => handleCommand(command, item)"
                 >
+                  <button class="more-button" :aria-label="uiText('更多操作')">
+                    <ArtSvgIcon icon="ri:more-2-fill" />
+                  </button>
+                  <template #dropdown>
+                    <ElDropdownMenu>
+                      <ElDropdownItem command="monitor">
+                        <ArtSvgIcon icon="ri:dashboard-3-line" class="mr-2" />{{
+                          uiText('设备监控')
+                        }}
+                      </ElDropdownItem>
+                      <ElDropdownItem command="detail">
+                        <ArtSvgIcon icon="ri:eye-line" class="mr-2" />{{ uiText('查看详情') }}
+                      </ElDropdownItem>
+                      <ElDropdownItem command="edit">
+                        <ArtSvgIcon icon="ri:edit-2-line" class="mr-2" />{{ uiText('编辑设备') }}
+                      </ElDropdownItem>
+                      <ElDropdownItem
+                        v-if="item.id >= 1_000_000_000"
+                        command="reset-connection"
+                        divided
+                      >
+                        <ArtSvgIcon icon="ri:key-2-line" class="mr-2" />{{ uiText('重置设备连接') }}
+                      </ElDropdownItem>
+                      <ElDropdownItem command="delete" divided>
+                        <span class="text-danger">
+                          <ArtSvgIcon icon="ri:delete-bin-4-line" class="mr-2" />{{
+                            uiText('删除设备')
+                          }}
+                        </span>
+                      </ElDropdownItem>
+                    </ElDropdownMenu>
+                  </template>
+                </ElDropdown>
               </div>
-              <div v-if="!schoolScoped">
-                <ArtSvgIcon icon="ri:cpu-line" />
-                <span>{{ getModelName(item.modelId) }}</span>
-              </div>
-              <div v-if="!schoolScoped">
-                <ArtSvgIcon icon="ri:price-tag-3-line" />
-                <span>{{
-                  item.tags?.map((tag) => tag.name).join('、') || uiText('未设置标签')
-                }}</span>
-              </div>
-              <div>
-                <ArtSvgIcon icon="ri:map-pin-line" />
-                <span>{{ item.location || uiText('未填写安装位置') }}</span>
+
+              <div class="device-meta">
+                <div
+                  ><ArtSvgIcon icon="ri:school-line" /><span :title="item.schoolName">{{
+                    item.schoolName || uiText('未关联学校')
+                  }}</span></div
+                >
+                <div>
+                  <ArtSvgIcon icon="ri:barcode-line" />
+                  <span :title="item.serialNumber"
+                    >{{ uiText('序列号：') }}{{ item.serialNumber || uiText('未录入') }}</span
+                  >
+                </div>
+                <div v-if="!schoolScoped">
+                  <ArtSvgIcon icon="ri:cpu-line" />
+                  <span>{{ getModelName(item.modelId) }}</span>
+                </div>
+                <div v-if="!schoolScoped">
+                  <ArtSvgIcon icon="ri:price-tag-3-line" />
+                  <span>{{
+                    item.tags?.map((tag) => tag.name).join('、') || uiText('未设置标签')
+                  }}</span>
+                </div>
+                <div>
+                  <ArtSvgIcon icon="ri:map-pin-line" />
+                  <span>{{ item.location || uiText('未填写安装位置') }}</span>
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <div class="device-footer">
-          <div class="device-status-group">
-            <span class="status-text" :class="`is-${item.onlineStatus}`">
-              {{ ONLINE_CONFIG[item.onlineStatus].label }}
-            </span>
-            <span class="status-text" :class="{ 'is-disabled': item.status === 'disabled' }">
-              {{ item.status === 'enabled' ? uiText('已启用') : uiText('已停用') }}
-            </span>
+          <div class="device-footer">
+            <div class="device-status-group">
+              <span class="status-text" :class="`is-${item.onlineStatus}`">
+                {{ ONLINE_CONFIG[item.onlineStatus].label }}
+              </span>
+              <span class="status-text" :class="{ 'is-disabled': item.status === 'disabled' }">
+                {{ item.status === 'enabled' ? uiText('已启用') : uiText('已停用') }}
+              </span>
+            </div>
+            <div class="device-actions">
+              <ElButton v-if="canMonitor" size="small" @click="openMonitor(item)">
+                <ArtSvgIcon icon="ri:dashboard-3-line" class="mr-1" />{{ uiText('设备监控') }}
+              </ElButton>
+              <ElButton size="small" @click="handleCommand('detail', item)">
+                <ArtSvgIcon icon="ri:eye-line" class="mr-1" />{{ uiText('查看详情') }}
+              </ElButton>
+            </div>
           </div>
-          <div class="device-actions">
-            <ElButton v-if="canMonitor" size="small" @click="openMonitor(item)">
-              <ArtSvgIcon icon="ri:dashboard-3-line" class="mr-1" />{{ uiText('设备监控') }}
-            </ElButton>
-            <ElButton size="small" @click="handleCommand('detail', item)">
-              <ArtSvgIcon icon="ri:eye-line" class="mr-1" />{{ uiText('查看详情') }}
-            </ElButton>
-          </div>
-        </div>
-      </article>
-    </div>
-    <ElCard v-else class="empty-card" shadow="never">
+        </article>
+      </div>
       <ElEmpty
+        v-else
+        class="empty-card"
         :description="devicesFailed ? uiText('设备加载失败，请重试') : uiText('没有符合条件的设备')"
       >
         <ElButton v-if="devicesFailed" type="primary" @click="refreshDevices()">{{
           uiText('重新加载')
         }}</ElButton>
       </ElEmpty>
-    </ElCard>
 
-    <div v-if="filteredDevices.length" class="pagination-wrap">
-      <ElPagination
-        v-model:current-page="pagination.current"
-        v-model:page-size="pagination.size"
-        background
-        :page-sizes="[8, 12, 20, 40]"
-        layout="total, prev, pager, next, sizes, jumper"
-        :total="filteredDevices.length"
-      />
-    </div>
+      <template #pagination>
+        <ArtPagination
+          v-if="filteredDevices.length"
+          v-model:current="page"
+          v-model:size="pageSize"
+          :total="filteredDevices.length"
+          :disabled="devicesLoading"
+        />
+      </template>
+    </ArtGalleryCard>
 
     <ElDialog
       v-model="dialogVisible"
@@ -468,6 +464,8 @@
 </template>
 
 <script setup lang="ts">
+  import ArtPagination from '@/components/core/tables/art-pagination/index.vue'
+  import { useListPagination } from '@/hooks/core/useListPagination'
   import { uiText } from '@/locales/labels'
   import DeviceSchoolDetails from './components/device-school-details.vue'
   import DeviceMemory from './components/device-memory.vue'
@@ -475,7 +473,6 @@
   import ArtMenuRight, {
     type MenuItemType
   } from '@/components/core/others/art-menu-right/index.vue'
-  import { Search } from '@element-plus/icons-vue'
   import {
     ElMessage,
     ElMessageBox,
@@ -655,7 +652,6 @@
     onlineStatus: '' | OnlineStatus
   }>({ keyword: '', schoolId: undefined, modelId: undefined, tagId: undefined, onlineStatus: '' })
   const appliedSearch = reactive({ ...searchForm })
-  const pagination = reactive({ current: 1, size: 12 })
   const dialogVisible = ref(false)
   const detailVisible = ref(false)
   const dialogType = ref<'add' | 'edit'>('add')
@@ -703,42 +699,31 @@
         (!appliedSearch.onlineStatus || item.onlineStatus === appliedSearch.onlineStatus)
     )
   })
-  const pagedDevices = computed(() => {
-    const start = (pagination.current - 1) * pagination.size
-    return filteredDevices.value.slice(start, start + pagination.size)
-  })
-  watch(
-    [filteredDevices, () => pagination.size],
-    ([rows]) => {
-      const maxPage = Math.max(1, Math.ceil((rows as Device[]).length / pagination.size))
-      if (pagination.current > maxPage) pagination.current = maxPage
-    },
-    { immediate: true }
-  )
+  const { page, pageSize, pagedRows: pagedDevices } = useListPagination(filteredDevices)
   const overviewItems = computed(() => [
     {
       label: uiText('设备总数'),
       value: devices.value.length,
       icon: 'ri:device-line',
-      className: 'blue'
+      tone: 'primary'
     },
     {
       label: uiText('在线设备'),
       value: devices.value.filter((item) => item.onlineStatus === 'online').length,
       icon: 'ri:wifi-line',
-      className: 'green'
+      tone: 'success'
     },
     {
       label: uiText('离线设备'),
       value: devices.value.filter((item) => item.onlineStatus === 'offline').length,
       icon: 'ri:wifi-off-line',
-      className: 'red'
+      tone: 'danger'
     },
     {
       label: uiText('未激活'),
       value: devices.value.filter((item) => item.onlineStatus === 'unknown').length,
       icon: 'ri:question-line',
-      className: 'gray'
+      tone: 'neutral'
     }
   ])
   const rules: FormRules = {
@@ -771,7 +756,7 @@
 
   const handleSearch = () => {
     Object.assign(appliedSearch, searchForm)
-    pagination.current = 1
+    page.value = 1
   }
   const handleReset = () => {
     Object.assign(searchForm, {
@@ -961,109 +946,13 @@
 </script>
 
 <style scoped lang="scss">
-  .device-list-page {
-    box-sizing: border-box;
-    min-height: 0;
-  }
-
-  .overview-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 14px;
-    margin-bottom: 14px;
-  }
-
   .realtime-alert {
     margin-bottom: 14px;
   }
 
-  .overview-card {
-    display: flex;
-    gap: 14px;
-    align-items: center;
-    padding: 18px 20px;
-    background: var(--el-bg-color);
-    border: 1px solid var(--el-border-color-lighter);
-    border-radius: 10px;
-  }
-
-  .overview-icon {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    font-size: 22px;
-    border-radius: 10px;
-  }
-
-  .overview-icon.blue {
-    color: #4f7cff;
-    background: #eef3ff;
-  }
-
-  .overview-icon.green {
-    color: #29a36a;
-    background: #eaf8f1;
-  }
-
-  .overview-icon.red {
-    color: #e45858;
-    background: #fff0f0;
-  }
-
-  .overview-icon.gray {
-    color: #7c8798;
-    background: #f1f3f6;
-  }
-
-  .overview-value {
-    font-size: 24px;
-    font-weight: 600;
-    line-height: 1;
-    color: var(--el-text-color-primary);
-  }
-
-  .overview-label {
-    margin-top: 7px;
-    font-size: 13px;
-    color: var(--el-text-color-secondary);
-  }
-
-  .filter-card {
-    margin-bottom: 16px;
-  }
-
-  .filter-row,
-  .filter-fields,
-  .filter-actions {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-  }
-
-  .filter-row {
-    flex-wrap: wrap;
-    justify-content: space-between;
-  }
-
-  .filter-fields {
-    flex: 1;
-    flex-wrap: wrap;
-  }
-
-  .filter-fields > :first-child {
-    width: min(320px, 30vw);
-  }
-
-  .filter-fields :deep(.el-select),
-  .filter-fields :deep(.el-tree-select) {
-    width: 180px;
-  }
-
   .device-grid {
     display: grid;
-    flex: 1;
-    grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
     gap: 14px;
     align-content: start;
   }
@@ -1265,13 +1154,6 @@
     color: var(--el-text-color-secondary);
   }
 
-  .pagination-wrap {
-    display: flex;
-    flex: none;
-    justify-content: center;
-    padding-top: 22px;
-  }
-
   .empty-card {
     display: grid;
     flex: 1;
@@ -1316,41 +1198,10 @@
     color: var(--el-color-danger);
   }
 
-  @media (width <= 1100px) {
-    .overview-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .filter-row {
-      flex-direction: column;
-      align-items: flex-start;
-    }
-
-    .filter-fields {
-      flex-wrap: wrap;
-      width: 100%;
-    }
-  }
-
   @media (width <= 640px) {
-    .overview-grid,
     .device-grid {
       grid-template-columns: 1fr;
-    }
-
-    .device-grid {
       gap: 12px;
-    }
-
-    .filter-fields > :first-child,
-    .filter-fields :deep(.el-select),
-    .filter-fields :deep(.el-tree-select) {
-      width: 100%;
-    }
-
-    .filter-actions {
-      flex-wrap: wrap;
-      width: 100%;
     }
 
     .device-card {

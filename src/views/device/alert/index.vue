@@ -1,130 +1,86 @@
 <template>
-  <div class="alert-page page-content">
-    <header class="page-heading">
-      <div
-        ><div class="title-line"
-          ><h1>{{ uiText('告警与故障') }}</h1
-          ><ElTag v-if="!schoolScoped" type="info" effect="plain">{{
-            uiText('演示数据')
-          }}</ElTag></div
-        ><p>{{ uiText('集中处理一体机屏幕、客户端、网络、3D 打印机和奖励出货机异常。') }}</p></div
-      >
-      <div class="header-actions"
-        ><ElTag v-if="!schoolScoped" type="info" effect="plain"
-          ><ArtSvgIcon icon="ri:time-line" />{{ uiText('示例快照 · 09-09 10:30') }}</ElTag
-        ><ElButton @click="refresh"
-          ><ArtSvgIcon icon="ri:refresh-line" />{{ uiText('刷新') }}</ElButton
-        ></div
-      >
-    </header>
-
-    <ElRow :gutter="10" class="summary-row">
-      <ElCol v-for="item in summary" :key="item.label" :xs="12" :sm="12" :md="6" :lg="6" :xl="6">
-        <ArtStatsCard
-          :title="String(item.value)"
-          :description="item.label"
-          :icon="item.icon"
-          :icon-style="item.style"
-          :show-arrow="false"
-        />
-      </ElCol>
-    </ElRow>
-
-    <ElAlert
-      v-if="!schoolScoped"
-      :title="
-        uiText(
-          '紧急故障：文化长廊终端已离线 25 分钟。打印机本地门禁、温控及急停保护仍由设备端独立执行。'
-        )
-      "
-      type="error"
-      :closable="false"
-      show-icon
-      class="urgent-alert"
+  <div class="alert-page art-full-height" :aria-label="uiText('告警与故障')">
+    <ArtSearchBar
+      :model-value="filter"
+      :items="filterItems"
+      @search="refresh(false)"
+      @reset="resetFilters"
     />
-
-    <ElRow v-if="!schoolScoped" :gutter="10" class="charts-row">
-      <ElCol :xs="24" :sm="24" :md="16" :lg="16" :xl="16"
-        ><ElCard shadow="never" class="chart-card"
-          ><div class="card-heading"
-            ><div
-              ><h2>{{ uiText('近 24 小时告警趋势') }}</h2
-              ><p>{{ uiText('按小时统计新产生的告警数量。') }}</p></div
-            ><ElTag type="info">{{ uiText('示例') }}</ElTag></div
-          ><ArtLineChart
-            :data="trendSeries"
-            :x-axis-data="trendTimes"
-            :show-legend="true"
-            :smooth="false"
-            height="280px" /></ElCard
-      ></ElCol>
-      <ElCol :xs="24" :sm="24" :md="8" :lg="8" :xl="8"
-        ><ElCard shadow="never" class="chart-card"
-          ><div class="card-heading"
-            ><div
-              ><h2>{{ uiText('告警来源分布') }}</h2
-              ><p>{{ uiText('当前筛选范围内的告警类型。') }}</p></div
-            ></div
-          ><ArtRingChart
-            :data="sourceDistribution"
-            :show-legend="true"
-            legend-position="bottom"
-            center-text="8 条"
-            height="280px" /></ElCard
-      ></ElCol>
-    </ElRow>
-
-    <ElCard shadow="never" class="list-card">
-      <div class="card-heading"
-        ><div
-          ><h2>{{ uiText('告警记录') }}</h2
-          ><p>{{ uiText('离线、硬件安全与出货异常应优先处理。') }}</p></div
-        ><ElButton v-if="!schoolScoped" :disabled="!selectedIds.length" @click="batchAcknowledge">{{
-          uiText('批量确认（{0}）', selectedIds.length)
-        }}</ElButton></div
-      >
-      <ElRow :gutter="10" class="filters">
-        <ElCol :xs="24" :sm="12" :md="6" :lg="6" :xl="6"
-          ><ElInput
-            v-model="filter.keyword"
-            clearable
-            :placeholder="uiText('搜索设备、编号或故障内容')"
-        /></ElCol>
-        <ElCol :xs="12" :sm="6" :md="4" :lg="4" :xl="4"
-          ><ElSelect v-model="filter.severity" clearable :placeholder="uiText('告警级别')"
-            ><ElOption :label="uiText('严重')" value="critical" /><ElOption
-              :label="uiText('警告')"
-              value="warning" /><ElOption :label="uiText('提醒')" value="info" /></ElSelect
-        ></ElCol>
-        <ElCol :xs="12" :sm="6" :md="4" :lg="4" :xl="4"
-          ><ElSelect v-model="filter.source" clearable :placeholder="uiText('告警来源')"
-            ><ElOption
-              v-for="item in sources"
-              :key="item"
-              :label="uiText(item)"
-              :value="item" /></ElSelect
-        ></ElCol>
-        <ElCol :xs="12" :sm="6" :md="4" :lg="4" :xl="4"
-          ><ElSelect v-model="filter.status" clearable :placeholder="uiText('处理状态')"
-            ><ElOption :label="uiText('待处理')" value="pending" /><ElOption
-              :label="uiText('处理中')"
-              value="processing" /><ElOption :label="uiText('已恢复')" value="resolved" /></ElSelect
-        ></ElCol>
-        <ElCol :xs="12" :sm="6" :md="3" :lg="3" :xl="3"
-          ><ElButton class="full-button" @click="resetFilters">{{
-            uiText('重置')
-          }}</ElButton></ElCol
-        >
-      </ElRow>
-      <ElTable
+    <ElCard class="art-table-card art-list-card">
+      <ArtListTable
         :data="filteredAlerts"
         row-key="id"
-        @selection-change="(rows) => (selectedIds = rows.map((row: AlertRecord) => row.id))"
+        :loading="loading"
+        @refresh="refresh"
+        @selection-change="(rows: AlertRecord[]) => (selectedIds = rows.map((row) => row.id))"
       >
+        <template #left>
+          <ElButton
+            v-if="!schoolScoped"
+            v-ripple
+            :disabled="!selectedIds.length"
+            @click="batchAcknowledge"
+            >{{ uiText('批量确认（{0}）', selectedIds.length) }}</ElButton
+          >
+          <div v-if="!schoolScoped" class="header-actions">
+            <ElTag type="info" effect="plain">{{ uiText('演示数据') }}</ElTag>
+            <ElTag type="info" effect="plain"
+              ><ArtSvgIcon icon="ri:time-line" />{{ uiText('示例快照 · 09-09 10:30') }}</ElTag
+            >
+          </div>
+          <span class="alert-note">{{ uiText('离线、硬件安全与出货异常应优先处理。') }}</span>
+        </template>
+        <template #before>
+          <ArtListSummary :items="summary" />
+          <ElAlert
+            v-if="!schoolScoped"
+            :title="
+              uiText(
+                '紧急故障：文化长廊终端已离线 25 分钟。打印机本地门禁、温控及急停保护仍由设备端独立执行。'
+              )
+            "
+            type="error"
+            :closable="false"
+            show-icon
+            class="urgent-alert"
+          />
+        </template>
+        <template #after>
+          <ElRow v-if="!schoolScoped" :gutter="10" class="charts-row">
+            <ElCol :xs="24" :sm="24" :md="16" :lg="16" :xl="16"
+              ><ElCard shadow="never" class="chart-card"
+                ><div class="card-heading"
+                  ><div
+                    ><h2>{{ uiText('近 24 小时告警趋势') }}</h2
+                    ><p>{{ uiText('按小时统计新产生的告警数量。') }}</p></div
+                  ><ElTag type="info">{{ uiText('示例') }}</ElTag></div
+                ><ArtLineChart
+                  :data="trendSeries"
+                  :x-axis-data="trendTimes"
+                  :show-legend="true"
+                  :smooth="false"
+                  height="280px" /></ElCard
+            ></ElCol>
+            <ElCol :xs="24" :sm="24" :md="8" :lg="8" :xl="8"
+              ><ElCard shadow="never" class="chart-card"
+                ><div class="card-heading"
+                  ><div
+                    ><h2>{{ uiText('告警来源分布') }}</h2
+                    ><p>{{ uiText('当前筛选范围内的告警类型。') }}</p></div
+                  ></div
+                ><ArtRingChart
+                  :data="sourceDistribution"
+                  :show-legend="true"
+                  legend-position="bottom"
+                  center-text="8 条"
+                  height="280px" /></ElCard
+            ></ElCol>
+          </ElRow>
+        </template>
         <ElTableColumn v-if="!schoolScoped" type="selection" width="46" /><ElTableColumn
           prop="time"
           :label="schoolScoped ? uiText('发生时间') : uiText('发生时间（示例）')"
-          width="170"
+          :width="TABLE_TIME_WIDTH"
         />
         <ElTableColumn :label="uiText('级别')" width="90"
           ><template #default="{ row }"
@@ -162,27 +118,30 @@
             }}</ElTag></template
           ></ElTableColumn
         >
-        <ElTableColumn :label="uiText('操作')" width="190" fixed="right"
-          ><template #default="{ row }"
-            ><ElButton link type="primary" @click="openDetail(row)">{{
-              uiText('查看详情')
-            }}</ElButton
-            ><ElButton
-              v-if="!schoolScoped && row.status === 'pending'"
-              link
-              type="primary"
-              @click="acknowledge(row)"
-              >{{ uiText('确认') }}</ElButton
-            ><ElButton
-              v-if="!schoolScoped && row.status !== 'resolved'"
-              link
-              type="success"
-              @click="resolve(row)"
-              >{{ uiText('标记恢复') }}</ElButton
-            ></template
-          ></ElTableColumn
+        <ElTableColumn
+          :label="uiText('操作')"
+          :width="operationWidth"
+          column-key="operation"
+          fixed="right"
         >
-      </ElTable>
+          <template #default="{ row }">
+            <ArtButtonTable type="view" @click="openDetail(row)" />
+            <ArtButtonTable
+              v-if="!schoolScoped && row.status === 'pending'"
+              icon="ri:check-line"
+              :label="uiText('确认')"
+              @click="acknowledge(row)"
+            />
+            <ArtButtonTable
+              v-if="!schoolScoped && row.status !== 'resolved'"
+              type="enable"
+              icon="ri:checkbox-circle-line"
+              :label="uiText('标记恢复')"
+              @click="resolve(row)"
+            />
+          </template>
+        </ElTableColumn>
+      </ArtListTable>
     </ElCard>
 
     <ElDrawer v-model="drawerVisible" :title="uiText('告警与故障详情')" size="min(680px, 92vw)">
@@ -274,12 +233,14 @@
 </template>
 
 <script setup lang="ts">
+  import { TABLE_TIME_WIDTH, actionColumnWidth } from '@/utils/table/columnLayout'
   import { uiText } from '@/locales/labels'
   import { useUserStore } from '@/store/modules/user'
   const schoolScoped = Boolean(useUserStore().info.schoolId)
+  const loading = ref(false)
+  const operationWidth = actionColumnWidth(schoolScoped ? 1 : 3)
   import { computed, reactive, ref } from 'vue'
   import { ElMessage } from 'element-plus'
-  import ArtStatsCard from '@/components/core/cards/art-stats-card/index.vue'
   import ArtLineChart from '@/components/core/charts/art-line-chart/index.vue'
   import ArtRingChart from '@/components/core/charts/art-ring-chart/index.vue'
 
@@ -329,7 +290,7 @@
       label: uiText('待处理'),
       value: alerts.value.filter((item) => item.status === 'pending').length,
       icon: 'ri:alarm-warning-line',
-      style: 'bg-danger'
+      tone: 'danger'
     },
     {
       label: uiText('严重故障'),
@@ -337,19 +298,57 @@
         (item) => item.severity === 'critical' && item.status !== 'resolved'
       ).length,
       icon: 'ri:error-warning-line',
-      style: 'bg-danger'
+      tone: 'danger'
     },
     {
       label: uiText('处理中'),
       value: alerts.value.filter((item) => item.status === 'processing').length,
       icon: 'ri:loader-4-line',
-      style: 'bg-warning'
+      tone: 'warning'
     },
     {
       label: uiText('今日已恢复'),
       value: alerts.value.filter((item) => item.status === 'resolved').length,
       icon: 'ri:checkbox-circle-line',
-      style: 'bg-success'
+      tone: 'success'
+    }
+  ])
+  const filterItems = computed(() => [
+    {
+      key: 'keyword',
+      label: uiText('关键词'),
+      type: 'input',
+      props: { clearable: true, placeholder: uiText('搜索设备、编号或故障内容') }
+    },
+    {
+      key: 'severity',
+      label: uiText('告警级别'),
+      type: 'select',
+      props: {
+        clearable: true,
+        placeholder: uiText('全部{0}', uiText('级别')),
+        options: Object.entries(severityMeta).map(([value, { label }]) => ({ value, label }))
+      }
+    },
+    {
+      key: 'source',
+      label: uiText('告警来源'),
+      type: 'select',
+      props: {
+        clearable: true,
+        placeholder: uiText('全部{0}', uiText('来源')),
+        options: sources.map((value) => ({ value, label: uiText(value) }))
+      }
+    },
+    {
+      key: 'status',
+      label: uiText('处理状态'),
+      type: 'select',
+      props: {
+        clearable: true,
+        placeholder: uiText('全部状态'),
+        options: Object.entries(statusMeta).map(([value, { label }]) => ({ value, label }))
+      }
     }
   ])
   const filteredAlerts = computed(() =>
@@ -420,20 +419,27 @@
   function resetFilters() {
     Object.assign(filter, { keyword: '', severity: '', source: '', status: '' })
   }
-  async function refresh() {
-    await loadAlerts(schoolScoped)
-    ElMessage.success(schoolScoped ? uiText('数据已刷新') : uiText('演示数据已刷新'))
+  async function refresh(showMessage = true) {
+    if (loading.value) return
+    loading.value = true
+    try {
+      await loadAlerts(schoolScoped)
+      if (showMessage)
+        ElMessage.success(schoolScoped ? uiText('数据已刷新') : uiText('演示数据已刷新'))
+    } catch {
+      ElMessage.error(uiText('加载失败'))
+    } finally {
+      loading.value = false
+    }
   }
 </script>
 
 <style scoped lang="scss">
-  .alert-page {
-    min-height: var(--art-full-height);
-    padding: 20px;
+  .alert-note {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
   }
 
-  .page-heading,
-  .title-line,
   .header-actions,
   .card-heading,
   .drawer-title {
@@ -444,12 +450,8 @@
     justify-content: space-between;
   }
 
-  .title-line {
+  .header-actions {
     justify-content: flex-start;
-  }
-
-  h1 {
-    font-size: 22px;
   }
 
   h2 {
@@ -461,7 +463,6 @@
     font-size: 14px;
   }
 
-  .page-heading p,
   .card-heading p {
     margin: 6px 0 0;
     font-size: 12px;
@@ -473,37 +474,18 @@
     gap: 5px;
   }
 
-  .summary-row,
-  .charts-row,
-  .filters {
+  .charts-row {
     row-gap: 10px;
-    margin-top: 20px;
+    margin-top: 18px;
   }
 
   .urgent-alert {
-    margin-top: 10px;
-  }
-
-  .chart-card,
-  .list-card {
-    border-radius: 10px;
+    margin-bottom: 12px;
   }
 
   .chart-card {
     height: 100%;
-  }
-
-  .list-card {
-    margin-top: 10px;
-  }
-
-  .filters {
-    margin-bottom: 16px;
-  }
-
-  .filters .el-select,
-  .full-button {
-    width: 100%;
+    border-radius: 8px;
   }
 
   .device-cell strong,
@@ -543,10 +525,6 @@
   }
 
   @media (width <= 640px) {
-    .alert-page {
-      padding: 14px;
-    }
-
     .header-actions {
       width: 100%;
     }

@@ -1,18 +1,23 @@
 <template>
-  <section class="dialogue-config art-full-height" :aria-label="uiText('对话配置')">
-    <ElTabs
-      v-if="activeTab"
-      v-model="activeTab"
-      class="dialogue-tabs"
-      :aria-label="uiText('对话配置')"
-    >
-      <ElTabPane v-if="tabs.includes('rules')" name="rules" :label="uiText('回答规则')" lazy>
-        <AiResourceManager kind="prompt" />
-      </ElTabPane>
-      <ElTabPane v-if="tabs.includes('scripts')" name="scripts" :label="uiText('场景话术')" lazy>
-        <AiResourceManager kind="script" />
-      </ElTabPane>
-    </ElTabs>
+  <section class="dialogue-config" :aria-label="uiText('对话配置')">
+    <KeepAlive>
+      <AiResourceManager
+        v-if="activeTab"
+        :key="activeTab"
+        :kind="activeTab === 'rules' ? 'prompt' : 'script'"
+      >
+        <template #tabs>
+          <ElTabs
+            v-model="activeTab"
+            class="dialogue-tabs art-list-tabs"
+            :aria-label="uiText('对话配置')"
+          >
+            <ElTabPane v-if="tabs.includes('rules')" name="rules" :label="uiText('回答规则')" />
+            <ElTabPane v-if="tabs.includes('scripts')" name="scripts" :label="uiText('场景话术')" />
+          </ElTabs>
+        </template>
+      </AiResourceManager>
+    </KeepAlive>
   </section>
 </template>
 
@@ -55,38 +60,3 @@
     { immediate: true }
   )
 </script>
-
-<style scoped>
-  .dialogue-tabs,
-  .dialogue-tabs :deep(.el-tabs__content),
-  .dialogue-tabs :deep(.el-tab-pane),
-  .dialogue-tabs :deep(.art-full-height) {
-    height: 100%;
-    min-height: 0;
-  }
-
-  .dialogue-tabs > :deep(.el-tabs__header) {
-    padding-inline: 16px;
-    margin-bottom: 14px;
-    background: var(--el-bg-color);
-    border: 1px solid var(--el-border-color-lighter);
-    border-radius: 8px;
-  }
-
-  .dialogue-tabs :deep(.el-tabs__nav-wrap::after) {
-    display: none;
-  }
-
-  .dialogue-tabs :deep(.el-tab-pane) {
-    overflow: auto;
-  }
-
-  @media (width <= 640px) {
-    .dialogue-tabs,
-    .dialogue-tabs :deep(.el-tabs__content),
-    .dialogue-tabs :deep(.el-tab-pane),
-    .dialogue-tabs :deep(.art-full-height) {
-      height: auto;
-    }
-  }
-</style>

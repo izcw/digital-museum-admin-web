@@ -42,6 +42,7 @@ export default ({ mode }: { mode: string }) => {
           ws: true
         },
         '/device-tags': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },
+        '/device-identities': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },
         '/devices': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },
         '/schools': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },
         '/school-admins': { target: VITE_AUTH_API_PROXY_URL, changeOrigin: true },

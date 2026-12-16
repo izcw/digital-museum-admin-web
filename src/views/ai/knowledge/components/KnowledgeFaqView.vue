@@ -82,18 +82,19 @@
           >
         </details>
       </details>
-      <ElPagination
-        v-if="filtered.length > pageSize"
-        v-model:current-page="page"
-        :page-size="pageSize"
+      <ArtPagination
+        v-if="filtered.length"
+        v-model:current="page"
+        v-model:size="pageSize"
         :total="filtered.length"
-        layout="prev, pager, next"
       />
     </template>
   </section>
 </template>
 
 <script setup lang="ts">
+  import ArtPagination from '@/components/core/tables/art-pagination/index.vue'
+  import { useListPagination } from '@/hooks/core/useListPagination'
   import { uiText } from '@/locales/labels'
   import { computed, ref, shallowRef, watch } from 'vue'
   import { ElMessage } from 'element-plus'
@@ -118,8 +119,6 @@
   const loading = ref(false)
   const failed = ref<string[]>([])
   const query = ref('')
-  const page = ref(1)
-  const pageSize = 24
   const files = computed(() =>
     (aiState.resourcesByBase[props.base.id] || []).filter(
       (f) => f.type === 'spreadsheet' || f.faqEntries?.length
@@ -239,6 +238,7 @@
         ? uiText('导入含「问题」「答案」两列的表格即可建立问答库，可另加「相似问」列。')
         : uiText('当前知识库没有同题不同答案的记录')
   )
+  const { page, pageSize, pagedRows: pageGroups } = useListPagination(filtered)
   watch(
     () => props.mode,
     () => {
@@ -249,9 +249,6 @@
   watch([query, filtered], () => {
     page.value = 1
   })
-  const pageGroups = computed(() =>
-    filtered.value.slice((page.value - 1) * pageSize, page.value * pageSize)
-  )
   function choose(group: Group, answer: string) {
     const base = aiState.knowledge.find((item) => item.id === props.base.id)
     if (!base) return

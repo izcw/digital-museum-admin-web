@@ -27,22 +27,25 @@
         >{{ uiText('资源指标 ·') }}
         {{ currentDevice?.telemetry ? uiText('最后一次采集') : uiText('等待首次上报') }}</template
       >
-      <ElTable :data="rows" :empty-text="uiText('暂无遥测数据')">
+      <ArtListTable @refresh="emit('refresh')" :data="rows" :empty-text="uiText('暂无遥测数据')">
         <ElTableColumn prop="label" :label="uiText('指标')" />
         <ElTableColumn prop="value" :label="uiText('数值')" />
         <ElTableColumn prop="status" :label="uiText('采集状态')" />
-        <ElTableColumn prop="time" :label="uiText('采集时间')" min-width="180" />
-      </ElTable>
+        <ElTableColumn prop="time" :label="uiText('采集时间')" :width="TABLE_TIME_WIDTH" />
+      </ArtListTable>
     </ElCard>
   </section>
 </template>
 <script setup lang="ts">
+  import { TABLE_TIME_WIDTH } from '@/utils/table/columnLayout'
+  import { formatDateTime } from '@/utils/date'
   import { uiText } from '@/locales/labels'
   import { computed } from 'vue'
   import { storeToRefs } from 'pinia'
   import ArtLineChart from '@/components/core/charts/art-line-chart/index.vue'
   import { useDeviceMonitorStore } from '@/store/modules/device-monitor'
   import { metricValue, minuteTimeline } from '../telemetry-data'
+  const emit = defineEmits<{ refresh: [] }>()
   const props = withDefaults(
     defineProps<{
       mode?: 'all' | 'status' | 'resources' | 'trend'
@@ -85,7 +88,7 @@
             : metric.status === 'error'
               ? uiText('采集失败')
               : uiText('不支持'),
-        time: new Date(metric.sampledAt).toLocaleString()
+        time: formatDateTime(metric.sampledAt)
       }
     })
   )

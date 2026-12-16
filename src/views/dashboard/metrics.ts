@@ -7,8 +7,18 @@ export const percentage = (n: number, total: number) =>
   total ? Math.round((n / total) * 1000) / 10 : 0
 export const ratio = (n: number, total: number) =>
   total ? format(percentage(n, total)) + '%' : '—'
+const chinaTime = (milliseconds: number) => new Date(milliseconds + 8 * 3600000)
 export const timeInChina = (stamp: string) =>
-  new Date(Date.parse(stamp) + 8 * 3600000).toISOString().slice(5, 19).replace('T', ' ')
+  chinaTime(Date.parse(stamp)).toISOString().slice(5, 19).replace('T', ' ')
+
+export function greetingInChina(now: number) {
+  const hour = chinaTime(now).getUTCHours()
+  if (hour < 6 || hour >= 18) return uiText('晚上好')
+  if (hour < 9) return uiText('早上好')
+  if (hour < 11) return uiText('上午好')
+  if (hour < 13) return uiText('中午好')
+  return uiText('下午好')
+}
 
 export function turnTotals(points: TurnDay[]) {
   return points.reduce(

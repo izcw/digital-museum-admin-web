@@ -51,10 +51,10 @@
             ><h4>{{ panel.stockTitle }}</h4
             ><ElTag type="info">{{ value(panel.stockSummary) }}</ElTag></div
           >
-          <ElTable
+          <ArtListTable
+            @refresh="emit('refresh')"
             :data="available ? panel.stock : []"
             :empty-text="uiText('等待耗材 / 库存上报')"
-            size="small"
           >
             <ElTableColumn prop="name" :label="uiText('名称')" min-width="140" />
             <ElTableColumn prop="remaining" :label="uiText('剩余数量')" min-width="100" />
@@ -65,7 +65,7 @@
                 }}</ElTag></template
               ></ElTableColumn
             >
-          </ElTable>
+          </ArtListTable>
           <div class="warning"
             ><ElAlert
               :title="available ? panel.warning : uiText('暂无告警数据，等待设备上报')"
@@ -82,6 +82,7 @@
 <script setup lang="ts">
   import { uiText } from '@/locales/labels'
   import { computed } from 'vue'
+  const emit = defineEmits<{ refresh: [] }>()
   const props = defineProps<{ device: { realDevice?: boolean; state: string } }>()
   const available = computed(() => !props.device.realDevice && props.device.state !== 'unknown')
   const value = (text: string) => (available.value ? text : uiText('待上报'))

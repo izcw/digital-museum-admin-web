@@ -9,7 +9,11 @@
     <div
       v-if="isDualMenu"
       class="dual-menu-left"
-      :style="{ width: dualMenuShowText ? '80px' : '64px', background: getMenuTheme.background }"
+      :class="portalClass"
+      :style="{
+        width: dualMenuShowText ? '80px' : '64px',
+        backgroundColor: getMenuTheme.background
+      }"
     >
       <ArtLogo class="logo" @click="navigateToHome" />
 
@@ -63,20 +67,17 @@
     <div
       v-show="menuList.length > 0"
       class="menu-left"
-      :class="`menu-left-${getMenuTheme.theme} menu-left-${!menuOpen ? 'close' : 'open'}`"
+      :class="[
+        `menu-left-${getMenuTheme.theme} menu-left-${!menuOpen ? 'close' : 'open'}`,
+        portalClass
+      ]"
       :style="{
-        background: getMenuTheme.background,
+        backgroundColor: getMenuTheme.background,
         width: isDualMenuCollapsed ? MENU_CLOSE_WIDTH : undefined
       }"
     >
       <!-- Logo、系统名称 -->
-      <div
-        class="header"
-        @click="navigateToHome"
-        :style="{
-          background: getMenuTheme.background
-        }"
-      >
+      <div class="header" @click="navigateToHome">
         <ArtLogo v-if="!isDualMenu" class="logo" />
 
         <p
@@ -135,7 +136,8 @@
   import AppConfig from '@/config'
   import { uiText } from '@/locales'
   import { useSettingStore } from '@/store/modules/setting'
-  import { MenuTypeEnum, MenuWidth } from '@/enums/appEnum'
+  import { useUserStore } from '@/store/modules/user'
+  import { MenuThemeEnum, MenuTypeEnum, MenuWidth } from '@/enums/appEnum'
   import { useMenuStore } from '@/store/modules/menu'
   import { isIframe } from '@/utils/navigation'
   import { handleMenuJump } from '@/utils/navigation'
@@ -155,6 +157,13 @@
 
   const { getMenuOpenWidth, menuType, uniqueOpened, dualMenuShowText, menuOpen, getMenuTheme } =
     storeToRefs(settingStore)
+
+  // 服务端只允许绑定了学校的教师和学校管理员进入教师端。
+  const userStore = useUserStore()
+  const portalClass = computed(() => ({
+    'art-portal-background': getMenuTheme.value.theme === MenuThemeEnum.DARK,
+    'is-teacher': Boolean(userStore.info.schoolId)
+  }))
 
   // 组件内部状态
   const defaultOpenedMenus = ref<string[]>([])

@@ -38,6 +38,7 @@
 </template>
 
 <script setup lang="ts">
+  import { TABLE_TIME_WIDTH, actionColumnWidth } from '@/utils/table/columnLayout'
   import { uiText } from '@/locales/labels'
   import AccountAvatar from '@/components/business/account/AccountAvatar.vue'
   import { ElMessage, ElMessageBox, ElTag } from 'element-plus'
@@ -193,27 +194,31 @@
         {
           prop: 'createTime',
           label: uiText('创建时间'),
-          minWidth: 180,
+          width: TABLE_TIME_WIDTH,
           sortable: true,
           formatter: (row: UserListItem) => formatDateTime(row.createTime)
         },
         {
           prop: 'updateTime',
           label: uiText('更新时间'),
-          minWidth: 180,
+          width: TABLE_TIME_WIDTH,
           sortable: true,
           formatter: (row: UserListItem) => formatDateTime(row.updateTime)
         },
         {
           prop: 'operation',
           label: uiText('操作'),
-          width: 120,
+          width: actionColumnWidth(2),
           fixed: 'right',
           formatter: (row: UserListItem) =>
             h('div', { class: 'flex items-center' }, [
               h(ArtButtonTable, { type: 'edit', onClick: () => showDialog('edit', row) }),
               row.status === 'enabled' && row.id !== userStore.info.userId
-                ? h(ArtButtonTable, { type: 'delete', onClick: () => disableUser(row) })
+                ? h(ArtButtonTable, {
+                    type: 'delete',
+                    label: uiText('注销用户'),
+                    onClick: () => disableUser(row)
+                  })
                 : null
             ])
         }

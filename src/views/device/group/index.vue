@@ -1,30 +1,30 @@
 <template>
   <div class="art-full-height">
-    <ElCard shadow="never" class="mb-3">
-      <ElForm inline @submit.prevent="search = keyword.trim()">
-        <ElFormItem :label="uiText('设备标签')"
-          ><ElInput v-model="keyword" clearable :placeholder="uiText('搜索标签名称或编码')"
-        /></ElFormItem>
-        <ElFormItem
-          ><ElButton type="primary" @click="search = keyword.trim()">{{ uiText('查询') }}</ElButton
-          ><ElButton @click="resetSearch">{{ uiText('重置') }}</ElButton></ElFormItem
-        >
-      </ElForm>
-    </ElCard>
+    <ArtSearchBar
+      :items="[
+        {
+          key: 'keyword',
+          label: uiText('设备标签'),
+          type: 'input',
+          props: { clearable: true, placeholder: uiText('搜索标签名称或编码') }
+        }
+      ]"
+      @search="search = $event.keyword || ''"
+      @reset="search = ''"
+    />
     <ElCard class="art-table-card">
-      <ArtTableHeader layout="refresh,size,fullscreen" @refresh="load">
-        <template #left
-          ><ElButton type="primary" @click="edit()">{{ uiText('新增标签') }}</ElButton></template
-        >
-      </ArtTableHeader>
-      <ElTable
-        v-loading="loading"
+      <ArtListTable
         :data="rows"
+        :loading="loading"
         row-key="id"
         :empty-text="failed ? uiText('加载失败，请点击刷新重试') : uiText('暂无设备标签')"
+        @refresh="load"
       >
-        <ElTableColumn prop="name" :label="uiText('标签名称')" min-width="160" />
-        <ElTableColumn prop="code" :label="uiText('标签编码')" min-width="160" />
+        <template #left>
+          <ElButton v-ripple @click="edit()">{{ uiText('新增标签') }}</ElButton>
+        </template>
+        <ElTableColumn prop="name" :label="uiText('标签名称')" min-width="140" />
+        <ElTableColumn prop="code" :label="uiText('标签编码')" min-width="140" />
         <ElTableColumn prop="deviceCount" :label="uiText('设备数量')" width="110" />
         <ElTableColumn :label="uiText('状态')" width="100"
           ><template #default="{ row }"
@@ -39,20 +39,21 @@
           min-width="180"
           show-overflow-tooltip
         />
-        <ElTableColumn :label="uiText('更新时间')" width="180"
-          ><template #default="{ row }">{{
-            formatDateTime(row.updatedAt)
-          }}</template></ElTableColumn
+        <ElTableColumn :label="uiText('更新时间')" :width="TABLE_TIME_WIDTH">
+          <template #default="{ row }">{{ formatDateTime(row.updatedAt) }}</template>
+        </ElTableColumn>
+        <ElTableColumn
+          :label="uiText('操作')"
+          :width="actionColumnWidth(2)"
+          column-key="operation"
+          fixed="right"
         >
-        <ElTableColumn :label="uiText('操作')" width="140" fixed="right"
-          ><template #default="{ row }"
-            ><ElButton link type="primary" @click="edit(row)">{{ uiText('编辑') }}</ElButton
-            ><ElButton link type="danger" :disabled="row.deviceCount > 0" @click="remove(row)">{{
-              uiText('删除')
-            }}</ElButton></template
-          ></ElTableColumn
-        >
-      </ElTable>
+          <template #default="{ row }">
+            <ArtButtonTable type="edit" @click="edit(row)" />
+            <ArtButtonTable type="delete" :disabled="row.deviceCount > 0" @click="remove(row)" />
+          </template>
+        </ElTableColumn>
+      </ArtListTable>
     </ElCard>
     <ElDialog
       v-model="visible"
@@ -89,6 +90,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import { TABLE_TIME_WIDTH, actionColumnWidth } from '@/utils/table/columnLayout'
   import { uiText } from '@/locales/labels'
   import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
   import { apiServerRequest } from '@/api/auth'
@@ -97,12 +99,7 @@
   import type { DeviceTag } from '../shared/device-store'
   defineOptions({ name: 'DeviceGroup' })
   const tags = ref<DeviceTag[]>([])
-  const keyword = ref(''),
-    search = ref('')
-  const resetSearch = () => {
-    keyword.value = ''
-    search.value = ''
-  }
+  const search = ref('')
   const loading = ref(false),
     failed = ref(false),
     saving = ref(false),

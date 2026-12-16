@@ -43,17 +43,23 @@
       <ElFormItem :label="uiText('发布说明')"
         ><ElInput v-model="note" :placeholder="uiText('例如：为某学校定制校服形象与欢迎设定')"
       /></ElFormItem>
-      <ElFormItem
-        ><ElButton
-          type="primary"
+    </ElForm>
+    <ArtListTable
+      :loading="refreshing"
+      @refresh="refreshVersions"
+      :data="records"
+      :empty-text="uiText('尚未发布，保存草稿不会开放给客户端')"
+    >
+      <template #left>
+        <ElButton
+          v-ripple
           :disabled="!guide || !note.trim() || (scope === 'schools' && !schoolIds.length)"
           @click="publish"
           :loading="publishing"
           >{{ uiText('发布当前草稿') }}</ElButton
-        ><span>{{ uiText('全部学校包含后续新增学校；学校专属版本保持优先。') }}</span></ElFormItem
-      >
-    </ElForm>
-    <ElTable :data="records" :empty-text="uiText('尚未发布，保存草稿不会开放给客户端')">
+        >
+        <span>{{ uiText('全部学校包含后续新增学校；学校专属版本保持优先。') }}</span>
+      </template>
       <ElTableColumn :label="uiText('版本')" width="90"
         ><template #default="{ row }">V{{ row.version }}</template></ElTableColumn
       >
@@ -71,22 +77,28 @@
               : uiText('旧版 · 仅本地')
         }}</template>
       </ElTableColumn>
-      <ElTableColumn prop="note" :label="uiText('发布说明')" /><ElTableColumn
-        prop="at"
-        :label="uiText('时间')"
-      />
-      <ElTableColumn :label="uiText('操作')" width="170"
-        ><template #default="{ row }"
-          ><ElButton link @click="view(row)">{{ uiText('查看版本') }}</ElButton
-          ><ElTag v-if="sceneState.withdrawnGuideReleases.includes(row.id)" type="info">{{
-            uiText('已撤回')
-          }}</ElTag
-          ><ElButton v-else link type="danger" @click="withdraw(row)">{{
-            uiText('撤回')
-          }}</ElButton></template
-        ></ElTableColumn
+      <ElTableColumn prop="note" :label="uiText('发布说明')" min-width="120" />
+      <ElTableColumn prop="at" :label="uiText('时间')" :width="TABLE_TIME_WIDTH">
+        <template #default="{ row }">{{ formatDateTime(row.at) }}</template>
+      </ElTableColumn>
+      <ElTableColumn
+        :label="uiText('操作')"
+        :width="actionColumnWidth(2)"
+        column-key="operation"
+        fixed="right"
       >
-    </ElTable>
+        <template #default="{ row }">
+          <ArtButtonTable type="view" :label="uiText('查看版本')" @click="view(row)" />
+          <ArtButtonTable
+            v-if="sceneState.withdrawnGuideReleases.includes(row.id)"
+            type="withdraw"
+            disabled
+            :label="uiText('已撤回')"
+          />
+          <ArtButtonTable v-else type="withdraw" @click="withdraw(row)" />
+        </template>
+      </ElTableColumn>
+    </ArtListTable>
     <ElDialog
       v-model="snapshotOpen"
       :title="uiText('数字人发布版本 · 只读')"
@@ -97,11 +109,14 @@
   </ElCard>
 </template>
 <script setup lang="ts">
+  import { TABLE_TIME_WIDTH, actionColumnWidth } from '@/utils/table/columnLayout'
   import { uiText } from '@/locales/labels'
   import { computed, ref, onMounted, watch } from 'vue'
+  import { formatDateTime } from '@/utils/date'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import {
     sceneState,
+    loadGuideManagement,
     publishGuide,
     guideConfigurationIssues,
     guideUsageScope,
@@ -109,6 +124,8 @@
   } from './scene-store'
   import { schools, loadSchoolOptions } from '../../school/shared/school-data'
   import { publishRuntimeGuide, withdrawRuntimeGuide } from './guide-runtime-publication'
+  import { useUserStore } from '@/store/modules/user'
+  const userStore = useUserStore()
   const props = defineProps<{ guideId: string }>()
   const publishing = ref(false)
   const publicDescription = ref('')
@@ -137,6 +154,19 @@
     },
     { immediate: true }
   )
+  const refreshing = ref(false)
+  async function refreshVersions() {
+    if (publishing.value || refreshing.value) return
+    refreshing.value = true
+    try {
+      const { userId, schoolId } = userStore.info
+      await loadGuideManagement([userId, schoolId ?? 0].join('/'), true)
+    } catch {
+      ElMessage.error(uiText('刷新数据失败，请重试'))
+    } finally {
+      refreshing.value = false
+    }
+  }
   async function loadSchools() {
     loading.value = true
     error.value = ''

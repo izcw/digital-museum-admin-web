@@ -9,14 +9,9 @@
       @search="loadMenus"
     />
     <ElCard class="art-table-card">
-      <ArtTableHeader
-        v-model:columns="columnChecks"
-        :loading="loading"
-        :show-zebra="false"
-        @refresh="loadMenus"
-      >
+      <ArtTableHeader v-model:columns="columnChecks" :loading="loading" @refresh="loadMenus">
         <template #left>
-          <ElButton v-ripple type="primary" @click="handleAdd()">{{ uiText('新增菜单') }}</ElButton>
+          <ElButton v-ripple @click="handleAdd()">{{ uiText('新增菜单') }}</ElButton>
           <ElButton v-ripple @click="toggleExpand">{{
             isExpanded ? uiText('收起全部') : uiText('展开全部')
           }}</ElButton>
@@ -28,7 +23,6 @@
         :loading="loading"
         :columns="columns"
         :data="tableData"
-        :stripe="false"
         :tree-props="{ children: 'children' }"
         :default-expand-all="false"
       />
@@ -44,6 +38,7 @@
 </template>
 
 <script setup lang="ts">
+  import { TABLE_TIME_WIDTH, actionColumnWidth } from '@/utils/table/columnLayout'
   import { uiText } from '@/locales/labels'
   import {
     fetchCreateMenu,
@@ -124,16 +119,16 @@
     {
       prop: 'updateTime',
       label: uiText('更新时间'),
-      width: 180,
+      width: TABLE_TIME_WIDTH,
       formatter: (row) => formatDateTime(row.updateTime)
     },
     {
       prop: 'operation',
       label: uiText('操作'),
-      width: 190,
-      align: 'right',
+      width: actionColumnWidth(3),
+      fixed: 'right',
       formatter: (row) =>
-        h('div', { style: 'text-align:right' }, [
+        h('div', { class: 'flex items-center' }, [
           row.menuType !== 'button'
             ? h(ArtButtonTable, {
                 type: 'add',

@@ -153,7 +153,7 @@ $popup-menu-radius: 6px;
         .menu-icon {
           .art-svg-icon {
             // 选中菜单图标颜色
-            color: var(--theme-color) !important;
+            color: var(--menu-selected-icon, var(--theme-color)) !important;
           }
         }
       }
@@ -173,9 +173,17 @@ $popup-menu-radius: 6px;
 
   // ---------------------- Dark theme menu ----------------------
   .el-menu-dark {
+    --menu-selected-icon: #fff;
+
     @include theme-menu-base;
-    @include menu-active(#fff, #27282d, #fff);
-    @include menu-hover(#0f1015);
+    @include menu-active(#fff, rgb(255 255 255 / 14%), #fff);
+    @include menu-hover(rgb(255 255 255 / 8%));
+
+    // 只让侧栏内部的菜单透出底色，折叠时的浮层仍有独立背景。
+    &,
+    .el-menu {
+      background-color: transparent;
+    }
 
     .el-sub-menu__icon-arrow {
       color: var(--art-gray-400);
@@ -255,7 +263,7 @@ $popup-menu-radius: 6px;
     .el-menu-item.is-active {
       span,
       .menu-icon .art-svg-icon {
-        color: var(--theme-color) !important;
+        color: var(--menu-selected-icon, var(--theme-color)) !important;
       }
     }
 

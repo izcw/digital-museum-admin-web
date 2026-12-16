@@ -1,3 +1,4 @@
+import { TABLE_TIME_WIDTH } from '@/utils/table/columnLayout'
 import { uiText } from '@/locales/labels'
 import { h } from 'vue'
 import { ElButton, ElMessageBox } from 'element-plus'
@@ -112,13 +113,13 @@ export function modelColumns<T extends ModelTableRow>(options: ModelColumns<T>):
     {
       prop: 'createdAt',
       label: uiText('创建时间'),
-      width: 170,
+      width: TABLE_TIME_WIDTH,
       formatter: (r) => formatDateTime(r.createdAt)
     },
     {
       prop: 'updatedAt',
       label: uiText('更新时间'),
-      width: 170,
+      width: TABLE_TIME_WIDTH,
       formatter: (r) => formatDateTime(r.updatedAt)
     },
     connectionStatusColumn<T>(options.connection)

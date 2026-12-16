@@ -46,10 +46,10 @@
 </template>
 
 <script setup lang="ts">
+  import { TABLE_TIME_WIDTH, actionColumnWidth } from '@/utils/table/columnLayout'
+  import ArtButtonTable from '@/components/core/forms/art-button-table/index.vue'
   import { uiText } from '@/locales/labels'
   import { ElMessage, ElMessageBox, ElTag } from 'element-plus'
-  import type { ButtonMoreItem } from '@/components/core/forms/art-button-more/index.vue'
-  import ArtButtonMore from '@/components/core/forms/art-button-more/index.vue'
   import { fetchDeleteRole, fetchGetRoleList } from '@/api/system-manage'
   import { useTable } from '@/hooks/core/useTable'
   import { formatDateTime } from '@/utils/date'
@@ -70,7 +70,7 @@
     enabled: undefined,
     daterange: undefined
   })
-  const showSearchBar = ref(false)
+  const showSearchBar = ref(true)
   const dialogVisible = ref(false)
   const permissionDialog = ref(false)
   const currentRoleData = ref<RoleListItem | undefined>()
@@ -126,41 +126,43 @@
         },
         {
           prop: 'createTime',
-          label: uiText('创建日期'),
-          width: 180,
+          label: uiText('创建时间'),
+          width: TABLE_TIME_WIDTH,
           sortable: true,
           formatter: (row: RoleListItem) => formatDateTime(row.createTime)
         },
         {
           prop: 'updateTime',
-          label: uiText('更新日期'),
-          width: 180,
+          label: uiText('更新时间'),
+          width: TABLE_TIME_WIDTH,
           sortable: true,
           formatter: (row: RoleListItem) => formatDateTime(row.updateTime)
         },
         {
           prop: 'operation',
           label: uiText('操作'),
-          width: 80,
+          width: actionColumnWidth(3),
           fixed: 'right',
           formatter: (row: RoleListItem) =>
-            h(ArtButtonMore, {
-              list: [
-                { key: 'permission', label: uiText('菜单权限'), icon: 'ri:user-3-line' },
-                { key: 'edit', label: uiText('编辑角色'), icon: 'ri:edit-2-line' },
-                ...(!row.builtIn
-                  ? [
-                      {
-                        key: 'delete',
-                        label: uiText('删除角色'),
-                        icon: 'ri:delete-bin-4-line',
-                        color: '#f56c6c'
-                      }
-                    ]
-                  : [])
-              ],
-              onClick: (item: ButtonMoreItem) => buttonMoreClick(item, row)
-            })
+            h('div', { class: 'flex items-center' }, [
+              h(ArtButtonTable, {
+                icon: 'ri:shield-keyhole-line',
+                label: uiText('菜单权限'),
+                onClick: () => showPermissions(row)
+              }),
+              h(ArtButtonTable, {
+                type: 'edit',
+                label: uiText('编辑角色'),
+                onClick: () => showDialog('edit', row)
+              }),
+              !row.builtIn
+                ? h(ArtButtonTable, {
+                    type: 'delete',
+                    label: uiText('删除角色'),
+                    onClick: () => deleteRole(row)
+                  })
+                : null
+            ])
         }
       ]
     }
@@ -177,15 +179,9 @@
     replaceSearchParams({ ...filters, startTime, endTime })
     getData()
   }
-  const buttonMoreClick = (item: ButtonMoreItem, row: RoleListItem) => {
-    if (item.key === 'permission') {
-      currentRoleData.value = row
-      permissionDialog.value = true
-    } else if (item.key === 'edit') {
-      showDialog('edit', row)
-    } else if (item.key === 'delete') {
-      deleteRole(row)
-    }
+  const showPermissions = (row: RoleListItem) => {
+    currentRoleData.value = row
+    permissionDialog.value = true
   }
   const deleteRole = async (row: RoleListItem) => {
     try {
