@@ -1,21 +1,15 @@
 <template>
   <main>
-    <GuideDetail v-if="route.name === 'AiDigitalDetail' && !legacyCreate" @edit="editGuide" />
+    <GuideDetail v-if="route.name === 'AiDigitalDetail' && !legacyCreate" />
     <GuideGallery
       v-else
       :rows="guideRows"
-      @add="editor = {}"
-      @edit="editGuide"
+      @add="creating = true"
       @publish="publishingId = $event"
       @remove="removeGuide"
       @reorder="reorderGuides"
     />
-    <GuideIdentityDialog
-      v-if="editor"
-      :guide-id="editor.id"
-      @created="showCreatedGuide"
-      @closed="closeEditor"
-    />
+    <GuideIdentityDialog v-if="creating" @created="showCreatedGuide" @closed="closeEditor" />
     <ElDialog
       :model-value="!!publishingId"
       :title="uiText('发布与版本')"
@@ -80,28 +74,24 @@
       }
     })
   )
-  // 兼容收藏的 /new 入口，正常新增和修改不离开当前列表。
+  // 兼容收藏的 /new 入口，新增从列表弹窗打开。
   const legacyCreate = computed(() => route.name === 'AiDigitalDetail' && route.params.id === 'new')
-  const editor = ref<{ id?: string } | undefined>(legacyCreate.value ? {} : undefined)
-
-  function editGuide(id: string) {
-    editor.value = { id }
-  }
+  const creating = ref(legacyCreate.value)
 
   function closeEditor() {
-    editor.value = undefined
+    creating.value = false
     if (legacyCreate.value) void router.replace({ name: 'AiDigitalList' })
   }
 
   function showCreatedGuide(id: string) {
-    editor.value = undefined
+    creating.value = false
     const detail = { name: 'AiDigitalDetail', params: { id } }
     if (legacyCreate.value) void router.replace(detail)
     else void router.push(detail)
   }
 
   onDeactivated(() => {
-    editor.value = undefined
+    creating.value = false
   })
 
   function reorderGuides(ids: string[]) {

@@ -171,6 +171,7 @@
   import { useListPagination } from '@/hooks/core/useListPagination'
   import { uiText } from '@/locales/labels'
   import { computed, ref, watch } from 'vue'
+  import { useRouter } from 'vue-router'
   import { VueDraggable } from 'vue-draggable-plus'
   import { useMediaQuery } from '@vueuse/core'
   import { useUserStore } from '@/store/modules/user'
@@ -183,6 +184,7 @@
   } from '../../../shared/scene-store'
   import { Delete, EditPen, MoreFilled, Promotion, User } from '@element-plus/icons-vue'
 
+  const router = useRouter()
   const userStore = useUserStore()
   const refreshing = ref(false)
   async function refreshGuides() {
@@ -219,7 +221,6 @@
   const props = defineProps<{ rows: GuideCard[] }>()
   const emit = defineEmits<{
     add: []
-    edit: [id: string]
     publish: [id: string]
     remove: [id: string]
     reorder: [ids: string[]]
@@ -265,7 +266,7 @@
     } else if (command === 'publish') {
       emit('publish', id)
     } else if (command === 'appearance') {
-      emit('edit', id)
+      void router.push({ name: 'AiDigitalDetail', params: { id }, query: { section: command } })
     }
   }
   function clearFilters() {

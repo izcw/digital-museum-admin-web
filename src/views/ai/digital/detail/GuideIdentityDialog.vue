@@ -1,10 +1,10 @@
 <template>
   <ArtEditorDialog
     v-model="visible"
-    :title="guideId ? uiText('编辑数字人') : uiText('新增数字人')"
+    :title="uiText('新增数字人')"
     :saving="saving"
-    :disabled="loading || !!loadingSlot || unavailable"
-    :save-text="guideId ? uiText('保存') : uiText('创建数字人')"
+    :disabled="!!loadingSlot"
+    :save-text="uiText('创建数字人')"
     :is-dirty="isDirty"
     @save="save"
     @closed="emit('closed')"
@@ -55,13 +55,13 @@
         >
       </ElFormItem>
       <ElFormItem class="photo-field" :label="uiText('形象照片')">
-        <div v-loading="loading" class="photo-grid">
+        <div class="photo-grid">
           <GuidePhotoCard
             v-for="slot in photoSlots"
             :key="slot.key"
             :label="slot.label"
             :src="photos[slot.key]"
-            :disabled="!!loadingSlot || loading || saving || unavailable"
+            :disabled="!!loadingSlot || saving"
             :loading="loadingSlot === slot.key"
             @select="selectPhoto(slot.key, $event)"
           />
@@ -73,20 +73,17 @@
 </template>
 
 <script setup lang="ts">
-  import { defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
+  import { defineAsyncComponent, onBeforeUnmount, ref } from 'vue'
   import { ElMessage } from 'element-plus'
   import ArtEditorDialog from '@/components/business/ArtEditorDialog.vue'
   import { uiText } from '@/locales/labels'
   import { createGuideId } from './guide-uuid'
+  import { guidePhotoPreview } from './guide-photo'
   import GuidePhotoCard from './GuidePhotoCard.vue'
-  import {
-    readDraftMotionPhotos,
-    syncMotionMaterials
-  } from '../../shared/guide-runtime-publication'
+  import { syncMotionMaterials } from '../../shared/guide-runtime-publication'
   import defaultAvatar from '@/assets/images/avatar/avatar1.webp'
   import {
     sceneState,
-    guideGender,
     guideGenderOptions,
     storageStatus,
     waitForGuideSave,
@@ -96,16 +93,10 @@
   const MarkdownEditor = defineAsyncComponent(
     () => import('../../knowledge/components/MarkdownEditor.vue')
   )
-  const props = defineProps<{ guideId?: string }>()
   const emit = defineEmits<{ created: [id: string]; closed: [] }>()
   const visible = ref(true)
-  const guide = sceneState.identities.find((item) => item.id === props.guideId)
-  const id = props.guideId || createGuideId()
-  const initial = {
-    name: guide?.name ?? '',
-    role: guide?.role ?? '',
-    gender: guide ? guideGender(guide) : ('男' as GuideGender)
-  }
+  const id = createGuideId()
+  const initial = { name: '', role: '', gender: '男' as GuideGender }
   const name = ref(initial.name)
   const role = ref(initial.role)
   const gender = ref<GuideGender>(initial.gender)
@@ -118,44 +109,14 @@
     { key: 'faceCloseup', label: uiText('脸部特写') }
   ] as const
   type PhotoKey = (typeof photoSlots)[number]['key']
-  const photos = ref<Partial<Record<PhotoKey, string>>>({
-    avatar: guide?.avatar,
-    threeView: guide?.threeView,
-    faceCloseup: guide?.faceCloseup
-  })
+  const photos = ref<Partial<Record<PhotoKey, string>>>({})
   const files: Partial<Record<PhotoKey, File>> = {}
   const photoError = ref('')
   const loadingSlot = ref<PhotoKey>()
-  const loading = ref(!!props.guideId)
   const saving = ref(false)
-  const unavailable = ref(false)
   let active = true
   onBeforeUnmount(() => {
     active = false
-  })
-
-  onMounted(async () => {
-    if (!props.guideId) return
-    try {
-      if (!guide) {
-        unavailable.value = true
-        photoError.value = uiText('此数字人不存在或已删除')
-        return
-      }
-      const saved = await readDraftMotionPhotos(id)
-      if (saved && active) {
-        photos.value = {
-          avatar: saved.avatar || guide.avatar,
-          threeView: saved.threeView,
-          faceCloseup: saved.faceCloseup
-        }
-      }
-    } catch {
-      unavailable.value = true
-      photoError.value = uiText('照片尚未同步，请检查网络和登录状态后重新打开形象页')
-    } finally {
-      loading.value = false
-    }
   })
 
   function isDirty() {
@@ -173,33 +134,21 @@
     const input = event.target as HTMLInputElement
     const file = input.files?.[0]
     input.value = ''
-    if (!file || loadingSlot.value || saving.value || loading.value) return
+    if (!file || loadingSlot.value || saving.value) return
     photoError.value = ''
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
       photoError.value = uiText('请选择 PNG、JPG 或 WebP 图片')
       return
     }
     loadingSlot.value = key
-    const url = URL.createObjectURL(file)
     try {
-      const image = new Image()
-      image.src = url
-      await image.decode()
+      const src = await guidePhotoPreview(file)
       if (!active) return
-      const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight))
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
-      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
-      const context = canvas.getContext('2d')
-      if (!context) throw new Error('Canvas unavailable')
-      context.drawImage(image, 0, 0, canvas.width, canvas.height)
-      const src = canvas.toDataURL('image/webp', 0.88)
       files[key] = file
       photos.value[key] = src
     } catch {
       photoError.value = uiText('照片未保存，请检查图片、网络和登录状态后重试')
     } finally {
-      URL.revokeObjectURL(url)
       loadingSlot.value = undefined
     }
   }
@@ -210,8 +159,7 @@
   }
 
   async function save() {
-    if (saving.value || loading.value || loadingSlot.value || unavailable.value || !visible.value)
-      return
+    if (saving.value || loadingSlot.value || !visible.value) return
     roleEditor.value?.flush()
     name.value = name.value.trim()
     nameError.value = !name.value
@@ -221,29 +169,23 @@
         : ''
     roleError.value = role.value.trim() ? '' : uiText('请输入角色设定')
     if (nameError.value || roleError.value) return
-    if (guide && !isDirty()) {
-      visible.value = false
-      return
-    }
 
     saving.value = true
     photoError.value = ''
     try {
-      if (!guide || name.value !== initial.name || Object.keys(files).length > 0) {
-        const saved = await syncMotionMaterials(
-          {
-            ...photos.value,
-            id,
-            name: name.value,
-            avatar: photos.value.avatar || defaultAvatar
-          },
-          files
-        )
-        photos.value = {
-          avatar: saved.avatar || photos.value.avatar,
-          threeView: saved.threeView,
-          faceCloseup: saved.faceCloseup
-        }
+      const saved = await syncMotionMaterials(
+        {
+          ...photos.value,
+          id,
+          name: name.value,
+          avatar: photos.value.avatar || defaultAvatar
+        },
+        files
+      )
+      photos.value = {
+        avatar: saved.avatar || photos.value.avatar,
+        threeView: saved.threeView,
+        faceCloseup: saved.faceCloseup
       }
       if (!active) return
       const fields = {
@@ -253,32 +195,26 @@
         role: role.value,
         gender: gender.value
       }
-      const previous = guide && { ...guide }
-      if (guide) {
-        Object.assign(guide, fields)
-      } else {
-        sceneState.identities.push({
-          ...fields,
-          id,
-          enabled: true,
-          voice: '温暖自然',
-          rate: 1,
-          full: '',
-          half: '',
-          sprite: ''
-        })
-      }
+      sceneState.identities.push({
+        ...fields,
+        id,
+        enabled: true,
+        voice: '温暖自然',
+        rate: 1,
+        full: '',
+        half: '',
+        sprite: ''
+      })
       await waitForGuideSave()
       if (storageStatus.failed) {
-        if (guide) Object.assign(guide, previous)
-        else sceneState.identities = sceneState.identities.filter((item) => item.id !== id)
+        sceneState.identities = sceneState.identities.filter((item) => item.id !== id)
         photoError.value = uiText('数字人未保存到服务端')
         return
       }
       if (!active) return
-      ElMessage.success(guide ? uiText('{0}已更新', uiText('数字人')) : uiText('数字人已创建'))
+      ElMessage.success(uiText('数字人已创建'))
       visible.value = false
-      if (!guide) emit('created', id)
+      emit('created', id)
     } catch {
       photoError.value = uiText('照片未保存，请检查网络和登录状态后重试')
     } finally {

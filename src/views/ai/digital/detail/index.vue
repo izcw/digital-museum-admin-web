@@ -26,7 +26,7 @@
           <section class="info">
             <h2>{{ section.label }}</h2>
             <template v-if="section.key === 'appearance'">
-              <GuideIdentityFields :key="guide.id" :guide="guide" @edit="emit('edit', guide.id)" />
+              <GuideIdentityFields :key="guide.id" :guide-id="guide.id" />
               <GuideMouthTraining :key="guide.id" :guide-id="guide.id" />
             </template>
             <GuideVoicePreview
@@ -137,7 +137,6 @@
   import GuideDebugPanel from './GuideDebugPanel.vue'
   import GuideUsageSettings from './GuideUsageSettings.vue'
 
-  const emit = defineEmits<{ edit: [id: string] }>()
   const route = useRoute()
   const sections = [
     { key: 'appearance', label: uiText('形象') },
