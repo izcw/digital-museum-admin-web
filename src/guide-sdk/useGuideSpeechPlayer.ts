@@ -65,7 +65,7 @@ export function useGuideSpeechPlayer(
     meterContext = undefined
   }
   function watchOutput(el: HTMLAudioElement) {
-    if (!mouth || !measuring || meterContext) return
+    if (!mouth || meterContext) return
     const source = el as HTMLAudioElement & { captureStream?: () => MediaStream }
     if (!source.captureStream) return
     try {
@@ -83,7 +83,7 @@ export function useGuideSpeechPlayer(
         let power = 0
         for (const v of values) power += v * v
         outputRms = Math.sqrt(power / values.length)
-        if (!voiceMeasured && !el.paused && outputRms >= 0.005) {
+        if (measuring && !voiceMeasured && !el.paused && outputRms >= 0.005) {
           voiceMeasured = true
           report({ voiceOnset: elapsed() })
         }
@@ -320,7 +320,7 @@ export function useGuideSpeechPlayer(
     }
     if (!alignment?.text) {
       spoken.value = undefined
-      if (mouth || (stream && measuring)) animation = requestAnimationFrame(updateHighlight)
+      if (mouth || stream) animation = requestAnimationFrame(updateHighlight)
       return
     }
     if (
@@ -480,7 +480,9 @@ export function useGuideSpeechPlayer(
         alignments[segment].text = text
       alignments[segment].blob = clip
       mouth?.append(clip, segment)
-      nextOffset = nextOffset === undefined || !text ? undefined : nextOffset + text.length
+      const segmentText = alignments[segment].text
+      nextOffset =
+        nextOffset === undefined || !segmentText ? undefined : nextOffset + segmentText.length
       clips.push(URL.createObjectURL(clip))
     }
     if (stream && bytes.size) {

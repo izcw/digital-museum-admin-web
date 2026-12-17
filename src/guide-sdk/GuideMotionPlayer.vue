@@ -203,4 +203,32 @@
   .guide-decoder[data-current='true'] {
     opacity: 1;
   }
+  /* Restore trimmed action frames to the original full-body canvas. */
+  .guide-motion-player {
+    container-type: size;
+  }
+
+  .guide-motion-player > video[src$='/actions/preview/a-yang-idle-01.webm'],
+  .guide-motion-player > video[src$='/actions/preview/compact/a-yang-idle-01.webm'] {
+    --action-pixel: min(100cqw / 1080, 100cqh / 1920);
+
+    inset: auto;
+    bottom: calc(92 * var(--action-pixel));
+    left: calc(50% - 256 * var(--action-pixel));
+    width: calc(496 * var(--action-pixel));
+    height: calc(1680 * var(--action-pixel));
+    object-fit: contain;
+  }
+
+  .guide-motion-player > video[src$='/actions/preview/a-yang-explain-01.webm'] {
+    --action-pixel: min(100cqw / 720, 100cqh / 1280);
+
+    inset: auto;
+    bottom: calc(60 * var(--action-pixel));
+    left: calc(50% - 200 * var(--action-pixel));
+    width: calc(384 * var(--action-pixel));
+    height: calc(1120 * var(--action-pixel));
+    object-fit: contain;
+  }
+
 </style>

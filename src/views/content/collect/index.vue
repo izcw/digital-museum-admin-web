@@ -1020,6 +1020,8 @@
   .collection-card {
     overflow: hidden;
     border: 0;
+    border: 1px solid var(--el-border-color-light);
+    border-radius: 22px;
 
     :deep(.el-card__body) {
       padding: 0;

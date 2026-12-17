@@ -5,6 +5,7 @@
   import TranscriptPanel from '@kiosk/features/digital-human/TranscriptPanel.vue'
   import VoiceControl from '@kiosk/features/digital-human/VoiceControl.vue'
   import { answerGesture } from './answer-gesture'
+  import { guidePageVersion } from './version'
   import GuideMotionPlayer from './GuideMotionPlayer.vue'
   import {
     citedAnswer,
@@ -27,6 +28,10 @@
       keyPoints?: (string | { text: string; color: string })[]
       speechLanguage?: string
       recordedReplay?: boolean
+      replaySource?: string
+      replayNextSource?: string | null
+      replaying?: boolean
+      actionsOnly?: boolean
       replayReady?: boolean
       spoken?: SpokenRange
       textIntervalMs?: number
@@ -62,6 +67,7 @@
     replay: [selection?: { start: number; end: number }]
     compose: [text: string]
     outputChange: [boolean]
+    current: [video: HTMLVideoElement | undefined]
   }>()
   // The iframe receives fresh snapshots as text streams; only rebind decoders when media change.
   const motionKey = computed(() => {
@@ -71,7 +77,8 @@
       (!guide.video && !Object.values(guide.motion || {}).some((group) => group?.length))
     )
       return ''
-    return JSON.stringify([guide.id || guide.name, guide.video, guide.motion])
+    // Preserve both decoders across layout and playlist changes. The player watches clips.
+    return guide.id || guide.name || 'anonymous'
   })
 
   // Appending a new span leaves already visible text nodes and their highlights/selection intact.
@@ -227,7 +234,11 @@
 </script>
 
 <template>
-  <section class="digital-human-stage" :aria-label="tr('数字人展示区域')">
+  <section
+    class="digital-human-stage"
+    :data-guide-version="guidePageVersion"
+    :aria-label="tr('数字人展示区域')"
+  >
     <TranscriptPanel
       v-if="question || rendered.length"
       :key="turnId || question"
@@ -250,7 +261,21 @@
         :key="motionKey"
         :guide="guide"
         v-bind="motionState"
-      />
+        :replay-source="replaySource"
+        :replay-next-source="replayNextSource"
+        :buffer-loops="guide.id === 'zhi-jin' && (speaking || replaying)"
+        :class="{ 'is-replaying': replaying }"
+        @current="emit('current', $event)"
+      >
+        <template #unavailable>
+          <p class="guide-empty" role="status">
+            {{ tr('动作视频加载失败，请在「动作」中检查视频') }}
+          </p>
+        </template>
+      </GuideMotionPlayer>
+      <p v-else-if="actionsOnly" class="guide-empty" role="status">
+        {{ tr('请先在「动作」中添加视频') }}
+      </p>
       <img
         v-else-if="guide?.avatar"
         class="selected-portrait"

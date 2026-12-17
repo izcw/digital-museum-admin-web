@@ -12,77 +12,45 @@
     />
     <div v-if="previewStatus !== 'ready'" class="preview-status" role="status">
       {{
-        previewStatus === 'failed' ? uiText('一体机预览加载失败') : uiText('正在加载一体机预览…')
+        previewStatus === 'failed'
+          ? rendererError || uiText('一体机预览加载失败')
+          : uiText('正在加载一体机预览…')
       }}
       <ElButton v-if="previewStatus === 'failed'" @click="loadPreview">{{
         uiText('重新加载预览')
       }}</ElButton>
     </div>
-    <aside
-      v-if="guideId === 'zhi-jin' && previewStatus === 'ready' && hasActions"
-      ref="lipControls"
-      class="lip-controls"
-      aria-label="OpenLipSync"
-    >
-      <div class="lip-toolbar">
-        <span class="lip-title" :data-state="driverState" :title="driverHint">
-          OpenLipSync
-          <b v-if="rendererVersion || driverVersion">v{{ rendererVersion || driverVersion }}</b>
-        </span>
-        <select
-          v-if="motion?.speaking?.length && motion?.idle?.length"
-          v-model="speechMotion"
-          :aria-label="uiText('播报动作')"
-        >
-          <option value="auto">{{ uiText('自动动作') }}</option>
-          <option value="speaking">{{ uiText('抬手讲解') }}</option>
-          <option value="idle">{{ uiText('自然站立') }}</option>
-        </select>
-        <select v-model="lipQuality" :aria-label="uiText('口型合成方案')">
-          <option value="basic">{{ uiText('唇部形变') }}</option>
-          <option value="balanced">{{ uiText('素材融合') }}</option>
-          <option value="detail">{{ uiText('精细渲染') }}</option>
-        </select>
-        <button type="button" :aria-pressed="inspectMouth" @click="inspectMouth = !inspectMouth">
-          {{ uiText('嘴部对比') }}
-        </button>
-      </div>
-      <dl class="lip-rates">
-        <div :title="uiText('每秒成功绘制的合成画面数')">
-          <dt>{{ uiText('绘制 FPS') }}</dt>
-          <dd data-rate="render">{{ rates.render }}</dd>
-        </div>
-        <div :title="uiText('每秒绘制的不同口型采样帧数')">
-          <dt>{{ uiText('口型采样 FPS') }}</dt>
-          <dd data-rate="sample">{{ rates.sample }}</dd>
-        </div>
-        <div :title="uiText('从发起问答或重播到首次可见开口，包含等待时间')">
-          <dt>{{ uiText('首次开口') }}</dt>
-          <dd data-rate="first">{{ rates.first }}</dd>
-        </div>
-      </dl>
-      <small
-        v-if="driverVersion && rendererVersion && driverVersion !== rendererVersion"
-        role="status"
-        >{{
-          uiText('渲染器 v{0} 与服务端驱动 v{1} 版本不一致', rendererVersion, driverVersion)
-        }}</small
-      >
-      <small v-if="mouthError || rendererError || driverState === 'fallback'" role="status">{{
-        uiText('口型提示 · {0}', uiText(rendererError || mouthError) || driverHint)
-      }}</small>
-    </aside>
     <GuideInteractionSettings
       edit-narration
       :visit-version="visitVersion"
       ref="settingsPanel"
       :state="settings"
-      :style="{
-        '--debug-scale': panelScale,
-        '--debug-height': available.height.value / panelScale + 'px'
-      }"
       @action="settingsAction"
     >
+      <template #rendering>
+        <GuideLipSettings
+          v-if="guideId === 'zhi-jin' && previewStatus === 'ready' && hasActions"
+          v-model:motion="speechMotion"
+          v-model:quality="lipQuality"
+          v-model:inspect="inspectMouth"
+          :ui-text="uiText"
+          :driver-state="driverState"
+          :driver-hint="driverHint"
+          :version="rendererVersion || driverVersion"
+          :has-choices="!!(motion?.speaking?.length && motion?.idle?.length)"
+        >
+          <small
+            v-if="driverVersion && rendererVersion && driverVersion !== rendererVersion"
+            role="status"
+            >{{
+              uiText('渲染器 v{0} 与服务端驱动 v{1} 版本不一致', rendererVersion, driverVersion)
+            }}</small
+          >
+          <small v-if="mouthError || rendererError || driverState === 'fallback'" role="status">{{
+            uiText('口型提示 · {0}', uiText(rendererError || mouthError) || driverHint)
+          }}</small>
+        </GuideLipSettings>
+      </template>
       <div v-if="(liveNotice && capture) || diagnostic" class="turn-status">
         <small v-if="liveNotice && capture">{{ liveNotice }}</small>
         <details v-if="diagnostic" class="diagnostic">
@@ -137,13 +105,14 @@
 
 <script setup lang="ts">
   import { uiText } from '@/locales/labels'
-  import { useResizeObserver } from '@vueuse/core'
   import { apiServerRequest } from '@/api/auth'
   import { cachedDebugSpeechUrl } from '@/api/guide-debug'
   import { useAyangMouth } from './use-ayang-mouth'
   import { debugVisitScope } from './debug-visit-directory'
   import { noteCaption, type LiveTurnClock } from '@/guide-sdk/turnTimeline'
   import DebugTurnDetail from './DebugTurnDetail.vue'
+  import { defaultLipQuality, guidePageProtocol, guidePageVersion } from '@/guide-sdk/version'
+  import GuideLipSettings from '@/guide-sdk/GuideLipSettings.vue'
   import GuideInteractionSettings from '@/guide-sdk/GuideInteractionSettings.vue'
   import type { GuideSettingsAction, GuideSettingsState } from '@/guide-sdk/settings'
   import { sendGuideFeedback } from '@/api/guide-debug'
@@ -165,18 +134,9 @@
   import { openDebugAsr } from './debug-live-asr'
 
   const props = defineProps<{ guideId: string }>()
-  const lipQuality = ref<'basic' | 'balanced' | 'detail'>('balanced')
+  const lipQuality = ref<'basic' | 'balanced' | 'detail'>(defaultLipQuality)
   const rendererError = ref('')
   const rendererVersion = ref('')
-  const emptyRates = () => ({ render: '—', sample: '—', first: '—' })
-  const rates = ref(emptyRates())
-  const fps = (n: number) => (Number.isFinite(n) && n >= 0 ? n.toFixed(1) : '—')
-  const openingTime = (ms: number) =>
-    !Number.isFinite(ms) || ms < 0
-      ? '—'
-      : ms < 1000
-        ? Math.round(ms) + ' ms'
-        : (ms / 1000).toFixed(2) + ' s'
   const inspectMouth = ref(false)
   const comparisonLabels = computed(() => [
     uiText('原动作'),
@@ -184,15 +144,6 @@
     uiText('口型同帧对比')
   ])
   const frame = ref<HTMLIFrameElement>()
-  const lipControls = ref<HTMLElement>()
-  const comparisonBottom = ref(128)
-  useResizeObserver([lipControls, frame], () => {
-    if (!lipControls.value || !frame.value) return
-    comparisonBottom.value =
-      Math.ceil(
-        frame.value.getBoundingClientRect().bottom - lipControls.value.getBoundingClientRect().top
-      ) + 8
-  })
   const {
     animation: mouth,
     error: mouthError,
@@ -239,6 +190,7 @@
     sessionId,
     resumeCode,
     noteMouth,
+    noteLipSnapshot,
     liveMetrics,
     recordingClock,
     speechStartedAt,
@@ -278,20 +230,6 @@
   const settingsPanel = ref<InstanceType<typeof GuideInteractionSettings>>()
   const controls = computed<HTMLDetailsElement | undefined>(() => settingsPanel.value?.$el)
   const available = useElementSize(stage)
-  const panel = useElementSize(controls, undefined, { box: 'border-box' })
-  const questionCard = useElementSize(
-    computed(() => controls.value?.querySelector<HTMLElement>('.question-settings')),
-    undefined,
-    { box: 'border-box' }
-  )
-  const panelScale = computed(() => {
-    const { width, height } = available
-    if (!width.value || !height.value) return 1
-    // The stage content box already excludes the equal top and bottom insets.
-    const sideBySide = width.value <= 840
-    const minimumHeight = 80 + questionCard.height.value + (sideBySide ? 0 : 200)
-    return Math.min(1, width.value / (panel.width.value || 1), height.value / minimumHeight)
-  })
   const mode = ref<DebugMode>('voice')
   const guide = computed(() => sceneState.identities.find((item) => item.id === props.guideId))
   const config = computed(() => guideConfiguration(props.guideId))
@@ -766,7 +704,8 @@
     await resumeVisitor(code)
     clearDrafts()
   }
-  const previewUrl = import.meta.env.BASE_URL + 'client-preview/index.html?driver=openlipsync-3'
+  const previewUrl =
+    import.meta.env.BASE_URL + 'client-preview/index.html?version=' + guidePageVersion
   const previewStatus = ref<'loading' | 'ready' | 'failed'>('loading'),
     attempt = ref(0)
   let readyTimer: number | undefined
@@ -802,7 +741,6 @@
   let disposed = false
   let inactive = false
   function loadPreview() {
-    rates.value = emptyRates()
     rendererVersion.value = ''
     rendererError.value = ''
     previewStatus.value = 'loading'
@@ -840,7 +778,7 @@
         lipQuality: lipQuality.value,
         inspectMouth: inspectMouth.value,
         comparisonLabels: comparisonLabels.value,
-        comparisonBottom: comparisonBottom.value,
+        comparisonBottom: 16,
         guide: {
           id: guide.value.id,
           name: guide.value.name,
@@ -856,7 +794,16 @@
       return
     if (event.data?.type === 'museum-openlipsync-meter') {
       const { renderFps, sampleFps, firstMs } = event.data
-      rates.value = { render: fps(renderFps), sample: fps(sampleFps), first: openingTime(firstMs) }
+      noteLipSnapshot(event.data.turnId, event.data.startedAt, {
+        lipRendererVersion: rendererVersion.value || undefined,
+        lipDriverVersion: driverVersion.value || undefined,
+        lipMotion: speechMotion.value,
+        lipQuality: lipQuality.value,
+        lipCompare: inspectMouth.value ? 'on' : 'off',
+        lipRenderFps: Number.isFinite(renderFps) ? Number(renderFps.toFixed(1)) : undefined,
+        lipSampleFps: Number.isFinite(sampleFps) ? Number(sampleFps.toFixed(1)) : undefined,
+        lipFirstMs: Number.isFinite(firstMs) ? firstMs : undefined
+      })
       return
     }
     if (event.data?.type === 'museum-openlipsync-status') {
@@ -870,6 +817,11 @@
     }
     if (event.data?.type === 'museum-guide-preview-ready') {
       clearTimeout(readyTimer)
+      if (event.data.protocol !== guidePageProtocol || event.data.version !== guidePageVersion) {
+        previewStatus.value = 'failed'
+        rendererError.value = uiText('数字人页面版本不一致，请刷新页面')
+        return
+      }
       previewStatus.value = 'ready'
       syncPreview()
       if (props.guideId === 'zhi-jin') syncMouth()
@@ -943,7 +895,6 @@
       lipQuality,
       inspectMouth,
       comparisonLabels,
-      comparisonBottom,
       motion
     ],
     syncPreview
@@ -1114,159 +1065,6 @@
 
     .mode-panel[open] > summary {
       padding-bottom: 6px;
-    }
-  }
-</style>
-
-<style scoped>
-  .lip-controls {
-    position: absolute;
-    bottom: var(--panel-inset);
-    left: var(--panel-inset);
-    z-index: 2;
-    max-width: calc(100% - 2 * var(--panel-inset));
-    font:
-      500 clamp(11px, 1.06cqw, 14px) / 1.4 system-ui,
-      sans-serif;
-    color: var(--el-text-color-primary, #203046);
-    background: var(--el-bg-color, #fff);
-    border: 1px solid var(--el-border-color-lighter, #dfe7ed);
-    border-radius: 12px;
-    box-shadow: 0 6px 20px #273c581a;
-  }
-
-  .lip-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    align-items: center;
-    padding: 6px;
-  }
-
-  .lip-title {
-    padding-inline: 6px;
-    font-weight: 650;
-    letter-spacing: -0.025em;
-  }
-
-  .lip-title b {
-    font:
-      600 0.93em/1.4 ui-monospace,
-      monospace;
-    color: var(--el-color-primary, #3070cc);
-    letter-spacing: normal;
-  }
-
-  .lip-rates {
-    display: grid;
-    grid-template-columns: 1fr 1.24fr 1fr;
-    padding: 7px 0;
-    margin: 0 10px;
-    border-top: 1px solid var(--el-border-color-lighter, #dfe7ed);
-  }
-
-  .lip-rates div {
-    padding-inline: clamp(4px, 1.1cqw, 14px);
-  }
-
-  .lip-rates div:first-child {
-    padding-inline-start: 2px;
-  }
-
-  .lip-rates div + div {
-    border-inline-start: 1px solid var(--el-border-color-lighter, #dfe7ed);
-  }
-
-  .lip-rates dt {
-    font-size: 0.93em;
-    color: var(--el-text-color-regular, #53637a);
-  }
-
-  .lip-rates dd {
-    margin: 2px 0 0;
-    font:
-      650 1.04em/1.3 ui-monospace,
-      monospace;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .lip-rates [data-rate='first'] {
-    color: var(--el-color-primary, #3070cc);
-  }
-
-  .lip-title::before {
-    display: inline-block;
-    width: 7px;
-    height: 7px;
-    margin-inline-end: 6px;
-    vertical-align: 0.12em;
-    content: '';
-    background: var(--el-text-color-placeholder, #adb5c2);
-    border-radius: 50%;
-  }
-
-  .lip-title[data-state='ready']::before {
-    background: var(--el-color-success, #2a996e);
-  }
-
-  .lip-title[data-state='fallback']::before {
-    background: var(--el-color-warning, #c98627);
-  }
-
-  .lip-controls :is(select, button) {
-    height: 30px;
-    padding: 0 6px;
-    font: inherit;
-    color: inherit;
-    cursor: pointer;
-    background: var(--el-fill-color-light, #f3f6f9);
-    border: 1px solid transparent;
-    border-radius: 7px;
-  }
-
-  .lip-controls button[aria-pressed='true'],
-  .lip-controls :is(button, select):hover {
-    color: var(--el-color-primary, #3070cc);
-    background: var(--el-color-primary-light-9, #ebf4ff);
-    border-color: var(--el-color-primary-light-7, #b8d6ff);
-  }
-
-  .lip-controls small {
-    display: block;
-    max-width: 24em;
-    padding: 0 10px 8px;
-    font-size: 12px;
-    color: var(--el-color-warning-dark-2, #a76411);
-  }
-
-  @container kiosk-stage (max-width: 960px) {
-    .lip-toolbar {
-      gap: 3px;
-    }
-
-    .lip-title {
-      padding-inline: 3px;
-    }
-  }
-
-  @container kiosk-stage (max-width: 560px) {
-    .lip-title {
-      flex-basis: 100%;
-    }
-
-    .lip-rates {
-      padding-block: 4px;
-      margin-inline: 6px;
-    }
-
-    .lip-toolbar {
-      gap: 3px;
-      padding: 3px;
-    }
-
-    .lip-controls :is(select, button) {
-      height: 24px;
-      padding: 0 2px;
     }
   }
 </style>

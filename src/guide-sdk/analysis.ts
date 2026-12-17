@@ -16,7 +16,18 @@ export interface ClockRange {
   end?: number
   segments?: ClockRange[]
 }
-export interface TurnAnalytics {
+export interface LipPlaybackSnapshot {
+  lipRendererVersion?: string
+  lipDriverVersion?: string
+  lipQuality?: 'basic' | 'balanced' | 'detail'
+  lipMotion?: 'auto' | 'speaking' | 'idle'
+  lipCompare?: 'on' | 'off'
+  lipRenderFps?: number
+  lipSampleFps?: number
+  lipFirstMs?: number
+}
+
+export interface TurnAnalytics extends LipPlaybackSnapshot {
   [key: `playSegment${number}${'Start' | 'End'}Ms`]: number | undefined
   inputReviewEndMs?: number
   openingCandidateMs?: number

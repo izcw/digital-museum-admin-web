@@ -1,7 +1,14 @@
 import { apiServerRequest } from './auth'
-import { createGuideSpeechSequence, guideSpeechAccept } from '@/guide-sdk/speech-sequence'
+import { guideRequest, submitGuideTurn } from '@/guide-sdk/conversation'
 import type { TurnTrace } from './conversation-records'
-import type { LipPacket } from './guide-lip-sync'
+import type { LipPlaybackSnapshot } from '@/guide-sdk/analysis'
+import {
+  guideEvents,
+  normalizeTurn,
+  readSpeechStream,
+  type SpeechStreamListener
+} from './guide-speech-stream'
+export type { SpeechStreamListener } from './guide-speech-stream'
 
 export type DebugMode = 'voice' | 'text' | 'narration' | 'upload'
 
@@ -71,121 +78,15 @@ export function cachedDebugSpeechUrl(id: string) {
   return new URL(apiServerRequest.getUri({ url: turnUrl(id) + '/speech' }), document.baseURI).href
 }
 
-export interface SpeechStreamListener {
-  onLipSync?(segment: number, packet: LipPacket): void
-  onMotionPlan?(cues: NonNullable<TurnTrace['motionPlan']>): void
-  onText?(text: string, question?: string): void
-  onTurn(turn: DebugTurn): void
-  onAudio(clip: Blob, text?: string, packet?: boolean): void
-  onAudioReset(): void
-}
-function normalizeTurn(turn: DebugTurn): DebugTurn {
-  return { ...turn, speechError: turn.trace?.analytics?.speechError ?? turn.speechError }
-}
-
-// A line may span many network chunks, especially for WAV. Join once per complete event.
-async function readSpeechStream(
-  response: Response,
-  id: string,
-  listener: SpeechStreamListener
-): Promise<DebugTurn> {
-  if (!response.body) throw new Error('播报连接没有返回内容。')
-  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
-  const fragments: string[] = []
-  let size = 0
-  const sequence = createGuideSpeechSequence(id)
-  let terminal: DebugTurn | undefined
-  function dispatch(line: string) {
-    if (!line.trim()) return
-    const event = JSON.parse(line)
-    if (terminal) throw new Error('播报结束后收到多余数据。')
-    if (event.type === 'error') throw new Error(event.message || '本轮播报中断。')
-    if (event.type === 'openlipsync') {
-      if (
-        event.turnId === id &&
-        Number.isInteger(event.segment) &&
-        event.segment >= 0 &&
-        event.segment < 3 &&
-        event.packet &&
-        typeof event.packet === 'object'
-      )
-        listener.onLipSync?.(event.segment, event.packet)
-      return
-    }
-    if (event.type === 'motion-plan') {
-      if (event.turnId === id && Array.isArray(event.cues)) listener.onMotionPlan?.(event.cues)
-      return
-    }
-    if (event.type === 'text') {
-      sequence.text(event.turnId, event.text)
-      listener.onText?.(event.text, typeof event.question === 'string' ? event.question : undefined)
-      return
-    }
-    if (event.type === 'audio-reset') {
-      sequence.reset(event.turnId)
-      listener.onAudioReset()
-      return
-    }
-    if (event.type === 'turn' || event.type === 'done') {
-      if (event.turn?.turnId !== id) throw new Error('播报返回的问答记录不匹配。')
-      if (event.type === 'done') terminal = normalizeTurn(event.turn)
-      else {
-        sequence.turn(event.turn.status)
-        listener.onTurn(normalizeTurn(event.turn))
-      }
-      return
-    }
-    const packet = event.type === 'opening-packet'
-    const text = packet ? sequence.packet(event) : sequence.audio(event)
-    const data = atob(event.audio)
-    const bytes = new Uint8Array(data.length)
-    for (let i = 0; i < data.length; i++) bytes[i] = data.charCodeAt(i)
-    listener.onAudio(new Blob([bytes], { type: event.mime }), text, packet)
-  }
-  try {
-    for (;;) {
-      const { value, done } = await reader.read()
-      if (done) break
-      const pieces = value.split('\n')
-      for (let i = 0; i < pieces.length; i++) {
-        size += pieces[i].length
-        if (size > 24 * 1024 * 1024) throw new Error('单段播报数据超过大小限制。')
-        if (pieces[i]) fragments.push(pieces[i])
-        if (i < pieces.length - 1) {
-          dispatch(fragments.join(''))
-          fragments.length = 0
-          size = 0
-        }
-      }
-    }
-    if (fragments.length) dispatch(fragments.join(''))
-    if (!terminal) throw new Error('播报连接中断，可以从本轮记录重试。')
-    return terminal
-  } finally {
-    await reader.cancel().catch(() => {})
-    reader.releaseLock()
-  }
-}
-
 async function requestStream(
   path: string,
   payload: FormData | object,
   signal: AbortSignal,
   lipSync: boolean
 ) {
-  const multipart = payload instanceof FormData
   const response = await fetch(apiServerRequest.getUri({ url: path }), {
-    method: 'POST',
-    credentials: 'include',
-    headers: {
-      Accept:
-        guideSpeechAccept +
-        '; gesture-plan=1; gesture-groups=1; gesture-direction=1' +
-        (lipSync ? '; openlipsync=1' : ''),
-      ...(!multipart && { 'Content-Type': 'application/json' })
-    },
-    body: multipart ? payload : JSON.stringify(payload),
-    signal: AbortSignal.any([signal, AbortSignal.timeout(300000)])
+    ...guideRequest(payload, lipSync, signal),
+    credentials: 'include'
   })
   if (!response.ok) {
     const error = await response.json().catch(() => null)
@@ -204,18 +105,14 @@ export async function submitDebugTurn(
   listener: SpeechStreamListener,
   asrAudio?: File
 ) {
-  let payload: FormData | { request: DebugRequest } = { request }
-  const encoded = JSON.stringify(request)
-  if (audio || new Blob([encoded]).size > 80 * 1024) {
-    payload = new FormData()
-    payload.set('request', encoded)
-    if (audio) payload.set('audio', audio, audio.name)
-    if (asrAudio) payload.set('asrAudio', asrAudio, asrAudio.name)
-  }
-  const response = await requestStream('/ai-debug/turns', payload, signal, !!listener.onLipSync)
-  if (response.headers.get('content-type')?.includes('application/x-ndjson'))
-    return { turn: await readSpeechStream(response, request.turnId, listener), streamed: true }
-  return { turn: normalizeTurn(await response.json()), streamed: false }
+  const { turn, streamed } = await submitGuideTurn(
+    request,
+    audio,
+    asrAudio,
+    (payload) => requestStream('/ai-debug/turns', payload, signal, !!listener.onLipSync),
+    guideEvents(listener)
+  )
+  return { turn: normalizeTurn(turn), streamed }
 }
 export async function readDebugSession(id: string, signal?: AbortSignal) {
   const { data } = await apiServerRequest.get<{ turns: DebugTurn[] }>(
@@ -254,7 +151,7 @@ export async function readDebugSpeech(
 }
 export function reportDebugPlayback(
   id: string,
-  metrics: {
+  metrics: LipPlaybackSnapshot & {
     firstAnswerText?: number
     readyMs?: number
     firstAudioPacket?: number

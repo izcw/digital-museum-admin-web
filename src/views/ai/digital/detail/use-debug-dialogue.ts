@@ -14,6 +14,7 @@ import {
   type SpeechAccess
 } from '@/api/guide-debug'
 import type { TurnAnalytics } from '@/api/conversation-records'
+import type { LipPlaybackSnapshot } from '@/guide-sdk/analysis'
 import { useDebugSpeechPlayer } from './use-debug-speech-player'
 import { codeForVisit, debugVisits, visitForCode } from './debug-visit-directory'
 
@@ -489,6 +490,20 @@ export function useDebugDialogue(
   })
   return {
     liveMetrics,
+    noteLipSnapshot(id: string, startedAt: number, snapshot: LipPlaybackSnapshot) {
+      // Only the first, live answer owns this record. Ignore late messages and replays.
+      if (!requestOrigin || id !== activeId || startedAt !== performance.timeOrigin + requestOrigin)
+        return
+      const added = Object.fromEntries(
+        Object.entries(snapshot).filter(
+          ([key, value]) =>
+            value !== undefined && playbackMetrics[key as keyof LipPlaybackSnapshot] === undefined
+        )
+      )
+      if (!Object.keys(added).length) return
+      Object.assign(playbackMetrics, added)
+      metric(added)
+    },
     noteMouth(
       key: 'mouthDriveStart' | 'mouthFrameReady' | 'voiceOnset' | 'mouthFirstOpen',
       at: number

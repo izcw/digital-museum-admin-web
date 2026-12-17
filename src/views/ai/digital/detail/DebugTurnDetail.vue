@@ -124,9 +124,7 @@
   .debug-turn-detail {
     min-width: 0;
     min-height: 0;
-    overflow: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
+    overflow: visible;
   }
 
   .debug-turn-detail :deep(.turn-context) {
@@ -147,7 +145,7 @@
 
   .debug-turn-detail :deep(.el-tabs__header) {
     position: sticky;
-    top: 0;
+    top: -10px;
     z-index: 4;
     background: var(--el-bg-color, #fff);
   }
@@ -157,8 +155,14 @@
     font-size: 13px;
   }
 
-  .debug-turn-detail :deep(.kpis) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .debug-turn-detail :deep(dl.kpis) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .debug-turn-detail :deep(.kpis > div) {
+    min-width: 0;
+    padding: 8px;
+    overflow-wrap: anywhere;
   }
 
   .debug-turn-detail :deep(.charts) {

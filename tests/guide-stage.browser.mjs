@@ -47,6 +47,12 @@ export async function verifyGuideStage(browser, origin) {
       window.stopSamplingText = () => observer.disconnect()
     })
     await sync()
+    const ready = await page.evaluate(() =>
+      window.events.find((e) => e.type === 'museum-guide-preview-ready')
+    )
+    assert.equal(ready.protocol, 1)
+    assert.match(ready.version, /^\d+\.\d+\.\d+$/)
+    await frame.locator('[data-guide-version="' + ready.version + '"]').waitFor()
     await frame
       .locator('.answer-rich-text__segment')
       .filter({ hasText: state.turn.reply })

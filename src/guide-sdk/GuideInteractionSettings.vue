@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import { computed, nextTick, onBeforeUnmount, reactive, ref, useId, watch } from 'vue'
+  import { guidePageVersion } from './version'
   import VoiceAvatar from './VoiceAvatar.vue'
   import GuideMicrophoneInput from './GuideMicrophoneInput.vue'
   import GuideTurnAnalysis from './GuideTurnAnalysis.vue'
@@ -133,12 +134,15 @@
   <details
     ref="panel"
     class="mode-panel"
-    :class="{ 'split-cards': !!$slots['turn-detail'] }"
     :open="initiallyOpen !== false"
   >
-    <summary class="panel-title"><strong>调试设置</strong></summary>
+    <summary class="panel-title">
+      <strong class="open-title">调试设置</strong><span class="closed-title">调试面板</span>
+      <small class="page-version">数字人 SDK v{{ guidePageVersion }}</small>
+    </summary>
     <div class="settings-body">
       <div class="question-settings">
+        <slot name="rendering" />
         <div class="reply-config">
           <div class="reply-row">
             <strong>回复语种</strong>
@@ -384,6 +388,15 @@
     cursor: pointer;
   }
 
+  .page-version {
+    margin-inline-start: auto;
+    font:
+      12px/1.4 system-ui,
+      sans-serif;
+    color: var(--panel-muted);
+    white-space: nowrap;
+  }
+
   .panel-title::-webkit-details-marker {
     display: none;
   }
@@ -421,79 +434,41 @@
     padding-top: 12px;
   }
 
-  .split-cards[open] {
+  .mode-panel[open] {
     display: flex;
     flex-direction: column;
-    width: 580px;
-    height: var(--debug-height);
-    background: var(--panel-fill);
-    transform: scale(var(--debug-scale, 1));
+    height: var(--debug-height, calc(100% - 2 * var(--panel-inset, 14px)));
   }
 
-  .split-cards .question-settings,
-  .split-cards .session-analysis {
-    padding: 12px;
-    background: var(--panel-surface);
+  .mode-panel[open] > .panel-title {
+    flex: none;
+  }
+
+  .mode-panel[open]::details-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .mode-panel[open] .settings-body {
+    flex: 1;
+    min-height: 0;
+    gap: 12px;
+    grid-template-rows: minmax(0, 45fr) minmax(0, 55fr);
+  }
+
+  .question-settings,
+  .session-analysis {
+    padding: 10px;
     border: 1px solid var(--panel-line);
-    border-radius: 10px;
-  }
-
-  .split-cards[open]::details-content {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
+    border-radius: 12px;
+    background: var(--panel-surface);
     min-height: 0;
-  }
-
-  .split-cards .settings-body {
-    flex: 1;
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: 10px;
-    align-content: stretch;
-    min-height: 0;
-  }
-
-  .split-cards .question-settings {
-    box-sizing: border-box;
-    gap: 14px;
-    align-self: start;
-    height: 416px;
-    padding: 16px;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
-  }
-
-  .split-cards .reply-config {
-    padding: 10px 12px;
-    background: var(--panel-fill);
-    border-radius: 8px;
-  }
-
-  .split-cards .languages {
-    background: var(--panel-surface);
-  }
-
-  .split-cards .turn-buttons:empty {
-    display: none;
-  }
-
-  .split-cards .session-analysis {
-    grid-template-rows: minmax(0, 1fr);
-    align-content: stretch;
-    min-height: 0;
-  }
-
-  @container kiosk-stage (max-width: 840px) {
-    .mode-panel.split-cards[open] {
-      width: 840px;
-      max-width: none;
-    }
-
-    .split-cards .settings-body {
-      grid-template-rows: minmax(0, 1fr);
-      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-    }
+    grid-auto-rows: max-content;
   }
 
   .settings-body strong {
@@ -783,29 +758,28 @@
     outline-offset: 2px;
   }
 
-  /* Use the width of short landscape previews before scaling their text down. */
-  @container kiosk-stage (max-width: 840px) {
-    .mode-panel[open]:has(.turn-analysis[open] .timings) {
-      width: 584px;
-      max-width: none;
-    }
-
-    .mode-panel:has(.turn-analysis[open] .timings) .settings-body {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      align-items: start;
-    }
-
-    .mode-switch button {
-      font-size: 13px;
-    }
-
-    .session-analysis :deep(.key-metrics > div) {
-      grid-template-columns: 1fr;
-      gap: 2px;
-    }
-
-    .session-analysis :deep(.key-metrics dd) {
-      justify-self: start;
-    }
+  .mode-panel:not([open]) {
+    right: 0;
+    top: 5%;
+    padding: 12px 20px 12px 9px;
+    background: transparent;
+    border: 1.5px solid #111;
+    border-right: none;
+    border-radius: 18px 0 0 18px;
+    box-shadow: none;
+  }
+  .mode-panel:not([open]) > summary {
+    writing-mode: vertical-rl;
+    letter-spacing: 0.35em;
+    padding: 12px 8px 7px;
+    color: #111;
+    border: 1.5px solid;
+    border-radius: 10px;
+  }
+  .mode-panel:not([open]) > summary::after,
+  .mode-panel[open] .closed-title,
+  .mode-panel:not([open]) .open-title,
+  .mode-panel:not([open]) .page-version {
+    display: none;
   }
 </style>

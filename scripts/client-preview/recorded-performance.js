@@ -118,6 +118,7 @@ export function useRecordedPerformance(
         session: 'live-' + run,
         startedAt: data.startedAt,
         sampleMs: data.value.timeMs,
+        rms: data.value.rms,
         segment: data.value.segment
       }
     }
@@ -209,7 +210,8 @@ export function useRecordedPerformance(
         if (end > words[first].t) return [words[first].t, Math.min(end, buffer.duration)]
       }
       let interval = selection ? bounds() : [0, buffer.duration]
-      if (!words.length || (selection && !interval)) {
+      const complete = words.some(row => row.v && row.v.end === indexed.at(-1)?.end)
+      if (!complete || (selection && !interval)) {
         const spans = measureVoicing(pcm, buffer.sampleRate)
         words = []
         let previous
@@ -236,6 +238,7 @@ export function useRecordedPerformance(
         const { url: endpoint, language } = recovery()
         try {
           tracks = []
+          if (!endpoint) throw Error('未提供回播口型接口')
           await requestSpeechTrack(
             endpoint,
             samples,

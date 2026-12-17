@@ -50,7 +50,7 @@
 
 // 登录左栏和登录后的深色侧边栏共享同一个渐变。
 .art-portal-background {
-  background-image: linear-gradient(163.85deg, var(--portal-gradient-start, #000), #2f2114);
+  background-image: linear-gradient(163.85deg, var(--portal-gradient-start, #1b042b), #2f2114);
 
   &.is-teacher {
     --portal-gradient-start: #770f5c;

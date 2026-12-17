@@ -1,6 +1,6 @@
 import { parseTrack, type Track } from 'openlipsync-browser'
 
-const base = new URL('../digital-human/openlipsync/', location.href)
+const base = new URL(import.meta.env.MODE === 'kiosk' ? './digital-human/openlipsync/' : '../digital-human/openlipsync/', location.href)
 export const materials = new URL('profile.json', base)
 
 interface Registration {
@@ -35,6 +35,13 @@ export function registrations(signal: AbortSignal, mediaBase: string) {
   const cache = new Map<string, Promise<Registration>>()
   async function load(src: string): Promise<Registration> {
     const url = new URL(src, location.href)
+    if (url.protocol === 'museum-asset:' && url.host === 'guides') {
+      if (/^\/[a-f0-9]{64}$/.test(url.pathname)) {
+        const raw = await json(new URL(url.pathname.slice(1) + '.json', base), signal)
+        return {width:raw.width, height:raw.height, motion:parseTrack(raw)}
+      }
+      throw Error('未标定的动作视频')
+    }
     const asset = url.pathname.match(/\/guide-runtime\/assets\/([a-f0-9]{64})$/)
     if (asset) {
       const endpoint = new URL(

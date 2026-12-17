@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { build } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import guidePackage from '../guide-package.cjs'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const kiosk = resolve(root, '../../../../Client/src/renderer')
@@ -55,7 +56,11 @@ const sdk = resolve(
   'dist/sdk/openlipsync.js'
 )
 if (!existsSync(kiosk) || !existsSync(sdk) || !readFileSync(sdk, 'utf8').includes('locateMouth')) {
-  if (!existsSync(resolve(output, 'index.html'))) {
+  if (
+    !existsSync(resolve(output, 'connect.mjs')) ||
+    !existsSync(resolve(output, 'index.html')) ||
+    !readFileSync(resolve(output, 'index.html'), 'utf8').includes(guidePackage.digest)
+  ) {
     throw new Error('缺少数字人舞台。请在完整工作区先构建 OpenLipSync，再构建管理端。')
   }
   console.log('使用随管理端发布的数字人舞台和 OpenLipSync。')
@@ -66,7 +71,16 @@ await build({
   base: './',
   configFile: false,
   publicDir: false,
-  plugins: [vue()],
+  plugins: [
+    vue(),
+    {
+      name: 'guide-package',
+      transformIndexHtml: () => [
+        { tag: 'meta', attrs: { name: 'guide-page-version', content: guidePackage.version } },
+        { tag: 'meta', attrs: { name: 'guide-page-digest', content: guidePackage.digest } }
+      ]
+    }
+  ],
   resolve: {
     alias: {
       '@kiosk': kiosk,
@@ -80,5 +94,17 @@ await build({
     emptyOutDir: true,
     assetsInlineLimit: 0,
     rollupOptions: { output: { manualChunks: { openlipsync: [sdk] } } }
+  }
+})
+
+await build({
+  root,
+  configFile: false,
+  publicDir: false,
+  define: { 'process.env.NODE_ENV': JSON.stringify('production') },
+  build: {
+    outDir: output,
+    emptyOutDir: false,
+    lib: { entry: resolve(root, 'connect.js'), formats: ['es'], fileName: () => 'connect.mjs' }
   }
 })

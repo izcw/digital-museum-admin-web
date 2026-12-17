@@ -28,6 +28,7 @@
     "node_modules",
     "dist",
     "**/*.js",
+    "src/guide-sdk/page.ts",
     "src/guide-sdk/GuideConversationStage.vue",
     "src/guide-sdk/GuideMotionPlayer.vue",
     "src/guide-sdk/stage-conversation.ts"

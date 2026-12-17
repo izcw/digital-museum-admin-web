@@ -1,10 +1,16 @@
 <script setup>
+  import { guideActionUrl } from '../../src/guide-sdk/action-layout'
   import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
   import { useRecordedPerformance } from './recorded-performance'
   import MouthOverlay from './MouthOverlay.vue'
-  import GuideConversationStage from '@guide-sdk/GuideConversationStage.vue'
-  import GuideMotionPlayer from '@guide-sdk/GuideMotionPlayer.vue'
+  import {
+    DigitalHumanPage,
+    guidePageVersion,
+    guidePageProtocol,
+    defaultLipQuality
+  } from '@guide-sdk/page'
 
+  const device = new URLSearchParams(location.search).get('device') === '1'
   const mediaBase = ref(location.origin + '/')
   function mediaUrl(path) {
     return new URL(path.slice(1), mediaBase.value).href
@@ -12,29 +18,8 @@
   const audio = ref('')
   const guide = shallowRef(null)
   const compactIdle = ref(false)
-  // Server uploads retain the SHA-256 of the exact clips used to build the mouth tracks.
-  const registeredActions = new Map([
-    ['3e96dc56330f25d18756e7665fbfe792a3be0c16a292f070f700bb9c3e0e66ea', 'a-yang-idle-01'],
-    ['66914f05ab465bf5ccac8d0c3049003557aa60fa4ddb6823de002d12c29ed9a1', 'a-yang-explain-01']
-  ])
-  function actionUrl(src) {
-    if (typeof src !== 'string') return src
-    const hash = src.match(/\/guide-runtime\/assets\/([a-f0-9]{64})(?:[?#].*)?$/)?.[1]
-    if (registeredActions.has(hash))
-      src = new URL(
-        '../digital-human/actions/' + registeredActions.get(hash) + '.webm',
-        location.href
-      ).href
-    return src.replace(
-      /(\/digital-human\/actions\/)(?:preview\/(?:compact\/)?)?(a-yang-(?:idle|explain)-01)\.(?:webm|mp4)$/,
-      (_, dir, name) =>
-        dir +
-        'preview/' +
-        (name === 'a-yang-idle-01' && compactIdle.value ? 'compact/' : '') +
-        name +
-        '.webm'
-    )
-  }
+  const previewBase = new URL('../digital-human/actions/preview/', location.href)
+  const actionUrl = src => guideActionUrl(src, previewBase, compactIdle.value)
   const stageGuide = computed(() => {
     const g = guide.value
     if (!g) return
@@ -60,7 +45,7 @@
   const recording = ref(false)
   const transcript = ref('')
   const speechMotion = ref('auto')
-  const lipQuality = ref('balanced')
+  const lipQuality = ref(defaultLipQuality)
   const inspectMouth = ref(false)
   const comparisonLabels = shallowRef()
   const spoken = shallowRef()
@@ -70,7 +55,10 @@
     spoken,
     notice,
     () => action('replay-start', { turnId: turn.value?.turnId }),
-    () => ({ url: mediaUrl('/ai-debug/guides/zhi-jin/mouth/render'), language: locale.value }),
+    () => ({
+      url: device ? null : mediaUrl('/ai-debug/guides/zhi-jin/mouth/render'),
+      language: locale.value
+    }),
     actionUrl
   )
   const { replaySource, replayNextSource, playing: replaying } = performanceReplay
@@ -175,7 +163,7 @@
     if (!replaying.value) spoken.value = data.spoken
     locale.value = data.replyLocale
     speechMotion.value = data.speechMotion || 'auto'
-    lipQuality.value = data.lipQuality || 'balanced'
+    lipQuality.value = data.lipQuality || defaultLipQuality
     inspectMouth.value = data.inspectMouth === true
     comparisonLabels.value = data.comparisonLabels
     if (Number.isFinite(data.comparisonBottom))
@@ -195,7 +183,14 @@
     resize()
     addEventListener('resize', resize)
     addEventListener('message', receive)
-    parent.postMessage({ type: 'museum-guide-preview-ready' }, location.origin)
+    parent.postMessage(
+      {
+        type: 'museum-guide-preview-ready',
+        version: guidePageVersion,
+        protocol: guidePageProtocol
+      },
+      location.origin
+    )
   })
   onBeforeUnmount(() => {
     performanceReplay.stop()
@@ -207,9 +202,14 @@
 </script>
 <template>
   <main class="screen" :style="canvasStyle">
-    <GuideConversationStage
+    <DigitalHumanPage
       v-if="guide"
       :guide="stageGuide"
+      actions-only
+      :replay-source="replaySource"
+      :replay-next-source="replayNextSource"
+      :replaying="replaying"
+      @current="performanceReplay.setVideo"
       :turn-id="turn?.turnId"
       :guide-name="turn?.guideName"
       :question="turn?.question"
@@ -240,29 +240,10 @@
       "
       @cancel="action('cancel')"
     >
-      <template #figure="motionState">
-        <GuideMotionPlayer
-          v-if="stageGuide.video"
-          :key="stageGuide.id"
-          v-bind="motionState"
-          :guide="stageGuide"
-          :replay-source="replaySource"
-          :replay-next-source="replayNextSource"
-          :buffer-loops="guide.id === 'zhi-jin' && (phase === 'playing' || replaying)"
-          :class="{ 'is-replaying': replaying }"
-          @current="performanceReplay.setVideo"
-        >
-          <template #unavailable>
-            <p class="action-notice" role="status">动作视频加载失败，请在「动作」中检查视频</p>
-          </template>
-        </GuideMotionPlayer>
-        <p v-else-if="guide.motion" class="action-notice" role="status">
-          请先在「动作」中添加视频
-        </p>
-      </template>
       <template v-if="guide.id === 'zhi-jin' && stageGuide.video" #mouth-overlay>
         <MouthOverlay
           :frame="mouth"
+          :device="device"
           :quality="lipQuality"
           :inspect="inspectMouth"
           :labels="comparisonLabels"
@@ -270,52 +251,14 @@
           :media-base="mediaBase"
         />
       </template>
-    </GuideConversationStage>
+    </DigitalHumanPage>
   </main>
 </template>
 <style scoped>
-  .screen :deep(.digital-human-stage),
-  .screen :deep(.guide-motion-player) {
-    container-type: size;
-  }
-
-  .screen :deep(video[src$='/actions/preview/a-yang-idle-01.webm']),
-  .screen :deep(video[src$='/actions/preview/compact/a-yang-idle-01.webm']) {
-    --pixel: min(100cqw / 1080, 100cqh / 1920);
-
-    inset: auto;
-    bottom: calc(92 * var(--pixel));
-    left: calc(50% - 256 * var(--pixel));
-    width: calc(496 * var(--pixel));
-    height: calc(1680 * var(--pixel));
-    object-fit: contain;
-  }
-
-  .screen :deep(video[src$='/actions/preview/a-yang-explain-01.webm']) {
-    --pixel: min(100cqw / 720, 100cqh / 1280);
-
-    inset: auto;
-    bottom: calc(60 * var(--pixel));
-    left: calc(50% - 200 * var(--pixel));
-    width: calc(384 * var(--pixel));
-    height: calc(1120 * var(--pixel));
-    object-fit: contain;
-  }
-
   /* In the 4K preview, a live backdrop blur rerasterizes the conversation panel on every action frame. */
   .screen :deep(.transcript-panel.glass-surface) {
     background-color: rgb(232 237 242 / 94%);
     backdrop-filter: none;
-  }
-
-  .action-notice {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    margin: 0;
-    font-size: 34px;
-    color: #4a555d;
   }
 
   .screen {

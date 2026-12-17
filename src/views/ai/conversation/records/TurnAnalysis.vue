@@ -6,6 +6,40 @@
         uiText('服务端处理 {0}', duration(record.trace?.totalMs))
       }}</span></header
     >
+    <template v-if="data.lipQuality || data.lipRendererVersion || data.lipDriverVersion">
+      <h4>OpenLipSync · {{ uiText('首次播报') }}</h4>
+      <dl class="kpis lip-kpis">
+        <div>
+          <dt>{{ uiText('引擎版本') }}</dt>
+          <dd>{{ data.lipRendererVersion || data.lipDriverVersion || '—' }}</dd>
+          <small v-if="data.lipDriverVersion && data.lipDriverVersion !== data.lipRendererVersion">
+            {{ uiText('服务端驱动') }} {{ data.lipDriverVersion }}
+          </small>
+        </div>
+        <div>
+          <dt>{{ uiText('播报动作') }}</dt>
+          <dd>{{ data.lipMotion ? uiText(motionNames[data.lipMotion]) : '—' }}</dd>
+        </div>
+        <div>
+          <dt>{{ uiText('口型合成方案') }}</dt>
+          <dd>{{ data.lipQuality ? uiText(qualityNames[data.lipQuality]) : '—' }}</dd>
+          <small v-if="data.lipCompare"
+            >{{ uiText('嘴部对比') }} ·
+            {{ uiText(data.lipCompare === 'on' ? '开启' : '关闭') }}</small
+          >
+        </div>
+        <div>
+          <dt>{{ uiText('绘制 FPS') }}</dt>
+          <dd>{{ data.lipRenderFps?.toFixed(1) ?? '—' }}</dd>
+          <small>{{ uiText('首个采样窗口') }}</small>
+        </div>
+        <div>
+          <dt>{{ uiText('口型采样 FPS') }}</dt>
+          <dd>{{ data.lipSampleFps?.toFixed(1) ?? '—' }}</dd>
+          <small>{{ uiText('首个采样窗口') }}</small>
+        </div>
+      </dl>
+    </template>
     <dl class="kpis">
       <div v-for="[key, label, description] in stages" :key="key" :title="uiText(description)">
         <dt>{{ uiText(label) }}</dt>
@@ -141,7 +175,12 @@
   } from './analytics'
   const props = defineProps<{ record: TurnDetailRecord; live?: LiveTurnClock }>()
   const timeline = computed(() => turnTimeline(props.record.trace))
-  const data = computed(() => turnAnalysis(props.record))
+  const motionNames = { auto: '自动动作', speaking: '抬手讲解', idle: '自然站立' }
+  const qualityNames = { basic: '唇部形变', balanced: '素材融合', detail: '精细渲染' }
+  const data = computed<ReturnType<typeof turnAnalysis>>(() => {
+    const metrics = turnAnalysis(props.record)
+    return { ...metrics, mouthFirstOpen: metrics.mouthFirstOpen ?? metrics.lipFirstMs }
+  })
   const breakdown = computed(() => usageBreakdown(data.value))
   const clock = (time?: number) =>
     time != null && Number.isFinite(time) && !Number.isNaN(new Date(time).valueOf())
@@ -324,8 +363,13 @@
   .kpis,
   .charts {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
+  }
+
+  .kpis.lip-kpis {
+    margin-bottom: 14px;
+    overflow-wrap: anywhere;
   }
 
   .kpis div {
@@ -336,12 +380,12 @@
 
   .kpis dd {
     margin-top: 5px;
-    font-size: 18px;
+    font-size: 16px;
     font-weight: 600;
   }
 
   .kpis small {
-    font-size: 11px;
+    font-size: 10px;
     color: var(--el-text-color-secondary);
     overflow-wrap: anywhere;
   }
@@ -426,8 +470,10 @@
   }
 
   @media (width <= 560px) {
-    .kpis {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+    .kpis div {
+      min-width: 0;
+      padding: 8px;
+      overflow-wrap: anywhere;
     }
 
     .charts {

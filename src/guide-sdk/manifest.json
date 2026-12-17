@@ -1,0 +1,31 @@
+{
+  "version": "1.0.4",
+  "sha256": {
+    "GuideConversationStage.vue": "77f01da84bfa7050cba5b0e9ba57789be6c6e2b9d10901b74d5b496ab383203c",
+    "GuideInteractionSettings.vue": "cc6d94a7ec3fc69615532c571c45f7e2e11bff8ed82152c1304d151465526f00",
+    "GuideLipSettings.vue": "4a07337c4e982dc10eede821d54cf70e452d3ba30d5fdfed5b724d2aaf488ae8",
+    "GuideMicrophoneInput.vue": "27f28c3cedd2106ef88752318d7b159cf52d3ba1ec39c0552db7073e3b042745",
+    "GuideMotionPlayer.vue": "da117b271761481584e3311e721c5447b98e129d3f65582d02ee291fb5ef1855",
+    "GuideTurnAnalysis.vue": "95dadbb181edaff5cb36014a8624a6f7a2b0f1c8a565374017ccf3dcfe64a864",
+    "GuideTurnTimeline.vue": "eb073b4040b26c562bbff69989860e19d070ed47fb987d38783f09c87514f7b8",
+    "GuideVisitControls.vue": "50cced6cd468702d35f50a026dcd6015ff6979afe5511fae2eb4c0e3583762dd",
+    "VoiceAvatar.vue": "3ffdd7c03e84610a76065a52203cc7ce20fb10a37bb6b84a2e59e2e27fc07a03",
+    "action-layout.ts": "821cb81a26949ec10910124e2fd1182018f874b60ac6564bbc7cacbb0f19ec68",
+    "analysis.ts": "622e9a6166c94d482c34bc81ee8b416c3862b6234fa925575fd0cebdc41b4518",
+    "answer-citations.ts": "a4bf0aed39eb6036a4e4d4e1f8bced2aa2e6cd2c9e61e85415bb160d73775a99",
+    "answer-gesture.ts": "91e2cb4940c087026c6f4d54e562ff8e186f8c505e3ed6f55fb62708a7bbf08d",
+    "conversation.ts": "f240a609c00ad045a3dad8742f700fd746cc9eb63e80e3f3ce2e5a186a0a7e0d",
+    "debug-pcm-worklet.js": "1a09f8d206658a22722bf02faa60945741e9d94d7e3a2fc88659664030c153ff",
+    "lip-audio.ts": "b8d160cefeee0594b3df7f7037207b69e94431fd8383cbe2dc3c1ad5c0e3e35d",
+    "page.ts": "277133f94c7698c2fd41659c4dce3eeede1bd4a6a09fc1074dab7b5a666c6ea8",
+    "recording.ts": "5cc8b5b8d5b7c7071567c74df52371793bc6f1db98243911fb5ac43a723383e9",
+    "settings.ts": "f6caf7a4d5f9cb453dec8f2dd22307b60dccb8b5684894a7d20243c9ca8f2a66",
+    "speech-readalong.ts": "b0320e82ab41c783c2aada96eaffd9bb8fd5cc036986ebd6e401f7e5a0a95535",
+    "speech-sequence.ts": "b81a024c6d9d26718d85630913ae86000d43703d4f27ee58bdb85f7e23b759ce",
+    "stage-conversation.ts": "3ec9713b7f02e4c9ba84d0971c39c8246f4620d002826c5ae0a8d0ae6aa5981d",
+    "turnTimeline.ts": "d7876cd5b9c057307c87dc2577c6dc94eb57ef514b8185768cd118d5c93c8738",
+    "useGuideMouth.ts": "539cf43e6fdbe2560b339e50ac81f0e565dfd18086458731beefb713e3e962d6",
+    "useGuideSpeechPlayer.ts": "1fd381108358e2742588c28087d0f37574fe3af252ca19e12c34384aa1fcd737",
+    "version.ts": "dbfda1f4d2b1684d8a13c31045ae010847e1d66dbbda281eb35db936cca7417b"
+  }
+}

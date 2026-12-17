@@ -9,13 +9,15 @@
     type Quality
   } from 'openlipsync-browser'
   import { materials, registrations } from './actor-registration'
+  import { estimatePose } from '../../src/guide-sdk/lip-audio'
   import { LipMeter, type MeterFrame } from './lip-meter'
 
   const props = defineProps<{
-    frame?: { input: Input; turnId?: string; run?: number } & MeterFrame
+    frame?: { rms?: number; input: Input; turnId?: string; run?: number } & MeterFrame
     quality: Quality
     inspect: boolean
     labels?: [string, string, string]
+    device?: boolean
     mediaBase: string
     guide: { video?: string; motion?: Record<string, string[]> }
   }>()
@@ -34,8 +36,10 @@
   let mediaTime: number | undefined
   let painted: number | undefined
   let message: string | undefined
+  let meterTurn: string | undefined
+  let meterStart = 0
   const meter = new LipMeter((values) => {
-    parent.postMessage({ type: 'museum-openlipsync-meter', ...values }, location.origin)
+    if (parent !== window) parent.postMessage({ type: 'museum-openlipsync-meter', turnId: meterTurn, startedAt: meterStart, ...values }, location.origin)
   })
   let visible = false
   let originalOpacity = ''
@@ -44,7 +48,8 @@
   function status(error = '') {
     if (message === error || signal.aborted) return
     message = error
-    parent.postMessage({ type: 'museum-openlipsync-status', error, engineVersion }, location.origin)
+    if (canvas.value) canvas.value.dataset.status = error || 'ready'
+    if (parent !== window) parent.postMessage({ type: 'museum-openlipsync-status', error, engineVersion }, location.origin)
   }
 
   function show(next: boolean) {
@@ -100,8 +105,10 @@
     canInspect.value = true
   }
 
+  let restSince: number | undefined
   function draw() {
     const frame = props.frame
+    if (!frame) restSince = undefined
     if (!frame) meter.pause(performance.timeOrigin + performance.now())
     if (
       !target ||
@@ -130,9 +137,17 @@
         compare(actor)
         return
       }
-      const submitted = player.draw({ ...frame.input, actor })
+      let submitted = player.draw({ ...frame.input, actor })
+      // 仅在持续有声且轨迹连续静止时补偿，短暂闭唇保持原样。
+      if (submitted && player.atRest && (frame.rms ?? 0) > 0.008) {
+        restSince ??= performance.now()
+        if (performance.now() - restSince >= 100)
+          submitted = player.draw({ actor, pose: estimatePose(frame.sampleMs, undefined, frame.rms) })
+      } else restSince = undefined
       show(submitted && !player.atRest)
       if (submitted) {
+        meterTurn = frame.session.startsWith('live-') ? frame.turnId : undefined
+        meterStart = frame.startedAt
         meter.draw(frame, performance.timeOrigin + performance.now(), visible && player.mouthOpen)
         if (!player.atRest) warmed.add(props.quality)
         status()
@@ -140,7 +155,7 @@
       }
       if (visible && player.mouthOpen && frame.run !== undefined && painted !== frame.run) {
         painted = frame.run
-        parent.postMessage(
+        if (parent !== window) parent.postMessage(
           {
             type: 'museum-mouth-painted',
             run: painted,
@@ -150,7 +165,8 @@
           location.origin
         )
       }
-    } catch {
+    } catch (err) {
+      if (!message) console.error('OpenLipSync 绘制', String(err))
       show(false)
       status('合成画面不可用，已保留人物原动作')
     }
@@ -206,7 +222,8 @@
         place()
         draw()
       })
-      .catch(() => {
+      .catch((err) => {
+        console.error('OpenLipSync 标定', String(err))
         if (target === current && source === src)
           status('当前动作没有可用的三维口型标定，请重新识别')
       })
@@ -220,6 +237,7 @@
   }
 
   async function loadPlayer(output: HTMLCanvasElement) {
+    if (props.device) return createOpenLipSync({ canvas: output, profile: materials, quality: props.quality })
     const url = new URL('ai-debug/guides/zhi-jin/mouth/profile', props.mediaBase)
     const custom = await fetch(url, {
       credentials: 'include',
@@ -277,7 +295,8 @@
       player = sdk
       player.setQuality(props.quality)
       draw()
-    } catch {
+    } catch (err) {
+      console.error('OpenLipSync 初始化', String(err))
       status('OpenLipSync 初始化失败，请检查 WebGL 和人物素材')
     }
   })

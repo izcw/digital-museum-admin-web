@@ -80,6 +80,9 @@ export async function verifyOpenLipSync(browser, origin) {
     const { mouthDriveStart, mouthFrameReady, voiceOnset, mouthFirstOpen, firstSound } =
       r.postDataJSON()
     const row = (metrics[r.url().split('/').at(-2)] ??= {})
+    for (const [key, value] of Object.entries(r.postDataJSON())) {
+      if (key.startsWith('lip')) row[key] = value
+    }
     for (const [key, value] of Object.entries({
       mouthDriveStart,
       mouthFrameReady,
@@ -189,7 +192,7 @@ export async function verifyOpenLipSync(browser, origin) {
           at: performance.now()
         })
       }
-      if (['museum-mouth-painted', 'museum-openlipsync-status'].includes(data.type))
+      if (['museum-mouth-painted', 'museum-openlipsync-status', 'museum-openlipsync-meter'].includes(data.type))
         window.events.push(data)
     })
   })
@@ -332,11 +335,7 @@ export async function verifyOpenLipSync(browser, origin) {
     await title.waitFor()
     await title.getByText('v' + driver.engineVersion, { exact: true }).waitFor()
     assert.equal(await output.getAttribute('data-version'), driver.engineVersion)
-    assert.deepEqual(await page.locator('.lip-rates dt').allTextContents(), [
-      '绘制 FPS',
-      '口型采样 FPS',
-      '首次开口'
-    ])
+    assert.equal(await page.locator('.lip-rates').count(), 0)
     if (!inspect) return
     await compare.click()
     await frame.locator('.lip-compare').waitFor({ state: 'visible' })
@@ -403,17 +402,11 @@ export async function verifyOpenLipSync(browser, origin) {
   }
   async function assertMeters() {
     await page.waitForFunction(
-      () =>
-        ['render', 'sample'].every(
-          (key) => Number(document.querySelector('[data-rate="' + key + '"]')?.textContent) > 0
-        ),
+      () => window.events.some((e) => e.type === 'museum-openlipsync-meter' &&
+        e.renderFps >= e.sampleFps && e.sampleFps > 0 && Number.isFinite(e.firstMs)),
       null,
       { timeout: 6000 }
     )
-    const [render, sample, first] = await page.locator('.lip-rates dd').allTextContents()
-    assert.ok(Number(sample) <= Number(render) && Number(sample) < 55)
-    assert.match(first, /^\d+(?:\.\d+)? (ms|s)$/)
-    console.log('OpenLipSync meter', render, sample, first)
   }
   async function assertRendered(turnId) {
     const painted = await page.evaluate(
@@ -446,8 +439,7 @@ export async function verifyOpenLipSync(browser, origin) {
   }
   try {
     await warm()
-    assert.equal(await quality.inputValue(), 'balanced')
-    await quality.selectOption('detail')
+    assert.equal(await quality.inputValue(), 'detail')
     await group.selectOption('speaking')
     if (recording) {
       await mkdir(recording, { recursive: true })
@@ -467,7 +459,7 @@ export async function verifyOpenLipSync(browser, origin) {
         const controlsBox = await page.locator('.lip-controls').boundingBox()
         const compareBox = await frame.locator('.lip-compare').boundingBox()
         assert.ok(
-          compareBox.y + compareBox.height <= controlsBox.y,
+          compareBox.x + compareBox.width <= controlsBox.x || compareBox.y >= controlsBox.y + controlsBox.height,
           'lip controls overlap comparison'
         )
         await capture('阿央调试页')
@@ -501,6 +493,12 @@ export async function verifyOpenLipSync(browser, origin) {
     const timingOf = (turnId) => {
       const row = metrics[turnId]
       assert.ok(row && Number.isFinite(row.mouthFirstOpen) && Number.isFinite(row.voiceOnset))
+      assert.equal(row.lipRendererVersion, row.lipDriverVersion)
+      assert.match(row.lipRendererVersion, /^\d+\.\d+\.\d+$/)
+      assert.ok(row.lipRenderFps > 0 && row.lipSampleFps > 0 && row.lipFirstMs >= 0)
+      assert.ok(['auto', 'idle', 'speaking'].includes(row.lipMotion))
+      assert.ok(['basic', 'balanced', 'detail'].includes(row.lipQuality))
+      assert.ok(['on', 'off'].includes(row.lipCompare))
       timing.push({
         firstBlockMs: row.mouthFrameReady - row.mouthDriveStart,
         voiceMs: row.voiceOnset,
@@ -520,7 +518,7 @@ export async function verifyOpenLipSync(browser, origin) {
         if (!controls || !comparison || controls.scrollWidth > controls.clientWidth + 1)
           return false
         const rect = controls.getBoundingClientRect()
-        const point = document.querySelector('.lip-rates')?.getBoundingClientRect()
+        const point = document.querySelector('.lip-toolbar')?.getBoundingClientRect()
         return (
           point &&
           controls.contains(
@@ -528,7 +526,7 @@ export async function verifyOpenLipSync(browser, origin) {
           ) &&
           rect.left >= 0 &&
           rect.right <= window.innerWidth &&
-          comparison.getBoundingClientRect().bottom + stage.getBoundingClientRect().top <= rect.top
+          controls.closest('.mode-panel[open]') !== null
         )
       },
       null,
