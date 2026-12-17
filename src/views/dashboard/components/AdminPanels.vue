@@ -55,15 +55,15 @@
       v-if="data.notices"
       :title="uiText('通知中心')"
       :note="
-        uiText('已发布 {0} · 未读 {1}', format(data.notices.total), format(data.notices.unread))
+        uiText('共 {0} 条 · 未读 {1}', format(data.notices.total), format(data.notices.unread))
       "
-      :to="['NotificationInbox', 'NotificationManage']"
+      :to="['NotificationInbox']"
     >
       <div v-if="data.notices.items.length" class="detail-list flex-fill">
         <DashboardLink
           v-for="(item, i) in data.notices.items"
           :key="i"
-          :to="['NotificationInbox', 'NotificationManage']"
+          :to="['NotificationInbox']"
           class="detail-row"
         >
           <span
@@ -73,11 +73,11 @@
           ></span>
           <div class="detail-copy">
             <strong class="clip" :title="item.title">{{ item.title }}</strong>
-            <small>{{ noticeType[item.type] }} · {{ item.time?.slice(0, 16) }}</small>
+            <small>{{ uiText(typeMeta[item.type].label) }} · {{ item.time?.slice(0, 16) }}</small>
           </div>
         </DashboardLink>
       </div>
-      <ElEmpty v-else :description="uiText('暂无已发布通知')" :image-size="70" />
+      <ElEmpty v-else :description="uiText('暂无通知')" :image-size="70" />
     </DashboardPanel>
     <DashboardPanel
       v-if="data.personal"
@@ -101,6 +101,7 @@
 </template>
 
 <script setup lang="ts">
+  import { typeMeta } from '@/views/notification/shared/store'
   import { uiText } from '@/locales/labels'
   import type { DashboardData } from '@/api/dashboard'
   import { useSettingStore } from '@/store/modules/setting'
@@ -110,12 +111,6 @@
 
   const props = defineProps<{ data: DashboardData }>()
   const setting = useSettingStore()
-  const noticeType = {
-    announcement: uiText('公告'),
-    update: uiText('更新'),
-    warning: uiText('提醒'),
-    system: uiText('系统')
-  }
   const logView = ref<'logins' | 'operations'>(props.data.operations ? 'operations' : 'logins')
   const isLogin = computed(
     () => (logView.value === 'logins' && !!props.data.logins) || !props.data.operations

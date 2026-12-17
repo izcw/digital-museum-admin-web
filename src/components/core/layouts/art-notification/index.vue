@@ -24,24 +24,21 @@
     <ElScrollbar class="notice-scroll">
       <button v-for="item in displayed" :key="item.id" class="notice-item" @click="openNotice(item)"
         ><span class="notice-icon" :class="`type-${item.type}`"
-          ><ArtSvgIcon :icon="iconMap[item.type]" /></span
+          ><ArtSvgIcon :icon="typeMeta[item.type].icon" /></span
         ><span class="notice-copy"
           ><strong>{{ item.title }}<i v-if="item.unread"></i></strong
-          ><small>{{ item.summary }}</small
+          ><small>{{ [item.school, item.device || item.code].filter(Boolean).join(' · ') }}</small
           ><time
             ><ElTag :type="typeMeta[item.type].type" size="small">{{
-              typeMeta[item.type].label
+              uiText(typeMeta[item.type].label)
             }}</ElTag
-            >{{ item.publishTime }}</time
+            >{{ item.time }}</time
           ></span
         ></button
       >
       <ElEmpty v-if="!displayed.length" :description="uiText('暂无通知')" :image-size="64" />
     </ElScrollbar>
     <footer
-      ><ElButton v-if="router.hasRoute('NotificationManage')" @click="goManage">{{
-        uiText('通知管理')
-      }}</ElButton
       ><ElButton type="primary" @click="goInbox">{{ uiText('查看全部通知') }}</ElButton></footer
     >
   </div>
@@ -55,8 +52,7 @@
     notices,
     markNotices,
     typeMeta,
-    type NoticeItem,
-    type NoticeType
+    type NoticeItem
   } from '@/views/notification/shared/store'
   defineOptions({ name: 'ArtNotification' })
   const props = defineProps<{ value: boolean }>(),
@@ -65,17 +61,11 @@
     show = ref(false),
     visible = ref(false),
     mode = ref<'all' | 'unread'>('all')
-  const received = computed(() => notices.value.filter((item) => item.status === 'published'))
+  const received = notices
   const unreadCount = computed(() => received.value.filter((item) => item.unread).length)
   const displayed = computed(() =>
     received.value.filter((item) => mode.value === 'all' || item.unread).slice(0, 8)
   )
-  const iconMap: Record<NoticeType, string> = {
-    system: 'ri:notification-3-line',
-    announcement: 'ri:megaphone-line',
-    warning: 'ri:alarm-warning-line',
-    update: 'ri:download-cloud-line'
-  }
   function close() {
     emit('update:value', false)
   }
@@ -91,10 +81,6 @@
   function goInbox() {
     close()
     void router.push({ name: 'NotificationInbox' })
-  }
-  function goManage() {
-    close()
-    void router.push({ name: 'NotificationManage' })
   }
   watch(
     () => props.value,
@@ -199,17 +185,19 @@
     border-radius: 9px;
   }
 
-  .type-warning {
+  .type-offline,
+  .type-safety,
+  .type-printing {
     color: var(--el-color-danger);
     background: var(--el-color-danger-light-9);
   }
 
-  .type-update {
+  .type-restock {
     color: var(--el-color-warning);
     background: var(--el-color-warning-light-9);
   }
 
-  .type-announcement {
+  .type-feedback {
     color: var(--el-color-success);
     background: var(--el-color-success-light-9);
   }

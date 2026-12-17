@@ -1,9 +1,9 @@
 <template>
-  <div class="page-content inbox-page" :aria-label="uiText('通知收件箱')">
+  <div class="page-content inbox-page" :aria-label="uiText('通知中心')">
     <aside
       ><div class="aside-head"
-        ><p>{{ uiText('查看当前账号收到的系统消息与提醒。') }}</p
-        ><ElInput v-model="keyword" clearable :placeholder="uiText('搜索标题或摘要')" /></div
+        ><p>{{ uiText('客户端事件') }}</p
+        ><ElInput v-model="keyword" clearable :placeholder="uiText('搜索设备、学校或事件')" /></div
       ><div class="counts"
         ><div
           ><span>{{ uiText('全部通知') }}</span
@@ -34,12 +34,12 @@
           ><div
             ><strong>{{ item.title }}</strong
             ><i v-if="item.unread"></i></div
-          ><p>{{ item.summary }}</p
+          ><p>{{ summary(item) }}</p
           ><footer
             ><ElTag :type="getType(item.type).type" size="small">{{
               uiText(getType(item.type).label)
             }}</ElTag
-            ><span>{{ item.publishTime }}</span></footer
+            ><span>{{ item.time }}</span></footer
           ></button
         ><ElEmpty
           v-if="!filtered.length"
@@ -50,16 +50,11 @@
       ><header
         ><div
           ><h2>{{ active.title }}</h2
-          ><p>{{ active.summary }}</p></div
+          ><p>{{ summary(active) }}</p></div
         ><div class="detail-actions"
           ><ElButton @click="toggleUnread">{{
             active.unread ? uiText('标为已读') : uiText('标为未读')
-          }}</ElButton
-          ><ElButton
-            v-if="router.hasRoute('NotificationManage')"
-            @click="router.push({ name: 'NotificationManage' })"
-            >{{ uiText('进入通知管理') }}</ElButton
-          ></div
+          }}</ElButton></div
         ></header
       ><ElRow :gutter="10" class="info-row"
         ><ElCol
@@ -77,21 +72,18 @@
         ></ElRow
       ><div class="badges"
         ><ElTag :type="getType(active.type).type">{{ uiText(getType(active.type).label) }}</ElTag
-        ><ElTag type="info">{{ uiText('收件箱通知') }}</ElTag
         ><ElTag :type="active.unread ? 'warning' : 'info'">{{
           active.unread ? uiText('未读') : uiText('已读')
         }}</ElTag></div
-      ><ElAlert :title="active.summary" type="info" :closable="false" /><article>{{
-        active.content
-      }}</article
+      ><article>{{ active.content }}</article
       ><div class="article-actions"
         ><ElButton :disabled="activeIndex <= 0" @click="move(-1)">{{ uiText('上一条') }}</ElButton
         ><ElButton
-          v-if="active.relatedRoute && router.hasRoute(active.relatedRoute)"
+          v-if="relatedRoute && router.hasRoute(relatedRoute)"
           type="primary"
-          @click="router.push({ name: active.relatedRoute })"
+          @click="router.push({ name: relatedRoute })"
           >{{ uiText('查看相关业务') }}</ElButton
-        ><ElButton :disabled="activeIndex >= received.length - 1" @click="move(1)">{{
+        ><ElButton :disabled="activeIndex >= filtered.length - 1" @click="move(1)">{{
           uiText('下一条')
         }}</ElButton></div
       ></main
@@ -111,10 +103,19 @@
   const keyword = ref(''),
     mode = ref('all'),
     noticeType = ref('')
-  const received = computed(() => notices.value.filter((n) => n.status === 'published'))
+  const received = notices
+  const summary = (item: NoticeItem) =>
+    [...new Set([item.school, item.device, item.code].filter(Boolean))].join(' · ')
+  const relatedRoute = computed(() =>
+    active.value?.type === 'offline'
+      ? 'DeviceMonitor'
+      : active.value?.type === 'feedback'
+        ? 'AiConversationRecords'
+        : 'DeviceAlert'
+  )
   const active = ref<NoticeItem>(received.value[0])
   watch(received, (rows) => {
-    active.value = rows.find((n) => n.id === active.value?.id) ?? rows[0]
+    active.value = rows.find((n) => n.id === active.value?.id) ?? filtered.value[0]
   })
   const unreadCount = computed(() => received.value.filter((n) => n.unread).length)
   const filtered = computed(() =>
@@ -122,12 +123,15 @@
       (n) =>
         (mode.value === 'all' || n.unread) &&
         (!noticeType.value || n.type === noticeType.value) &&
-        (!keyword.value || `${n.title}${n.summary}`.includes(keyword.value))
+        (!keyword.value || `${n.title}${summary(n)}${n.content}`.includes(keyword.value))
     )
   )
+  watch([keyword, mode, noticeType], () => {
+    active.value = filtered.value[0]
+  })
   const getType = (v: NoticeType) => typeMeta[v]
   const activeIndex = computed(() =>
-    received.value.findIndex((item) => item.id === active.value?.id)
+    filtered.value.findIndex((item) => item.id === active.value?.id)
   )
   const detailInfo = computed(() =>
     active.value
@@ -137,15 +141,15 @@
             label: uiText('阅读状态'),
             value: active.value.unread ? uiText('未读') : uiText('已读')
           },
-          { label: uiText('发送人'), value: active.value.sender },
-          { label: uiText('发布时间'), value: active.value.publishTime }
+          { label: uiText('设备编号'), value: active.value.code },
+          { label: uiText('发生时间'), value: active.value.time }
         ]
       : []
   )
   watch(
     () => route.query.noticeId,
     (id) => {
-      const selected = received.value.find((item) => item.id === Number(id))
+      const selected = received.value.find((item) => item.id === id)
       if (selected) select(selected)
     },
     { immediate: true }
@@ -163,7 +167,7 @@
     void markNotices([active.value], !active.value.unread).catch(() => {})
   }
   function move(offset: number) {
-    const next = received.value[activeIndex.value + offset]
+    const next = filtered.value[activeIndex.value + offset]
     if (next) select(next)
   }
 </script>

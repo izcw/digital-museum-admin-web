@@ -2,14 +2,7 @@ import { isAxiosError } from 'axios'
 import { ElMessage } from 'element-plus'
 import { apiServerRequest } from './auth'
 
-type Section =
-  | 'deviceModels'
-  | 'alerts'
-  | 'notices'
-  | 'readFlags'
-  | 'knowledge'
-  | 'profile'
-  | 'debugVisits'
+type Section = 'deviceModels' | 'alerts' | 'readFlags' | 'knowledge' | 'profile' | 'debugVisits'
 type Snapshot<T> = { scope: number; revision: number; value: T | null }
 export function recordStore<T>(section: Section) {
   let state: Snapshot<T> | undefined

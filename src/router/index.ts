@@ -23,19 +23,13 @@ export function initRouter(app: App<Element>): void {
     const scope = user.schoolId ?? 0
     const account = [user.userId, scope].join('/')
     const can = (p: string) => user.buttons?.includes('*') || user.buttons?.includes(p) || false
-    if (can('menu:notification-manage') || can('menu:notification-inbox')) {
+    if (can('menu:notification-inbox')) {
       try {
         const { loadNotices } = await import('@/views/notification/shared/store')
-        await loadNotices(
-          account,
-          can('menu:notification-manage'),
-          to.path.startsWith('/notification/'),
-          Boolean(user.schoolId),
-          can('menu:notification-inbox')
-        )
+        await loadNotices(account, to.path.startsWith('/notification'))
       } catch {
         ElMessage.error('无法读取通知数据')
-        if (to.path.startsWith('/notification/')) return false
+        if (to.path.startsWith('/notification')) return false
       }
     }
     try {

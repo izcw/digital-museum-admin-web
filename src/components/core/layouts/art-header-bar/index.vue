@@ -190,7 +190,7 @@
   import { useCommon } from '@/hooks/core/useCommon'
   import { useHeaderBar } from '@/hooks/core/useHeaderBar'
   import ArtUserMenu from './widget/ArtUserMenu.vue'
-  import { notices } from '@/views/notification/shared/store'
+  import { notices, loadNotices } from '@/views/notification/shared/store'
 
   defineOptions({ name: 'ArtHeaderBar' })
 
@@ -226,10 +226,22 @@
   const { menuList } = storeToRefs(menuStore)
 
   const showNotice = ref(false)
-  const headerUnreadCount = computed(
-    () => notices.value.filter((item) => item.status === 'published' && item.unread).length
-  )
+  const headerUnreadCount = computed(() => notices.value.filter((item) => item.unread).length)
   const notice = ref(null)
+  function refreshEvents() {
+    const user = userStore.info
+    if (
+      user.userId &&
+      (user.buttons?.includes('*') || user.buttons?.includes('menu:notification-inbox')) &&
+      !document.hidden
+    )
+      void loadNotices([user.userId, user.schoolId ?? 0].join('/'), true).catch(() => {})
+  }
+  const notificationTimer = window.setInterval(refreshEvents, 30000)
+  onBeforeUnmount(() => window.clearInterval(notificationTimer))
+  watch(showNotice, (open) => {
+    if (open) refreshEvents()
+  })
 
   // 菜单类型判断
   const isLeftMenu = computed(() => menuType.value === MenuTypeEnum.LEFT)

@@ -20,7 +20,7 @@ export type Hardware =
   | 'aiService'
 export type AlertSeverity = 'critical' | 'warning' | 'info'
 export type AlertState = 'pending' | 'processing' | 'resolved'
-export type NoticeKind = 'system' | 'announcement' | 'warning' | 'update'
+export type NoticeKind = import('@/views/notification/shared/store').NoticeType
 export type ModelPurpose = 'chat' | 'tts' | 'vector'
 
 // Sections are omitted when outside the caller's grants, or when listed in issues.

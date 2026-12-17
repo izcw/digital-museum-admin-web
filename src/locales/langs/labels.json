@@ -1,4 +1,13 @@
 {
+  "客户端事件": ["客戶端事件", "Device events"],
+  "客户端反馈": ["客戶端意見", "Client feedback"],
+  "搜索设备、学校或事件": ["搜尋裝置、學校或事件", "Search devices, schools or events"],
+  "补货提醒": ["補貨提醒", "Restock"],
+  "安全告警": ["安全警報", "Safety alert"],
+  "3D 打印异常": ["3D 打印異常", "3D printing issue"],
+  "设备离线": ["裝置離線", "Device offline"],
+  "其他告警": ["其他警報", "Other alerts"],
+  "共 {0} 条 · 未读 {1}": ["共 {0} 則 · 未讀 {1}", "{0} total · {1} unread"],
   "小小博物馆": ["小小博物館", "Little Museum"],
   "登录身份": ["登入身分", "Sign in as"],
   "教师端": ["教師端", "Teacher"],

@@ -214,6 +214,11 @@ export class RouteTransformer {
         component: component ? this.componentLoader.load(component) : undefined
       } as ConvertedRoute
     ]
+    if (route.name === 'NotificationInbox' && route.path === '/notification') {
+      for (const path of ['inbox', 'manage']) {
+        converted.children.push({ path, redirect: { name: 'NotificationInbox' } })
+      }
+    }
     if (route.name === 'Dashboard' && route.path === '/dashboard') {
       for (const path of ['console', 'analysis', 'ecommerce']) {
         converted.children.push({ path, redirect: { name: 'Dashboard' } })

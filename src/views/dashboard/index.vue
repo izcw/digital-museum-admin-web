@@ -179,7 +179,6 @@
   })
   const targets = (route: string) => {
     if (route === 'AiConversationRecords') return [route, 'AiUsageStats']
-    if (route === 'NotificationInbox') return [route, 'NotificationManage']
     return route
   }
 
