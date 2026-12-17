@@ -187,7 +187,7 @@ export const getModelName = (modelId: number) =>
   deviceModels.value.find((item) => item.id === modelId)?.modelName ?? '未分配型号'
 
 const bundledImages = [deviceImage1, deviceImage2, deviceImage3]
-function resolveImage(src?: string) {
+export function resolveImage(src?: string) {
   // 预置图片可能保存自开发环境或旧构建，使用本次打包后的地址。
   const match = src?.match(
     /^(?:\/src\/assets\/images\/device|\/assets)\/device-0([1-3])(?:-[\w-]+)?\.png$/

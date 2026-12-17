@@ -1,4 +1,10 @@
 {
+  "上报设备": ["上報裝置", "Reporting device"],
+  "设备资料加载失败": ["裝置資料載入失敗", "Unable to load device details"],
+  "处理器": ["處理器", "Processor"],
+  "屏幕": ["螢幕", "Display"],
+  "设备档案未匹配": ["未能配對裝置資料", "No matching device record"],
+  "英寸": ["吋", "in"],
   "客户端事件": ["客戶端事件", "Device events"],
   "客户端反馈": ["客戶端意見", "Client feedback"],
   "搜索设备、学校或事件": ["搜尋裝置、學校或事件", "Search devices, schools or events"],

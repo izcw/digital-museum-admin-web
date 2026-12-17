@@ -17,6 +17,7 @@ export interface NoticeItem {
   content: string
   type: NoticeType
   device: string
+  deviceId?: number | null
   code: string
   school?: string
   time: string

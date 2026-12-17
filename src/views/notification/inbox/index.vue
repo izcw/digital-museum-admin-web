@@ -50,33 +50,15 @@
       ><header
         ><div
           ><h2>{{ active.title }}</h2
-          ><p>{{ summary(active) }}</p></div
+          ><p>{{ active.time }} · {{ active.unread ? uiText('未读') : uiText('已读') }}</p></div
         ><div class="detail-actions"
           ><ElButton @click="toggleUnread">{{
             active.unread ? uiText('标为已读') : uiText('标为未读')
           }}</ElButton></div
         ></header
-      ><ElRow :gutter="10" class="info-row"
-        ><ElCol
-          v-for="item in detailInfo"
-          :key="item.label"
-          :xs="24"
-          :sm="12"
-          :md="6"
-          :lg="6"
-          :xl="6"
-          ><div class="info-cell"
-            ><span>{{ item.label }}</span
-            ><strong>{{ item.value }}</strong></div
-          ></ElCol
-        ></ElRow
-      ><div class="badges"
-        ><ElTag :type="getType(active.type).type">{{ uiText(getType(active.type).label) }}</ElTag
-        ><ElTag :type="active.unread ? 'warning' : 'info'">{{
-          active.unread ? uiText('未读') : uiText('已读')
-        }}</ElTag></div
-      ><article>{{ active.content }}</article
-      ><div class="article-actions"
+      ><article>{{ active.content }}</article>
+      <NoticeDevice :notice="active" />
+      <div class="article-actions"
         ><ElButton :disabled="activeIndex <= 0" @click="move(-1)">{{ uiText('上一条') }}</ElButton
         ><ElButton
           v-if="relatedRoute && router.hasRoute(relatedRoute)"
@@ -92,6 +74,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import NoticeDevice from './NoticeDevice.vue'
   import { uiText } from '@/locales/labels'
   import { computed, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
@@ -108,7 +91,7 @@
     [...new Set([item.school, item.device, item.code].filter(Boolean))].join(' · ')
   const relatedRoute = computed(() =>
     active.value?.type === 'offline'
-      ? 'DeviceMonitor'
+      ? ''
       : active.value?.type === 'feedback'
         ? 'AiConversationRecords'
         : 'DeviceAlert'
@@ -132,19 +115,6 @@
   const getType = (v: NoticeType) => typeMeta[v]
   const activeIndex = computed(() =>
     filtered.value.findIndex((item) => item.id === active.value?.id)
-  )
-  const detailInfo = computed(() =>
-    active.value
-      ? [
-          { label: uiText('通知类型'), value: uiText(getType(active.value.type).label) },
-          {
-            label: uiText('阅读状态'),
-            value: active.value.unread ? uiText('未读') : uiText('已读')
-          },
-          { label: uiText('设备编号'), value: active.value.code },
-          { label: uiText('发生时间'), value: active.value.time }
-        ]
-      : []
   )
   watch(
     () => route.query.noticeId,
@@ -208,15 +178,13 @@
     padding: 0 20px;
   }
 
-  .counts div,
-  .info-cell {
+  .counts div {
     padding: 14px;
     background: var(--el-fill-color-light);
     border-radius: 8px;
   }
 
-  .counts span,
-  .info-cell span {
+  .counts span {
     display: block;
     font-size: 12px;
     color: var(--el-text-color-secondary);
@@ -324,29 +292,13 @@
     margin-top: 18px;
   }
 
-  .info-row {
-    row-gap: 10px;
-    margin: 20px 0;
-  }
-
-  .info-cell strong {
-    display: block;
-    margin-top: 7px;
-    font-size: 13px;
-  }
-
-  .badges {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 16px;
-  }
-
   article {
-    padding: 18px;
+    padding: 12px 16px;
     margin-top: 16px;
-    line-height: 1.9;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
     white-space: pre-wrap;
-    border: 1px solid var(--el-border-color-light);
+    background: var(--el-fill-color-light);
     border-radius: 8px;
   }
 
